@@ -15,7 +15,7 @@ def require(ok, message):
 def run(work, disc, base, start, dirty, keys, end):
     env = dict(os.environ, PS2_EE_LIVE=str(work / "ee"), PS2_VU_LIVE=str(work / "vu"),
                AM_PROFILE_PATH="", PS2_ENHANCED_SETTINGS=str(base / "graphics.ini"),
-               PS2_TEST_KEYS=keys, PS2_TEST_CARD_DIRTY=str(dirty), PS2_CARD_TIMING="1")
+               PS2_TEST_KEYS=keys, PS2_TEST_CARD_DIRTY=str(dirty) if dirty else "", PS2_CARD_TIMING="1")
     exe = work / "build" / ("ps2run.exe" if sys.platform == "win32" else "ps2run")
     boot = work / work.name.split("-")[0]
     cmd = [exe, boot, "--disc", disc, "--game-dir", base,
@@ -27,12 +27,31 @@ def run(work, disc, base, start, dirty, keys, end):
     text = path.read_text(errors="replace")
     require(f"[state] loaded frame {start}\n" in text and f"stopped after {end} frames" in text
             and "frame limit reached" in text, f"early stop: {path}")
-    require(text.count("[mc] card file written:") == 1, f"unexpected card writes: {path}")
+    require(text.count("[mc] card file written:") == int(bool(dirty)), f"unexpected card writes: {path}")
     data = (base / "card.ps2").read_bytes()
-    require(len(data) == 528 * 16384 and data.startswith(
-        f"ps2-native-recomp card flush test, frame {dirty}\0".encode(), 4000 * 528),
-        f"wrong card image: {path}")
+    require(len(data) == 528 * 16384, f"wrong card size: {path}")
+    if dirty:
+        require(data.startswith(f"ps2-native-recomp card flush test, frame {dirty}\0".encode(),
+                                4000 * 528), f"wrong card image: {path}")
     return text, data
+
+
+def recovery(work, disc, base, start):
+    # Damage a separate copy. The loader must restore a real backup, keep
+    # the broken image for salvage and avoid changing the original files.
+    dest = base / "recovery"
+    backups = dest / "card.backups"
+    backups.mkdir(parents=True)
+    backup, = (base / "card.backups").glob("card_*.ps2")
+    good = backup.read_bytes()
+    damaged = (base / "card.ps2").read_bytes()[:-528]
+    (backups / backup.name).write_bytes(good)
+    (dest / "card.ps2").write_bytes(damaged)
+    log, restored = run(work, disc, dest, start, 0, "", start+8)
+    aside, = dest.glob("card.damaged-*.ps2")
+    require("The card was restored from the backup" in log and restored == good
+            and aside.read_bytes() == damaged and (backups / backup.name).read_bytes() == good,
+            "recovery did not preserve both images")
 
 
 def check(work, disc, start):
@@ -58,8 +77,9 @@ def check(work, disc, start):
     (sync / "card.ps2").write_bytes(earlier)
     _, control = run(work, disc, sync, start, start+3, "", start+8)
     require(control == later, "background and synchronous saves differ")
+    recovery(work, disc, base, start)
     print(f"PASS F5 at {start+5}, exit flush, F8 in a new process, newer card retained, "
-          f"backup exact, {len(control)} bytes match synchronous control")
+          f"backup exact, {len(control)} bytes match synchronous control, damaged copy recovered")
 
 
 if __name__ == "__main__":

@@ -139,6 +139,9 @@ quick-state sidecar byte for byte and check the current card separately.
 A third process starts with the same earlier card and changes the same
 page at 4793 but exits at 4798, forcing a synchronous write for comparison
 against all 8,650,752 bytes of the periodic save.
+A fourth process receives a copy with the last 528-byte page cut off
+and a copy of the actual backup. It must keep the damaged image unchanged
+beside the restored file and recover the original bytes with no guest writes.
 This tests state/card isolation, not native career progress.
 
 On Windows the US replay still lost F5 at 4795 while a slow VU compile
@@ -152,6 +155,16 @@ their NUL input and shared output log. The probe checks both children and
 verifies delivery of both stdout and stderr from each.
 The same probe passed on the updated US Windows runner's runtime library;
 `save-files` passed 95/95 in that build.
+
+Windows US `0530cd9`, four separate game processes per backend: Vulkan
+`qa/quick [QA] p7rwgt0d` and Direct3D 12 `qa/quick [QA] b3cgumsd` passed.
+F8 returned to frame 4795, warned about the newer card, and reached 4860.
+The periodic writes finished before the final frame limit message,
+whereas the synchronous controls wrote after it. Both final cards had
+SHA-256 `ce0df05d72eaf4cc9d4195036a4126761e01a23119e800d2ff3b96cb389999bb`.
+Both recovered the original backup and retained the 8,650,224-byte damaged
+copy. An earlier D3D12 launch (`29wr9p7o`) crashed in the NVIDIA driver
+before boot; this is tracked under graphics recovery.
 
 ## Linux x64 and cross-platform checks
 
@@ -175,6 +188,10 @@ destination of `MoveFileExW` returned error 5 and holding its source
 returned error 32. The 1.5 s destination hold failed at `ea3b119`; both
 holds passed after applying the bounded retry to both errors. No files
 from either disc were used in CI.
+
+[CI run 51174851972](https://github.com/PipeKnight/auto-modellista/actions/runs/51174851972)
+at `0530cd9` passed 19/19 on Windows (including `compiler-handles`) and
+18/18 on Linux and macOS. Both video field inputs are covered.
 
 ## Open checks
 
