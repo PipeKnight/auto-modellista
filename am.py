@@ -187,11 +187,13 @@ def generate(tool, boot, generated, variant):
 
 
 def fixture():
-    # A self-contained MIPS return instruction and delay slot, no disc required.
+    # A MIPS return and delay slot at the video entry. Exercise the hook
+    # generator and the PAL-only GS path in CI without any disc content.
+    entry = 0x100328
     elf = bytearray(0x108)
     elf[:7] = b"\x7fELF\x01\x01\x01"
-    struct.pack_into("<HHIIIIIHHHHHH", elf, 16, 2, 8, 1, 0x100000, 52, 0, 0, 52, 32, 1, 40, 0, 0)
-    struct.pack_into("<8I", elf, 52, 1, 0x100, 0x100000, 0, 8, 8, 5, 4)
+    struct.pack_into("<HHIIIIIHHHHHH", elf, 16, 2, 8, 1, entry, 52, 0, 0, 52, 32, 1, 40, 0, 0)
+    struct.pack_into("<8I", elf, 52, 1, 0x100, entry, 0, 8, 8, 5, 4)
     struct.pack_into("<I", elf, 0x100, 0x03e00008)
     return "fixture", bytes(elf)
 
@@ -218,12 +220,13 @@ def main():
     extra = argv[split+1:]
     if args.action == "check":
         serial, elf = fixture()
+        variant = "pal"
     else:
         if not args.iso:
             parser.error("Pass your PS2 ISO")
         iso = source_image(args.iso)
         serial, elf = identify(iso)
-    variant = layout(serial, elf)
+        variant = layout(serial, elf)
     digest = hashlib.sha256(elf).hexdigest()
     print(f"{serial}: layout={variant}, ELF SHA256={digest}", flush=True)
     if args.pal_480p and variant != "pal":
@@ -287,8 +290,11 @@ def main():
         flags.append("--fullscreen")
     if args.aspect:
         flags.extend(["--aspect", args.aspect])
+    # Windows GUI executables need explicit handles to preserve a redirected
+    # CLI log. Without these, only the CMake and test output reaches the file.
+    streams = dict(stdout=sys.stdout, stderr=sys.stderr) if HOST == "windows" else {}
     run(build / ("ps2run" + EXE), boot, "--disc", iso, "--game-dir", data,
-        "--memcard", data / "memorycard.ps2", "--quick-dir", data, *flags, *extra, env=env)
+        "--memcard", data / "memorycard.ps2", "--quick-dir", data, *flags, *extra, env=env, **streams)
 
 
 if __name__ == "__main__":

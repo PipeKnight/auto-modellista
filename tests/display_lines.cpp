@@ -36,7 +36,7 @@ std::uint32_t lines(std::uint32_t mode, std::uint64_t smode2, std::uint32_t dy, 
 void check(const char *what, std::uint32_t got, std::uint32_t want) {
     if (got != want) {
         ++failed;
-        std::fprintf(stderr, "FAIL: %s: %u lines, want %u\n", what, got, want);
+        std::fprintf(stderr, "FAIL: %s: got %u, want %u\n", what, got, want);
     }
 }
 }
@@ -60,6 +60,16 @@ int main(int argc, char **argv) {
             check("field", cpu.r[7].w[0], convert ? 1 : field);
             ps2::hw::gs_set_crt(cpu.r[5].w[0], cpu.r[6].w[0], cpu.r[7].w[0]);
             check("PAL timing only at 50 Hz", ps2::g_options.pal, mode == 3);
+            if (mode == 0x50) continue;
+            // After SetGsCrt, the PAL display list restores its original
+            // interlaced SMODE2. Keep the two DPMS bits unrelated to scan.
+            const unsigned written = 0x9 | (field << 1);
+            ps2::gs::write_privileged(0x12000020, written);
+            unsigned expected = written;
+#ifdef AM_PAL
+            if (convert) expected = 0xa;
+#endif
+            check("final SMODE2", ps2::gs::display_regs().smode2, expected);
         }
     }
     // progressive scan 640x480 (DY 35, the first line of 480p), 1080i and 720p: every line of the rectangle

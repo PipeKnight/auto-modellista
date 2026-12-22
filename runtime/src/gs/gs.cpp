@@ -1681,6 +1681,15 @@ void write_privileged(std::uint32_t address, std::uint64_t value) {
         break;
     case 0x0010: g_smode1 = value; break;
     case 0x0020:
+#ifdef AM_PAL
+        // SLES-51191 replays the old interlace bits just after the 60 Hz
+        // reset. Match the active CRT mode until the next reset, leaving
+        // power management and every other video mode alone.
+        if (hw::crt_mode() == 0x50u) {
+            static const bool progressive = os::env("AM_PAL_480P") == "1";
+            if (progressive) value = (value & ~3ull) | 2ull;
+        }
+#endif
         if (trace_display() && value != g_smode2) std::fprintf(stderr, "[gs] smode2 0x%llX\n", static_cast<unsigned long long>(value));
         g_smode2 = value;
         break;

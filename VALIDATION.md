@@ -33,6 +33,32 @@ Use `PS2_TRACK=11e1f9c,4` to observe the selector or `PS2_TRACK=511304,4`
 for the camera. The two `display-*` tests exercise synthetic mode
 requests and GS line counts separately from the disc checks.
 
+On Windows Vulkan, press Cross at 160 to choose English and save the
+display selector at 305. Run `python tests/pal_video.py WORK --disc ISO
+--state SELECTOR` with the PAL build directory. Select 50 Hz with Cross
+at 335; for 60 Hz add Down at 310. The selector became 1 at frame 314.
+Before the fix, the requested `0/0x50/1` reached the BIOS, but the next
+GS write restored SMODE2=1 immediately after SMODE2=2. The real trace
+and both synthetic field cases caught the overwrite. When the option is
+enabled, keep the low bits at 2 only during the PAL runner's 0x50 mode.
+
+Retest `qa/video-14ij1ifa` on 2026-12-23, same frame-305 state, through 675:
+
+| Selection | Option | Actual interlace/mode/field | EE cycles |
+|---|---|---|---:|
+| 50 Hz | off | 1/0x3/0 | 3,981,326,955 |
+| 50 Hz | on | 1/0x3/0 | 3,981,326,955 |
+| 60 Hz | off | 1/0x2/0 | 3,651,017,518 |
+| 60 Hz | on | 0/0x50/1 | 3,651,017,518 |
+
+All four 640×448 card prompt captures matched (SHA-256
+`2f6576a4f8dc7776770281b1a1e15fe03ea21091a9ebcee4110edc072be5a2be`).
+The game uses 448 active lines in the 480p mode. A separate CLI run
+confirmed the final SMODE2 remained 2 through frame 2040. With 60 Hz
+and the option enabled, decline card creation at 410, then press Start
+at 1450, 1600 and 1760. Save at 1800. The main menu shows Arcade at 1920.
+Redirected Windows CLI logs now include the runner's output after CTest.
+
 ## Windows x64
 
 LLVM-MinGW Clang 23.1.1, SDL 2.32.10, wgpu-native v29.0.1.1, GeForce RTX
