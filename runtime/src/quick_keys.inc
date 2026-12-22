@@ -631,7 +631,12 @@ void save() {
 
 // The window thread plays the audio queue, which still holds the sound from before the load; it clears it when it sees the notice.
 void load() {
-    worker().drain(10000);  // a save made a moment ago must be in the folder
+    // Slow storage can still be finishing the latest F5. Never silently
+    // roll the game back to the previous slot while that save is pending.
+    if (!worker().drain(10000)) {
+        notice(4, "Still writing files. Try F8 again in a moment.");
+        return;
+    }
     const std::vector<fs::path> all = quick_states();
     if (all.empty()) {
         notice(4, "No quick save yet. Press F5 to make one.");

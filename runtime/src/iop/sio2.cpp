@@ -17,6 +17,9 @@
 #include <deque>
 #include <filesystem>
 #include <fstream>
+#ifndef __EMSCRIPTEN__
+#include <future>
+#endif
 #include <mutex>
 #include <string>
 #include <system_error>
@@ -73,10 +76,16 @@ struct Card {
     std::size_t address = 0;
     std::uint8_t term = 0x55;
     // The emulation thread changes the card; the window thread (window closed) or a console handler (Ctrl+C) may write the file
-    // while that goes on, so a card command and a file write exclude each other.
+    // while that goes on. Hold the lock for snapshots and final writes only.
     std::mutex lock;
     std::atomic<bool> dirty{false};
     std::atomic<std::uint32_t> quiet{0};  // frames since the last change; the file is written after 50
+#ifndef __EMSCRIPTEN__
+    // Only the card lock owner touches the future. The worker uses its own immutable image
+    // and exclusively owns the backup state until get() returns. Destroy it before the card.
+    std::atomic<bool> pending{false};
+    std::future<bool> writer;
+#endif
     std::uint64_t reads = 0, writes = 0, erases = 0, reported = 0;  // pages read, pages written, blocks erased (one line at the end of the run)
 };
 
@@ -423,25 +432,29 @@ std::vector<std::filesystem::path> list_backups(const std::string &card) {
 }
 
 // Copies the card file as it is now into its backups folder (see above). `must`: whatever the time since the last copy (the card
-// about to be written fails the check, so the file there may be the last whole card). Called with the card lock held, before the
-// file is replaced; a copy that cannot be made is said once and does not stop the card write.
-void back_up(Card &c, bool must) {
+// about to be written fails the check, so the file there may be the last whole card). Only the writer touches backup state.
+// Never replace a whole card with a damaged snapshot if making the required backup failed.
+bool back_up(Card &c, bool must) {
 #ifdef __EMSCRIPTEN__
     (void)c;
     (void)must;
+    return true;
 #else
     namespace fs = std::filesystem;
     const auto now = std::chrono::steady_clock::now();
-    if (!must && c.backed_up && now - c.backup_time < kBackupEvery) return;
-    c.backed_up = true;
-    c.backup_time = now;
+    if (!must && c.backed_up && now - c.backup_time < kBackupEvery) return true;
     std::vector<std::uint8_t> current;
     std::string why;
-    if (read_card_file(c.file, current, why) != CardFile::good) return;  // nothing there yet, or nothing worth keeping
+    const auto status = read_card_file(c.file, current, why);
+    if (status != CardFile::good) return status != CardFile::unusable;
     const std::vector<fs::path> earlier = list_backups(c.file);
     if (!earlier.empty()) {
         std::vector<std::uint8_t> newest;
-        if (read_card_file(os::utf8(earlier.front()), newest, why) == CardFile::good && newest == current) return;
+        if (read_card_file(os::utf8(earlier.front()), newest, why) == CardFile::good && newest == current) {
+            c.backed_up = true;
+            c.backup_time = now;
+            return true;
+        }
     }
     const fs::path dir = backups_dir(c.file);
     std::error_code error;
@@ -453,11 +466,14 @@ void back_up(Card &c, bool must) {
         static bool complained = false;
         if (!complained) std::fprintf(stderr, "[mc] warning: no backup of the card was made: %s\n", why.c_str());
         complained = true;
-        return;
+        return false;
     }
+    c.backed_up = true;
+    c.backup_time = now;
     std::fprintf(stderr, "[mc] backup of the card file before it is replaced: %s\n", os::utf8(target).c_str());
     const std::vector<fs::path> all = list_backups(c.file);
     for (std::size_t i = kKeepBackups; i < all.size(); ++i) fs::remove(all[i], error);
+    return true;
 #endif
 }
 
@@ -736,13 +752,28 @@ namespace {
 // run ends while the game is in the middle of a save, or something went wrong) is still written, since it is what the game has,
 // but only after the file it replaces was copied, whatever the time since the last copy: so a whole card is never replaced by a
 // broken one without a copy, and the next run finds the file damaged and goes back to that copy.
-bool write_card_file(Card &c, bool hurry) {
-    const std::string problem = card_problem(c.data.data(), c.data.size());
+bool write_card_file(Card &c, const std::vector<std::uint8_t> &image, bool hurry) {
+    using Clock = std::chrono::steady_clock;
+    const auto start = Clock::now();
+    const std::string problem = card_problem(image.data(), image.size());
+    const auto checked = Clock::now();
     static bool said = false;
     if (!problem.empty() && !said) std::fprintf(stderr, "[mc] warning: the card the game has now fails the check (%s); the card file is copied before it is replaced\n", problem.c_str());
     said = said || !problem.empty();
-    if (!hurry || !problem.empty()) back_up(c, !problem.empty());
-    return os::replace_file(c.file, c.data.data(), c.data.size());
+    if (!problem.empty()) {
+        if (!back_up(c, true)) return false;
+    } else if (!hurry) {
+        back_up(c, false);
+    }
+    const auto backed = Clock::now();
+    const bool ok = os::replace_file(c.file, image.data(), image.size());
+    const auto end = Clock::now();
+    if (end - start >= std::chrono::milliseconds(20) || !os::env("PS2_CARD_TIMING").empty()) {
+        auto ms = [](auto d) { return std::chrono::duration<double, std::milli>(d).count(); };
+        std::fprintf(stderr, "[mc] persistence: check %.2f ms, backup %.2f ms, replace %.2f ms (%s)\n",
+                     ms(checked - start), ms(backed - checked), ms(end - backed), ok ? "ok" : "failed");
+    }
+    return ok;
 }
 
 // PS2_TEST_CARD_DIRTY=<frame>[,stop][,hold][,crash] is a switch for scripts/test_memcard.py, not for players. At that frame a marker text is
@@ -776,23 +807,9 @@ void test_hook(Card &c) {
     }
 }
 
-// Writes the card file if the game changed the card since the last write. In a hurry (Ctrl+C, the console or terminal closing)
-// the card lock is waited for only a moment; a card command that still holds it is in the middle of changing a page, so then
-// the file is not written at all and keeps the last whole card.
-void write_card(bool hurry) {
-    Card &c = g_card;
-    if (!c.present || !c.dirty || c.file.empty()) return;
-    std::unique_lock<std::mutex> hold(c.lock, std::defer_lock);
-    if (!hurry) hold.lock();
-    else
-        for (int i = 0; i < 100 && !hold.try_lock(); ++i) std::this_thread::sleep_for(std::chrono::milliseconds(5));
-    if (!hold.owns_lock()) {
-        std::fprintf(stderr, "[mc] the card is busy, so %s is not written now; it keeps the card written last\n", c.file.c_str());
-        return;
-    }
-    if (!c.dirty.exchange(false)) return;  // another thread wrote it in the meantime
-    c.quiet = 0;
-    if (!write_card_file(c, hurry)) {
+// Completion is reported by the caller so callbacks stay on their original thread.
+void card_result(Card &c, bool success) {
+    if (!success) {
         static bool complained = false;
         if (!complained) std::fprintf(stderr, "[mc] cannot write %s (the card stays in memory and is tried again)\n", c.file.c_str());
         complained = true;
@@ -803,14 +820,65 @@ void write_card(bool hurry) {
     if (g_options.on_memcard_saved) g_options.on_memcard_saved();
 }
 
+// One outstanding snapshot per card. A save made during disk I/O starts its own quiet
+// period and never gets cleared by the completion of an older snapshot.
+void write_card(bool hurry, bool periodic = false) {
+    Card &c = g_card;
+    if (!c.present || c.file.empty()) return;
+    std::unique_lock<std::mutex> hold(c.lock, std::defer_lock);
+    if (!hurry) hold.lock();
+    else
+        for (int i = 0; i < 100 && !hold.try_lock(); ++i) std::this_thread::sleep_for(std::chrono::milliseconds(5));
+    if (!hold.owns_lock()) {
+        std::fprintf(stderr, "[mc] the card is busy, so %s is not written now; it keeps the card written last\n", c.file.c_str());
+        return;
+    }
+#ifndef __EMSCRIPTEN__
+    if (c.writer.valid()) {
+        if (periodic && c.writer.wait_for(std::chrono::seconds(0)) != std::future_status::ready) return;
+        bool ok = false;
+        try {
+            ok = c.writer.get();
+        } catch (...) {
+            std::fprintf(stderr, "[mc] background write failed\n");
+        }
+        card_result(c, ok);
+        c.pending = false;
+        if (periodic && !ok) return;
+    }
+#endif
+    if (!c.dirty || (periodic && c.quiet < 50)) return;
+    c.quiet = 0;
+#ifndef __EMSCRIPTEN__
+    if (periodic) {
+        try {
+            c.writer = std::async(std::launch::async, [card = &c, image = c.data]() {
+                return write_card_file(*card, image, false);
+            });
+            c.pending = true;
+            c.dirty = false;
+            return;
+        } catch (...) {
+            std::fprintf(stderr, "[mc] cannot start card writer, saving synchronously\n");
+        }
+    }
+#endif
+    const bool ok = write_card_file(c, c.data, hurry);
+    if (ok) c.dirty = false;
+    card_result(c, ok);
 }
 
-// every frame: the file is written 50 frames after the card was last changed (a game writes it in many small steps)
+}
+
+// Give the game 50 quiet frames to finish a save. Also collect the result on idle frames.
 void flush_cards() {
     Card &c = g_card;
     test_hook(c);
-    if (!c.dirty || c.quiet.fetch_add(1) + 1 < 50) return;
-    write_card(false);
+    bool due = c.dirty && c.quiet.fetch_add(1) + 1 >= 50;
+#ifndef __EMSCRIPTEN__
+    due = due || c.pending;
+#endif
+    if (due) write_card(false, true);
 }
 
 // the end of the run (the window was closed, the frame limit was reached, the game stopped, Ctrl+C): the card file is written now
@@ -835,7 +903,12 @@ void flush_cards_now(bool hurry) {
 // the copy could not be written.
 int save_card_after_crash(const char **where) {
     Card &c = g_card;
-    if (!c.present || !c.dirty || c.crash_file.empty()) return 0;
+    if (!c.present || c.crash_file.empty()) return 0;
+#ifndef __EMSCRIPTEN__
+    if (!c.dirty && !c.pending) return 0;
+#else
+    if (!c.dirty) return 0;
+#endif
     std::unique_lock<std::mutex> hold(c.lock, std::defer_lock);
     for (int i = 0; i < 100 && !hold.try_lock(); ++i) std::this_thread::sleep_for(std::chrono::milliseconds(5));
     if (!hold.owns_lock()) return 2;

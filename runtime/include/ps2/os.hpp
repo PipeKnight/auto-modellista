@@ -116,13 +116,15 @@ inline bool replace_file(const std::string &target, const void *data, std::size_
     }
     static const bool cut = !env("PS2_TEST_CUT_BEFORE_RENAME").empty();
     if (cut) std::_Exit(3);
-    // On Windows a virus scanner often opens a file that was just written for a moment, and the rename then fails with "the file
-    // is used by another process" (seen with a 45 MB save state); it is tried again for up to a second.
     std::string failed;
+#ifdef _WIN32
+    if (move_replacing(temp, target, &failed)) return true;
+#else
     for (int attempt = 0; attempt < 20; ++attempt) {
         if (attempt) std::this_thread::sleep_for(std::chrono::milliseconds(50));
         if (move_replacing(temp, target, &failed)) return true;
     }
+#endif
     if (why) *why = "cannot replace " + target + ": " + failed;
     std::filesystem::remove(path(temp), error);
     return false;

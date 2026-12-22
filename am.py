@@ -24,7 +24,7 @@ EXE = ".exe" if HOST == "windows" else ""
 US = "SLUS_206.42"
 PAL = "SLES_511.91"
 US_LAYOUT = "62d6380687050d425b0e3d5e58a2c54ec23909ef9ed8be816428edc7d1036c80"
-CHECKS = ["ps2aspecttest", "ps2padtest", "am-profile", "am-steering",
+CHECKS = ["ps2aspecttest", "ps2padtest", "ps2savetest", "am-profile", "am-steering",
           "ps2enhancedsettingstest", "ps2enhancedmenutest", "ps2crttest",
           "ps2imagetest", "ps2keycardtest"]
 

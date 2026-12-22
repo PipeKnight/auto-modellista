@@ -15,6 +15,7 @@
 #include <filesystem>
 #include <fstream>
 #include <string>
+#include <thread>
 #include <vector>
 
 #ifdef _WIN32
@@ -128,10 +129,58 @@ int child(const char *mode, const fs::path &p) {
 #endif
 }
 
+// Write a page through the same SIO2 FIFO as the guest. Use erased blocks in the test card.
+void write_page(unsigned page, std::uint8_t value) {
+    namespace sio2 = ps2::iop::sio2;
+    auto packet = [](const Bytes &bytes) {
+        sio2::write(0x1F808268, 0xC);
+        const auto n = static_cast<std::uint32_t>(bytes.size());
+        sio2::write(0x1F808200, 2 | (n << 8) | (n << 18));
+        for (auto byte : bytes) sio2::write(0x1F808260, byte);
+    };
+    packet({0x81, 0x22, std::uint8_t(page), std::uint8_t(page >> 8), 0, 0});
+    Bytes data(528, value);
+    sio2::page_ecc(data.data(), data.data() + 512);
+    for (unsigned offset = 0; offset < data.size(); offset += 128) {
+        const auto count = std::min<unsigned>(128, data.size() - offset);
+        Bytes part{0x81, 0x42, std::uint8_t(count)};
+        part.insert(part.end(), data.begin() + offset, data.begin() + offset + count);
+        packet(part);
+    }
+}
+
+int background_save(const std::string &card) {
+    namespace sio2 = ps2::iop::sio2;
+    ps2::os::set_env("PS2_TEST_CARD_DIRTY", "");
+    sio2::reset();
+    const auto caller = std::this_thread::get_id();
+    unsigned callbacks = 0;
+    ps2::g_options.on_memcard_saved = [&] {
+        check(std::this_thread::get_id() == caller, "completion on calling thread");
+        Bytes disk = read_file(card);
+        check(whole(disk) && disk[5000 * 528] == 1 && disk[5001 * 528] == (callbacks ? 2 : 255),
+              "each completion sees its own snapshot");
+        ++callbacks;
+    };
+    write_page(5000, 1);
+    for (int i = 0; i < 49; ++i) sio2::flush_cards();
+    const auto initial = read_file(card);
+    check(callbacks == 0 && whole(initial) && initial[5000 * 528] == 255, "quiet period before writing");
+    sio2::flush_cards();
+    check(callbacks == 0, "periodic write returned before collecting the result");
+    write_page(5001, 2);
+    ps2::flush_memory_card(false);
+    ps2::flush_memory_card(false);
+    check(callbacks == 2, "exit drained the snapshot and saved the newer page exactly once");
+    ps2::g_options.on_memcard_saved = {};
+    return failed ? 1 : 0;
+}
+
 // The child: put the card file in slot 1 (as the runner does at boot), let the test switch of sio2.cpp change page 4000 at frame 0
 // as if the game had saved, then end the run the usual way (the card file is written) or as after a crash.
 int run_child(const std::string &mode, const std::string &card) {
     ps2::g_options.memcard_path = card;
+    if (mode == "background-card") return background_save(card);
     ps2::os::set_env("PS2_TEST_CARD_DIRTY", mode == "raw-card" ? "0,raw" : "0");
     if (mode == "cut-card" || mode == "cut-file") ps2::os::set_env("PS2_TEST_CUT_BEFORE_RENAME", "1");
     if (mode == "cut-file") {
@@ -165,6 +214,26 @@ void bad_card(const char *what, const Bytes &content) {
 }
 
 void card_cases() {
+    {
+        const fs::path dir = fresh_folder(), card = dir / "card.ps2";
+        const auto before = valid_card(12);
+        write_file(card, before);
+        check(child("background-card", card) == 0, "background: ordered writes, callback and exit");
+        const auto backups = files_starting(dir / "card.backups", "card_");
+        check(backups.size() == 1 && read_file(backups.front()) == before, "background: original backup intact");
+        const auto after = read_file(card);
+        check(whole(after) && after[5000 * 528] == 1 && after[5001 * 528] == 2, "background: latest card on disk");
+    }
+    {
+        const fs::path dir = fresh_folder(), card = dir / "card.ps2";
+        // Same known uncorrectable page as the broken-write recovery case.
+        // With some seeds the stale ECC still looks single-bit correctable.
+        const auto before = valid_card(66);
+        write_file(card, before);
+        write_file(dir / "card.backups", {1});  // directory cannot be created
+        check(child("raw-card", card) == 0 && read_file(card) == before,
+              "failed required backup: do not replace a valid card with a damaged snapshot");
+    }
     {
         const fs::path dir = fresh_folder(), card = dir / "card.ps2";
         check(child("card", card) == 0 && has_marker(read_file(card)), "no card file: a new card is written");
@@ -423,6 +492,23 @@ void file_cases() {
     check(ps2::os::replace_file(target.string(), next.data(), next.size(), &why), "normal write: it succeeds");
     check(read_file(target) == next, "normal write: the new content is there");
     check(!fs::exists(dir / "state.p2s.tmp"), "normal write: no temporary file is left");
+#ifdef _WIN32
+    // A scanner holding the old file without FILE_SHARE_DELETE for more
+    // than one second used to lose an F5 save on the Windows race replay.
+    int fd = -1;
+    _wsopen_s(&fd, target.c_str(), _O_RDONLY | _O_BINARY, _SH_DENYRW, _S_IREAD);
+    check(fd >= 0, "could hold the state open");
+    if (fd >= 0) {
+        std::thread reader([fd] {
+            std::this_thread::sleep_for(std::chrono::milliseconds(1500));
+            _close(fd);
+        });
+        const bool saved = ps2::os::replace_file(target.string(), before.data(), before.size(), &why);
+        reader.join();
+        check(saved && read_file(target) == before && !fs::exists(dir / "state.p2s.tmp"),
+              "state replacement survives a 1.5 second Windows sharing violation");
+    }
+#endif
 }
 
 void game_folders() {
@@ -449,10 +535,11 @@ int main(int argc, char **argv) {
 #ifdef _WIN32
     if (g_self.size() < 4 || g_self.substr(g_self.size() - 4) != ".exe") g_self += ".exe";
 #endif
-    g_work = argc > 1 ? fs::path(argv[1]) : fs::temp_directory_path() / "ps2savetest";
+    const auto base = argc > 1 ? fs::path(argv[1]) : fs::temp_directory_path();
+    g_work = base / ("ps2savetest-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
     std::error_code error;
-    fs::remove_all(g_work, error);
-    fs::create_directories(g_work);
+    fs::create_directories(base);
+    if (!fs::create_directory(g_work, error)) return 1;
     game_folders();
     card_cases();
     guard_cases();

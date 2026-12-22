@@ -90,6 +90,26 @@ Inspected the rescaled frame 4805 with the corrected km/h label.
 | 4805 | 14730 | 4077 | 26830 | 0 |
 | 4820 | 14192 | 4079 | 26873 | 0 |
 
+### Card and quick-state checks
+
+`save-files` runs via `--test` or `am.py check`. It uses generated cards
+in a private temporary directory, including SIO2 writes to pages 5000 and
+5001 on opposite sides of the 50-frame flush. At exit the two callbacks
+must see the first and then the second image; the backup must be the
+original. An uncorrectable page with an unavailable backup directory
+must leave a healthy card untouched. The shared `ps2-qa/check_card_writer.py`
+harness on the sibling patch additionally exercised 500 ticks during a
+blocked write, failed I/O, retry and callback thread affinity.
+
+Use `python tests/quick_card.py WORK --disc ISO` with the same US rolling
+state as the HUD test. Each run creates a new QA directory containing
+spaces and brackets. `PS2_TEST_KEYS` invokes the runtime F5/F8 handlers
+and `PS2_TEST_CARD_DIRTY` marks page 4000 with a frame number and ECC.
+The first process changes the card at 4792 and saves at 4795. The second
+changes it at 4793 and requests a load at 4800. Verify the backup and
+quick-state sidecar byte for byte and check the current card separately.
+This tests state/card isolation, not native career progress.
+
 ## Linux x64 and cross-platform checks
 
 Ubuntu 24.04 under WSL2, Clang 18, Vulkan via Mesa llvmpipe. Sources,

@@ -35,10 +35,21 @@ std::string system_message(DWORD code) {
 
 bool move_replacing(const std::string &from, const std::string &to, std::string *why) {
 #ifdef _WIN32
-    // MOVEFILE_WRITE_THROUGH: the call returns once the move is on the disk, not just in the system's cache
-    if (MoveFileExW(path(from).c_str(), path(to).c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) return true;
-    if (why) *why = system_message(GetLastError());
-    return false;
+    // A scanner can hold a completed 45 MB F5 snapshot for longer than a
+    // second. Retry only the atomic rename, without rewriting the image.
+    const auto source = path(from), target = path(to);
+    const auto start = std::chrono::steady_clock::now();
+    for (;;) {
+        if (MoveFileExW(source.c_str(), target.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) return true;
+        const DWORD code = GetLastError();
+        const bool busy = code == ERROR_SHARING_VIOLATION || code == ERROR_LOCK_VIOLATION;
+        const auto limit = std::chrono::seconds(busy ? 5 : 1);
+        if ((!busy && code != ERROR_ACCESS_DENIED) || std::chrono::steady_clock::now() - start >= limit) {
+            if (why) *why = system_message(code);
+            return false;
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(50));
+    }
 #else
     std::error_code error;
     std::filesystem::rename(path(from), path(to), error);
