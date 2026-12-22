@@ -42,9 +42,10 @@ bool move_replacing(const std::string &from, const std::string &to, std::string 
     for (;;) {
         if (MoveFileExW(source.c_str(), target.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) return true;
         const DWORD code = GetLastError();
-        const bool busy = code == ERROR_SHARING_VIOLATION || code == ERROR_LOCK_VIOLATION;
-        const auto limit = std::chrono::seconds(busy ? 5 : 1);
-        if ((!busy && code != ERROR_ACCESS_DENIED) || std::chrono::steady_clock::now() - start >= limit) {
+        // Windows reports ACCESS_DENIED for an open destination and
+        // SHARING_VIOLATION for the same hold on the temporary file.
+        const bool busy = code == ERROR_SHARING_VIOLATION || code == ERROR_LOCK_VIOLATION || code == ERROR_ACCESS_DENIED;
+        if (!busy || std::chrono::steady_clock::now() - start >= std::chrono::seconds(5)) {
             if (why) *why = system_message(code);
             return false;
         }

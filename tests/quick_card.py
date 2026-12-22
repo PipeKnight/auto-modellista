@@ -1,4 +1,4 @@
-"""Exercise the quick keys in two processes with a disposable SIO2 card."""
+"""Exercise the quick keys across processes with a disposable SIO2 card."""
 import argparse
 from pathlib import Path
 import os
@@ -51,7 +51,15 @@ def check(work, disc, start):
     backup, = (base / "card.backups").glob("card_*.ps2")
     require(later != earlier and copy.read_bytes() == backup.read_bytes() == earlier,
             "F8 or periodic save damaged the earlier image")
-    print(f"PASS F5 at {start+5}, exit flush, F8 in a new process, newer card retained, backup exact")
+    # Same input, same initial card, exit before 50 quiet frames to force
+    # synchronous persistence. Compare all pages, including their ECC.
+    sync = base / "sync"
+    sync.mkdir()
+    (sync / "card.ps2").write_bytes(earlier)
+    _, control = run(work, disc, sync, start, start+3, "", start+8)
+    require(control == later, "background and synchronous saves differ")
+    print(f"PASS F5 at {start+5}, exit flush, F8 in a new process, newer card retained, "
+          f"backup exact, {len(control)} bytes match synchronous control")
 
 
 if __name__ == "__main__":

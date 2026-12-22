@@ -493,20 +493,25 @@ void file_cases() {
     check(read_file(target) == next, "normal write: the new content is there");
     check(!fs::exists(dir / "state.p2s.tmp"), "normal write: no temporary file is left");
 #ifdef _WIN32
-    // A scanner holding the old file without FILE_SHARE_DELETE for more
-    // than one second used to lose an F5 save on the Windows race replay.
-    int fd = -1;
-    _wsopen_s(&fd, target.c_str(), _O_RDONLY | _O_BINARY, _SH_DENYRW, _S_IREAD);
-    check(fd >= 0, "could hold the state open");
-    if (fd >= 0) {
+    // Holding the source and holding the destination cause distinct errors
+    // from MoveFileExW. Reproduce both with the same 1.5 second lock.
+    const auto temp = dir / "state.p2s.tmp";
+    for (bool source : {false, true}) {
+        if (source) write_file(temp, next);
+        int fd = -1;
+        _wsopen_s(&fd, (source ? temp : target).c_str(), _O_RDONLY | _O_BINARY, _SH_DENYRW, _S_IREAD);
+        check(fd >= 0, "could hold the state open");
+        if (fd < 0) continue;
         std::thread reader([fd] {
             std::this_thread::sleep_for(std::chrono::milliseconds(1500));
             _close(fd);
         });
-        const bool saved = ps2::os::replace_file(target.string(), before.data(), before.size(), &why);
+        const bool saved = source ? ps2::os::move_replacing(temp.string(), target.string(), &why)
+                                  : ps2::os::replace_file(target.string(), before.data(), before.size(), &why);
         reader.join();
-        check(saved && read_file(target) == before && !fs::exists(dir / "state.p2s.tmp"),
-              "state replacement survives a 1.5 second Windows sharing violation");
+        check(saved && read_file(target) == (source ? next : before) && !fs::exists(temp),
+              std::string("state replacement survives a 1.5 second Windows lock on ") +
+              (source ? "source" : "destination") + (saved ? "" : ": " + why));
     }
 #endif
 }
