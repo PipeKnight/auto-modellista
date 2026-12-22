@@ -1,0 +1,35 @@
+name: Native desktop builds
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths-ignore: ['**.md']
+permissions:
+  contents: read
+jobs:
+  native:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025, ubuntu-24.04, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    env:
+      AM_JOBS: "3"
+    steps:
+      - uses: actions/checkout@v4
+      - if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang ninja-build libsdl2-dev
+      - if: runner.os == 'macOS'
+        run: |
+          test "$(uname -m)" = arm64
+          brew install ninja sdl2
+          echo "CMAKE_PREFIX_PATH=$(brew --prefix sdl2)" >> "$GITHUB_ENV"
+      - name: Compile synthetic program, runner and tests
+        if: runner.os != 'Windows'
+        run: python3 am.py check
+      - name: Portable toolchain and synthetic runner tests
+        if: runner.os == 'Windows'
+        run: ./Start.ps1 -Check

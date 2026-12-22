@@ -1,0 +1,72 @@
+# Auto Modellista — PS2 desktop recompilation
+
+One source tree for Windows x64, Linux x64 and Apple Silicon macOS. Bring an
+Auto Modellista PS2 ISO. The launcher translates the EE executable on your
+machine and uses the selected ISO for assets. No game files are included.
+
+## Run
+
+**Windows:** open `Start.cmd` or drop an ISO on it. The first run downloads
+checksum-pinned tools into `local/portable`. The script remembers the last
+valid ISO. `.\Start.ps1 -Iso 'D:\Games\Auto Modellista.iso' -Racing -Fullscreen`
+selects a different image, trigger controls and progressive steering. Use
+PowerShell 7 if your Windows PowerShell installation disables scripts.
+
+**Linux:** install Clang 18 or newer, CMake, Ninja, Python 3, SDL2 development
+headers, curl, unzip and Vulkan drivers. Use a native Linux filesystem for the
+checkout. Set `CXX=clang++-18` if Clang has a version suffix.
+
+**macOS:** install Xcode Command Line Tools and `brew install cmake ninja sdl2`.
+Use an arm64 terminal. For a keg-only SDL installation, set
+`export CMAKE_PREFIX_PATH="$(brew --prefix sdl2)"`.
+
+```sh
+python3 am.py inspect "/path/to/Auto Modellista.iso"
+python3 am.py build "/path/to/Auto Modellista.iso" --test
+python3 am.py play "/path/to/Auto Modellista.iso" --aspect 16:9 --scale 2 --fullscreen
+```
+
+`play` also builds as needed. Limit parallel compilation with `AM_JOBS`.
+`python3 am.py check` or `.\Start.ps1 -Check` builds the complete windowed
+runner with a tiny synthetic program and runs the CPU-only tests, including
+virtual SDL controllers through the PS2 SIO2 protocol. CI uses this mode.
+
+## Controls and settings
+
+- Default: classic controller, 4:3, 1×. `--racing` maps RT to pressure-sensitive
+  Cross and LT to Square. Face buttons still work; hold R3 to access R2/L2.
+  `--progressive` smooths steering; the US player-one curve also uses road speed.
+- W/S accelerate and brake, A/D steer, Space handbrake, C camera, arrows
+  navigate, Enter confirms and Esc pauses. `--mouse` uses a separate key file.
+- F1 quick menu, F3 performance, F5/F8 quick save/load, F10 graphics, F11
+  fullscreen. The enhanced menu includes HUD layout, internal resolution
+  (1–4×), CAS and CRT filters. Wide modes include 16:9, 16:10, 21:9 and
+  experimental 32:9. The HUD classifier was developed on PAL.
+- On the known US layout, `--metric` requests km/h. `--autosave` enables
+  supplementary garage checkpoints after a native profile is loaded or packed.
+  Back up `memorycard.ps2` and `garage-progress.bin` together.
+- Builds, caches and player data are private under `local/<host>/<serial>-<id>/`.
+  Keep `player/` when cleaning a build. `--headless` uses a separate `qa/`
+  card. Pass runner options after `--`, e.g. `--headless -- --frames 300`.
+
+The USA disc (SLUS-20642, 1.02) is the local development target. The Europe
+path (SLES-51191, 692C87AD) needs testing with a PAL disc. Unrecognized boot
+revisions of these serials can build with fixed-address hooks disabled.
+Building the runner alone does not establish gameplay, audio, HUD or save
+compatibility. This is a development checkout, not a packaged release.
+
+## Origins
+
+| Project | Revision | Integration |
+|---|---|---|
+| [Auto Modellista Enhanced](https://github.com/pharmerdan/auto-modellista-enhanced) | `ba7dc0cb6ce9d21982b2049fb6dd9813745047a4` | Source base, graphics, HUD, menu, settings, Metal and recompiler |
+| [Auto Modellista Ally](https://github.com/Cyberbonzo/auto-modellista-ally) | `3cc031d35821cab71db39c08e11c13099311262a` | Steering, US garage hooks, speed and metric HUD; see [Ally license](ally/LICENSE) |
+| [Automobilista-native](https://github.com/muhammadraihansbq-sty/Automobilista-native) | `b1ae5c4c053ea50649c31ae39b502e45869ea45a` | Windows launcher behavior, mouse profile, fullscreen and driving-key conventions reimplemented in the shared launcher |
+
+Based on [ps2-native-recomp](https://github.com/exoteric33/ps2-native-recomp)
+by exoteric33 and ps2-web-recomp by Samir Nuri. Widescreen locations from
+nemesis2000's PCSX2 patches; continuous US projection adapted from the PAL
+approach. Pressure and input recording changes adapted from PipeKnight's
+Sega Rally 2006 backend. See [MIT license](LICENSE) and [IPU notice](runtime/src/ipu/NOTICE).
+Third-party libraries retain their own licenses. Unofficial project, unaffiliated
+with Capcom or Sony.

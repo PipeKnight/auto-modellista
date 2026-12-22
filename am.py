@@ -1,0 +1,225 @@
+#!/usr/bin/env python3
+"""Build and run Auto Modellista locally on one of the three desktop hosts."""
+import argparse
+import hashlib
+import os
+from pathlib import Path
+import platform
+import re
+import shutil
+import struct
+import subprocess
+import sys
+import tempfile
+
+ROOT = Path(__file__).resolve().parent
+sys.path.insert(0, str(ROOT / "scripts"))  # also works with embedded Windows Python
+import disc
+import pnach
+
+HOST = platform.system().lower()
+LOCAL = ROOT / "local" / HOST
+EXE = ".exe" if HOST == "windows" else ""
+US = "SLUS_206.42"
+PAL = "SLES_511.91"
+US_LAYOUT = "62d6380687050d425b0e3d5e58a2c54ec23909ef9ed8be816428edc7d1036c80"
+CHECKS = ["ps2aspecttest", "ps2padtest", "am-profile", "am-steering",
+          "ps2enhancedsettingstest", "ps2enhancedmenutest", "ps2crttest",
+          "ps2imagetest", "ps2keycardtest"]
+
+
+def identify(iso):
+    image = disc.Image(str(iso))
+    try:
+        files = {f[0].upper(): f for f in image.files()}
+
+        def read(name, limit):
+            entry = files.get(name)
+            if not entry or not 0 < entry[3] <= limit or entry[2] * disc.SECTOR + entry[3] > image.size:
+                raise ValueError(f"Missing, invalid or truncated {name}")
+            return disc.read_at(image, entry[2], 0, entry[3])
+
+        cnf = read("SYSTEM.CNF", 65536).decode("utf-8-sig", "replace")
+        boots = re.findall(r"(?im)^\s*BOOT2\s*=\s*cdrom0:[\\/]*([^;\s]+)(?:;1)?\s*$", cnf)
+        if len(boots) != 1 or boots[0].upper() not in (US, PAL):
+            raise ValueError("Expected Auto Modellista USA or Europe; unrecognized boot file or custom loader")
+        serial = boots[0].upper()
+        elf = read(serial, 32 << 20)
+        if len(elf) < 52 or elf[:6] != b"\x7fELF\x01\x01" or struct.unpack_from("<HH", elf, 16) != (2, 8):
+            raise ValueError("Not a 32-bit little-endian PS2 executable")
+        afs = [f for name, f in files.items() if re.fullmatch(r"AFS\d\d[^/]*\.AFS", name)]
+        if len(afs) < 2 or any(f[3] < 8 or f[2] * disc.SECTOR + f[3] > image.size or
+                              disc.read_at(image, f[2], 0, 4) != b"AFS\0" for f in afs):
+            raise ValueError("Missing or damaged Auto Modellista AFS archives")
+        return serial, elf
+    finally:
+        image.file.close()
+
+
+def layout(serial, elf):
+    # Unknown revisions can still build, without writes at known-revision addresses.
+    if serial == US and hashlib.sha256(elf).hexdigest() == US_LAYOUT:
+        return "us"
+    if serial == PAL and pnach.crc(elf) == 0x692C87AD:
+        return "pal"
+    return "generic"
+
+
+def run(*cmd, **kwargs):
+    subprocess.run([str(x) for x in cmd], cwd=ROOT, check=True, **kwargs)
+
+
+def dependencies():
+    deps = LOCAL / "third_party"
+    files = {"wgpu": "wgpu-native/lib/libwgpu_native.a"}
+    if HOST == "windows":
+        files.update(sdl2="sdl2/include/SDL2/SDL.h", dxc="dxc/dxcompiler.dll")
+    for lib, marker in files.items():
+        if not (deps / marker).is_file():
+            env = dict(os.environ, AM_DEPS=deps.relative_to(ROOT).as_posix())
+            run("bash", f"scripts/fetch_{lib}.sh", env=env)
+    return deps / "wgpu-native"
+
+
+def configure(build, cxx, *args):
+    run("cmake", "-S", ROOT, "-B", build, "-G", "Ninja", "-DCMAKE_BUILD_TYPE=Release",
+        f"-DCMAKE_CXX_COMPILER={cxx}", "-DCMAKE_CXX_FLAGS=-ffp-contract=off",
+        "-DPS2_WIN_STATIC=ON", *args)
+
+
+def compile_targets(build, *targets):
+    run("cmake", "--build", build, "--parallel", os.getenv("AM_JOBS", "6"), "--target", *targets)
+
+
+def profile_hooks(generated):
+    hooks = {"L_00269640:": "before_load", "L_00269764:": "after_load", "L_00269630:": "after_pack"}
+    for unit in generated.glob("unit_*.cpp"):
+        text = unit.read_text(encoding="utf-8")
+        if "L_00269640:" not in text:
+            continue
+        for label, fn in hooks.items():
+            if text.count(label) != 1:
+                raise ValueError(f"Missing or ambiguous profile hook {fn}")
+            text = text.replace(label, f"{label}\n    ally_game::{fn}();")
+        unit.write_text('#include "ally_game.hpp"\n' + text, encoding="utf-8")
+        return
+    raise ValueError("Missing US profile unit")
+
+
+def generate(tool, boot, generated, variant):
+    stamp = hashlib.sha256(tool.read_bytes() + b"am-profile-hooks-v1").hexdigest()
+    marker = generated / "complete"
+    if marker.is_file():
+        lines = marker.read_text().splitlines()
+        if lines and lines[0] == stamp and sorted(lines[1:]) == sorted(
+                f"{p.name}:{p.stat().st_size}" for p in generated.iterdir() if p != marker):
+            return
+    with tempfile.TemporaryDirectory(dir=boot.parent) as temp:
+        stage = Path(temp) / "gen"
+        run(tool, boot, "--out", stage)
+        if variant == "us":
+            profile_hooks(stage)
+        if not (stage / "table.cpp").exists() or not list(stage.glob("unit_*.cpp")):
+            raise ValueError("Incomplete translation")
+        (stage / "complete").write_text("\n".join([stamp] + [f"{p.name}:{p.stat().st_size}" for p in stage.iterdir()]))
+        if generated.exists():
+            generated.rename(Path(temp) / "old")
+        stage.rename(generated)
+
+
+def fixture():
+    # A self-contained MIPS return instruction and delay slot, no disc required.
+    elf = bytearray(0x108)
+    elf[:7] = b"\x7fELF\x01\x01\x01"
+    struct.pack_into("<HHIIIIIHHHHHH", elf, 16, 2, 8, 1, 0x100000, 52, 0, 0, 52, 32, 1, 40, 0, 0)
+    struct.pack_into("<8I", elf, 52, 1, 0x100, 0x100000, 0, 8, 8, 5, 4)
+    struct.pack_into("<I", elf, 0x100, 0x03e00008)
+    return "fixture", bytes(elf)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("action", choices=["inspect", "build", "play", "check"])
+    parser.add_argument("iso", type=Path, nargs="?")
+    parser.add_argument("--aspect", choices=["auto", "4:3", "16:9", "16:10", "21:9", "32:9"])
+    parser.add_argument("--scale", type=int, choices=range(1, 5))
+    parser.add_argument("--fullscreen", action="store_true")
+    parser.add_argument("--racing", action="store_true", help="analog LT/RT brake and throttle")
+    parser.add_argument("--progressive", action="store_true", help="Ally steering curve")
+    parser.add_argument("--metric", action="store_true")
+    parser.add_argument("--autosave", action="store_true", help="US garage checkpoints")
+    parser.add_argument("--mouse", action="store_true", help="separate mouse steering key file")
+    parser.add_argument("--headless", action="store_true")
+    parser.add_argument("--test", action="store_true", help="run tests against this build")
+    argv = sys.argv[1:]
+    split = argv.index("--") if "--" in argv else len(argv)
+    args = parser.parse_args(argv[:split])
+    extra = argv[split+1:]
+    if args.action == "check":
+        serial, elf = fixture()
+    else:
+        if not args.iso:
+            parser.error("Pass your PS2 ISO")
+        iso = args.iso.resolve(strict=True)
+        serial, elf = identify(iso)
+    variant = layout(serial, elf)
+    digest = hashlib.sha256(elf).hexdigest()
+    print(f"{serial}: layout={variant}, ELF SHA256={digest}", flush=True)
+    if args.action == "inspect":
+        return
+    if variant != "us" and (args.metric or args.autosave):
+        parser.error("The garage and speedometer hooks require the supported US layout")
+    cxx = shutil.which(os.getenv("CXX", "clang++"))
+    if not cxx:
+        parser.error("Set CXX to Clang (LLVM-MinGW on Windows)")
+    work = LOCAL / f"{serial}-{digest[:16]}"
+    work.mkdir(parents=True, exist_ok=True)
+    boot = work / serial
+    if boot.exists() and boot.read_bytes() != elf:
+        raise ValueError("Cached boot code differs; move the affected local folder aside")
+    if not boot.exists():
+        boot.write_bytes(elf)
+    tools = LOCAL / "tools"
+    gpu = dependencies()
+    configure(tools, cxx)
+    compile_targets(tools, "eerecomp")
+    generated = work / "generated"
+    generate(tools / ("eerecomp" + EXE), boot, generated, variant)
+    build = work / "build"
+    configure(build, cxx, f"-DPS2_GENERATED={generated}", f"-DPS2_WGPU_DIR={gpu}", f"-DAM_VARIANT={variant}")
+    testing = args.test or args.action == "check"
+    compile_targets(build, "ps2run", *(CHECKS if testing else []))
+    if testing:
+        run("ctest", "--test-dir", build, "--output-on-failure", "-E", "blit-shader")
+    if args.action != "play":
+        return
+    data = work / ("qa" if args.headless else "player")
+    data.mkdir(exist_ok=True)
+    env = dict(os.environ, PS2_VU_CXX=cxx, PS2_EE_CXX=cxx, PS2_VU_LIVE=str(work / "vu"),
+               PS2_EE_LIVE=str(work / "ee"), PS2_WINDOW_TITLE="Auto Modellista",
+               PS2_ENHANCED_SETTINGS=str(data / "graphics.ini"),
+               PS2_PAD_PROFILE="racing-triggers" if args.racing else "classic",
+               AM_STEERING="progressive" if args.progressive else "direct",
+               AM_METRIC="1" if args.metric else "0",
+               AM_PROFILE_PATH=str(data / "garage-progress.bin") if args.autosave else "")
+    if args.scale:
+        env["PS2_SCALE"] = str(args.scale)
+    if args.mouse:
+        keys = data / "keys-mouse.ini"
+        if not keys.exists():
+            keys.write_text("mouse_stick = left\n")
+        env["PS2_KEYS"] = str(keys)
+    flags = [] if args.headless else ["--window"]
+    if args.fullscreen:
+        flags.append("--fullscreen")
+    if args.aspect:
+        flags.extend(["--aspect", args.aspect])
+    run(build / ("ps2run" + EXE), boot, "--disc", iso, "--game-dir", data,
+        "--memcard", data / "memorycard.ps2", "--quick-dir", data, *flags, *extra, env=env)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (OSError, ValueError, subprocess.CalledProcessError) as error:
+        sys.exit(str(error))
