@@ -363,7 +363,7 @@ int SDLCALL virtual_rumble(void *user, Uint16 low, Uint16 high) {
         std::fprintf(stderr, "[pad] frame %llu virtual controller %d rumbles: low %u high %u\n", static_cast<unsigned long long>(ps2::frames_run()), n, low, high);
     v.low = low;
     v.high = high;
-    return 0;
+    return virtual_rumble_success();
 }
 
 Sint16 raw_axis(int control, int value) {
@@ -2103,6 +2103,15 @@ void finish_audio() {
 }
 
 void poll_input() { poll(); }
+
+int virtual_rumble_success() {
+    // SDL2 expects 0. sdl2-compat 2.32.76 passes the callback result
+    // straight through as an SDL3 bool. Returning false there leaves SDL3's
+    // cached motor levels at zero, so it silently drops the stop command.
+    SDL_version version;
+    SDL_GetVersion(&version);
+    return version.major == 2 && version.minor == 32 && version.patch >= 50 ? 1 : 0;
+}
 
 bool open_window(bool fullscreen) {
     const std::string script = ps2::os::env("PS2_PAD_SCRIPT"), pad_log = ps2::os::env("PS2_PAD_LOG"), no_beep = ps2::os::env("PS2_NO_BEEP");

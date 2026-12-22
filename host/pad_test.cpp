@@ -92,7 +92,7 @@ int SDLCALL on_rumble(void *user, Uint16 low, Uint16 high) {
     v.low = low;
     v.high = high;
     ++v.rumbles;
-    return 0;
+    return virtual_rumble_success();
 }
 
 void plug(int n) {
@@ -313,13 +313,6 @@ int main() {
               "game asks for small motor on, large motor 0xC0: the controller gets low %u high %u", g_virtual[0].low, g_virtual[0].high);
         poll_state(0, 0, 0);
         pump();
-        // SDL2-compat can queue closely spaced rumble changes until an
-        // update. Require the stop well before the 200 ms safety timeout.
-        const auto stop = SDL_GetTicks();
-        while ((g_virtual[0].low || g_virtual[0].high) && SDL_GetTicks() - stop < 60) {
-            SDL_Delay(2);
-            pump();
-        }
         check(g_virtual[0].low == 0 && g_virtual[0].high == 0, "game stops the motors: low %u high %u", g_virtual[0].low, g_virtual[0].high);
         poll_state(0, 1, 0xFF);
         pump();
