@@ -9,6 +9,7 @@
 namespace ps2::gs::hud {
 
 enum class Group : std::uint8_t { None, LeftRace, RightRace, Speedometer };
+enum class Layout { Pal, Us };
 
 inline std::uint32_t texture_base_pointer(const Context &c) {
     // TEX0.TBP0 is compared in the same raw GS units printed by the draw log.
@@ -59,9 +60,16 @@ inline Bounds bounds(const aspect2d::Signature &s) {
 // Positively identified from the PAL GS stream and a frame-4580 capture. The
 // position/times occupy x=22..151,y=25..202; lap/map x=486..616,y=19..181;
 // the complete speedometer cluster occupies x=369..612,y=247..426.
-inline Group identify(const aspect2d::Signature &s) {
+inline Group identify(const aspect2d::Signature &s, Layout layout = Layout::Pal) {
     if (!s.context || !s.vertices || s.count < 1 || !aspect2d::textured(s) || !aspect2d::blended(s)) return Group::None;
-    const std::uint32_t tbp = texture_base_pointer(*s.context);
+    std::uint32_t tbp = texture_base_pointer(*s.context);
+    // US Suzuka frames 4795–4820: the four contiguous HUD pages start at
+    // 2d00 rather than 2b00. 2d00 holds digits here, not the PAL dial.
+    // Normalize only these pages; other textures must never move with the HUD.
+    if (layout == Layout::Us) {
+        if (tbp < 0x2d00 || tbp > 0x3000 || (tbp & 0xff)) return Group::None;
+        tbp -= 0x200;
+    }
     const Bounds b = bounds(s);
 
     if (s.prim == 6 && s.count == 2 && aspect2d::interface_depth_layer(s) && known_race_hud_page(tbp)) {
@@ -69,7 +77,8 @@ inline Group identify(const aspect2d::Signature &s) {
         if (b.x0 >= 475 && b.x1 <= 622 && b.y0 >= 10 && b.y1 <= 210) return Group::RightRace;
         // The five captured sprites immediately following the dial mesh are
         // the gear, three digital-speed digits and their associated label.
-        if (known_cluster_sprite_page(tbp) && b.x0 >= 370 && b.x1 <= 485 && b.y0 >= 360 && b.y1 <= 425)
+        // The US km/h label ends at y=426, below the digits at y=422.
+        if (known_cluster_sprite_page(tbp) && b.x0 >= 370 && b.x1 <= 485 && b.y0 >= 360 && b.y1 <= 426)
             return Group::Speedometer;
     }
 

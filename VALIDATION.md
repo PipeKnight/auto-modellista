@@ -57,6 +57,39 @@ LLVM-MinGW Clang 23.1.1, SDL 2.32.10, wgpu-native v29.0.1.1, GeForce RTX
   value was 115.75. The speed-dependent steering curve now takes this value
   directly. The profile test checks the captured sample and a missing car.
 
+### US HUD regression
+
+Use the frame-4400 state above and the same US runner. With a separate
+test card, run `--load-state PATH/race.state --press 4401:cross:600
+--save-state 4790:PATH/rolling.state --frames 4792 --aspect 16:9`.
+Keep `rolling.state` under the build's `qa/` folder. With the compiler
+on PATH, run `python tests/hud_race.py WORK --disc ISO`, where `WORK` is
+the private `local/<host>/SLUS_206.42-...` directory. Generated captures
+stay under `WORK/qa`. Recheck a capture using `--existing DIRECTORY`.
+
+On the original layout, edge anchoring moved only the orange lap label
+(difference bounds x=472..560, y=19..47), leaving the count, map, times
+and instruments behind. The race uses GS atlas pages 2D00 through 3000
+instead of the PAL pages 2B00 through 2E00. Keep the two layouts separate.
+Compare frames 4795, 4805 and 4820. Only race overlay pixels may differ
+when the anchor changes. The test also checks the position of shifted
+draws against the 16-pixel margin at 16:9 and 32:9. The initial mapping
+alone moved four of the five digital instrument sprites: the `km/h` label
+ended at y=426 rather than 425 and was left behind. The regression test
+counts the five sprites separately from the animated dial triangles (43,
+43 and 41), plus the map, lap label, markers and time/position sprites.
+
+Windows US replay `qa/hud-lqh7s_0v` passed. The position and time panel
+moved left by 64 pixels at 16:9 and 184 at 32:9; map, lap and instruments
+moved right by the same amounts. The 4:3 run kept its native coordinates.
+Inspected the rescaled frame 4805 with the corrected km/h label.
+
+| 16:9 center vs edges | Left | Map and lap | Instruments | Outside all three |
+|---|---:|---:|---:|---:|
+| 4795 | 14681 | 4075 | 26805 | 0 |
+| 4805 | 14730 | 4077 | 26830 | 0 |
+| 4820 | 14192 | 4079 | 26873 | 0 |
+
 ## Linux x64 and cross-platform checks
 
 Ubuntu 24.04 under WSL2, Clang 18, Vulkan via Mesa llvmpipe. Sources,
@@ -75,7 +108,7 @@ Linux x64 and macOS arm64. macOS has not been tested with the disc.
 ## Open checks
 
 Test a PAL disc, full race completion, audio timing, persistent career saves
-and reload, HUD edges and mirrors in motion, physical controller behavior
+and reload, HUD on other courses and mirrors in motion, physical controller behavior
 and long-run performance. A compiled synthetic runner is a build check,
 not evidence of a particular disc working. No release packages or launcher
 listing have been submitted; RecompLauncher acceptance is pending.

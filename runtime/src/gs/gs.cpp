@@ -849,7 +849,12 @@ void transfer(const State &s, std::uint64_t dir) {
                 const aspect2d::DrawClass draw_class = aspect2d::classify(signature);
                 const bool projected = draw_class == aspect2d::DrawClass::ProjectedGeometry;
                 const bool shadow_like = aspect2d::shadow_like(signature);
-                const hud::Group hud_group = !g_am2d.frontend ? hud::identify(signature) : hud::Group::None;
+#ifdef AM_US
+                constexpr auto layout = hud::Layout::Us;
+#else
+                constexpr auto layout = hud::Layout::Pal;
+#endif
+                const hud::Group hud_group = !g_am2d.frontend ? hud::identify(signature, layout) : hud::Group::None;
                 if (projected) ++g_am2d.world, ++g_am2d.projected;
                 if (shadow_like) ++g_am2d.shadow_like;
                 if (draw_class == aspect2d::DrawClass::FullSurface) ++g_am2d.full_surface;

@@ -200,6 +200,30 @@ void hud() {
     CHECK(ps2::gs::hud::identify(speed_mesh) == ps2::gs::hud::Group::Speedometer);
     c.tex0 = 0x2d00u;
     CHECK(ps2::gs::hud::identify(speed_mesh) == ps2::gs::hud::Group::Speedometer);
+    using ps2::gs::hud::Group;
+    using ps2::gs::hud::Layout;
+    using ps2::gs::hud::identify;
+    CHECK(identify(speed_mesh, Layout::Us) == Group::None);
+    c.tex0 = 0x2f00;
+    CHECK(identify(speed_mesh, Layout::Us) == Group::Speedometer);
+    CHECK(identify(speed_mesh, Layout::Pal) == Group::None);
+    // US map and lap share the right anchor; the same page in the PAL
+    // stream is not the course map.
+    c.tex0 = 0x3000;
+    position[0].x = 486 * 16; position[0].y = 16 * 16;
+    position[1].x = 615 * 16; position[1].y = 145 * 16;
+    CHECK(identify(left, Layout::Us) == Group::RightRace);
+    CHECK(identify(left, Layout::Pal) == Group::None);
+    c.tex0 = 0x2d00;
+    CHECK(identify(left, Layout::Us) == Group::RightRace);
+    position[0].x = 22 * 16; position[0].y = 25 * 16;
+    position[1].x = 151 * 16; position[1].y = 202 * 16;
+    CHECK(identify(left, Layout::Us) == Group::LeftRace);
+    CHECK(identify(left, Layout::Pal) == Group::None);
+    position[0].x = 439 * 16; position[0].y = 410 * 16;
+    position[1].x = 480 * 16; position[1].y = 426 * 16;
+    CHECK(identify(left, Layout::Us) == Group::Speedometer);
+    CHECK(identify(left, Layout::Pal) == Group::None);
 
     // The following shared-atlas sprites are the gear, digital speed and
     // associated label. Nearby map and centred-message sprites remain out.

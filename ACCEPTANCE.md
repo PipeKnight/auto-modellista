@@ -17,9 +17,9 @@ See [validation](VALIDATION.md) for the private US disc route and
 
 ## Enhanced
 
-- [ ] 01. US HUD: compare matched moving frames at 4:3 and wide, centered vs edge layout. Check clock, position, map, lap, gauge, safe margins and scene separation.
+- [x] 01. US HUD: matched moving frames at 4:3, 16:9 centered and edge, 32:9 edge. Clock, position, map, lap, gauge, units, safe margins and scene separation checked on Suzuka.
 - [ ] 02. Memory cards and quick saves: isolate cards, save and reload across processes; port background card writes, test delayed I/O, pending exit, newer writes, backups and recovery.
-- [ ] 03. PAL: adapt the optional 480p/60 Hz patch with exact revision guards. Check selector, 50/60 Hz, camera, HUD and saves on SLES-51191. Only US ISO available at baseline.
+- [ ] 03. PAL: adapt the optional 480p/60 Hz patch with exact revision guards. Check selector, 50/60 Hz, camera, HUD and saves on SLES-51191.
 - [ ] 04. Apple Silicon: Finder `.app` with SDL dependencies and user-local preparation. Verify on a Mac with a disc; keep compiled game code private.
 - [ ] 05. Graphics: F10 controller navigation, F3, F2, CRT-Lottes Fast/Lottes/Hyllian, CAS, persistence, filter reset. Check 1–4×, aspect switching 4:3/16:9/16:10/21:9/32:9, 1440p/4K, fullscreen/windowed, movies, mirrors, shadows, glass, distant geometry and backend recovery.
 
@@ -54,3 +54,6 @@ See [validation](VALIDATION.md) for the private US disc route and
 ## Progress log
 
 - 2026-12-22 — Baseline recorded. Started 01 with the US Suzuka quick state and the same recorded inputs for each layout.
+- 2026-12-22 — PAL image received. Verified both copies by size and SHA-256 before removing the download. `am.py inspect` matched SLES-51191, layout `pal`, boot ELF `73a89cdd8d555a7fd3a22d3dd86d79783439cd8356b71e87481c3a30a72c1525`.
+- 2026-12-22 — 01 reproduced: only the lap label moved. The pre-fix comparison failed on the missing left group at 4795. Separate US atlas mapping fixed the left group; the next comparison still caught a detached km/h sprite (4/5). Extended the captured lower boundary to y=426.
+- 2026-12-22 — 01 passed. All six aspect tests and [US race replay](VALIDATION.md#us-hud-regression) passed. 0 changed pixels outside the three overlay regions in each of three centered/edge comparisons. Reviewed the map, lap, position, times and gauges at frame 4805.
