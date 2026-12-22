@@ -55,6 +55,12 @@ virtual SDL controllers through the PS2 SIO2 protocol. CI uses this mode.
   Keep `player/` when cleaning a build. `--headless` uses a separate `qa/`
   card. Pass runner options after `--`, e.g. `--headless -- --frames 300`.
 
+Use `am.py play` for headless tests. It enables live translation of code
+loaded from the disc during play. When invoking `ps2run` directly without
+a window, set `PS2_EE_LIVE=1` and `PS2_VU_LIVE=1`, and point `PS2_EE_CXX`
+and `PS2_VU_CXX` at Clang. Without live EE translation the US boot stops at
+frame 60. Check the final frame count in the log.
+
 The USA disc (SLUS-20642, 1.02) is the local development target. The Europe
 path (SLES-51191, 692C87AD) needs testing with a PAL disc. Unrecognized boot
 revisions of these serials can build with fixed-address hooks disabled.

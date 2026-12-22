@@ -57,6 +57,21 @@ LLVM-MinGW Clang 23.1.1, SDL 2.32.10, wgpu-native v29.0.1.1, GeForce RTX
   value was 115.75. The speed-dependent steering curve now takes this value
   directly. The profile test checks the captured sample and a missing car.
 
+## Linux x64 and cross-platform checks
+
+Ubuntu 24.04 under WSL2, Clang 18, Vulkan via Mesa llvmpipe. Sources,
+generated units, dependencies, ISO and build tree were on the native Linux
+filesystem. The real US build passed 15/15 tests. `am.py play` with
+`--headless --aspect 16:9 -- --frames 310 --frames-dir DIR --frame-at 300`
+reached 310 frames and 1,525,678,116 cycles, matching Windows. Frame 300
+was byte-identical on both hosts (PPM SHA-256
+`782c79defb849d2b574aa3d96bed702cf46b748584c67c7ba8d4214e9a6dff82`).
+This checks one boot screen, not Linux race performance.
+
+[CI run 51147910031](https://github.com/PipeKnight/auto-modellista/actions/runs/51147910031)
+linked the synthetic runner and passed all 15 tests on each of Windows x64,
+Linux x64 and macOS arm64. macOS has not been tested with the disc.
+
 ## Open checks
 
 Test a PAL disc, full race completion, audio timing, persistent career saves
