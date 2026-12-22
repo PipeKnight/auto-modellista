@@ -1,4 +1,4 @@
-# Fetches a portable toolchain into one folder, so scripts/port.sh runs on a Windows PC that has nothing installed:
+# Fetches a portable toolchain into one folder, so am.py runs on a Windows PC that has nothing installed:
 # no Git, Python, compiler or CMake, and no administrator rights. Downloads only from the official release pages,
 # checks every file against a pinned SHA-256, unpacks the zips and writes env.ps1 + shell.cmd. Safe to run again:
 # whatever is already there and valid is skipped. Details: docs/portable.md
@@ -56,16 +56,7 @@ $tools = @(
        File = 'MinGit-2.56.0.2-64-bit.zip'
        Url  = 'https://github.com/git-for-windows/git/releases/download/v2.56.0.windows.2/MinGit-2.56.0.2-64-bit.zip'
        Sha256 = 'da35e72aa21c005a5a0d298cfbae110bc1609a815730ea0dde84b01a1b3cd3be'; Size = 39806486
-       Top = ''; Probe = 'usr\bin\sh.exe' },
-    # One exe, not a zip. MinGit lacks a few small commands the scripts use (sleep, tee, cksum, stat, ln, realpath,
-    # sha256sum, ...); BusyBox has them all. Each name in Applets becomes a copy of busybox.exe (it works out what to do
-    # from its own file name). The folder comes after MinGit on the PATH, so MinGit's GNU tools win where both exist.
-    @{ Name = 'busybox'; Title = 'BusyBox for Windows FRP-6075 (64-bit): the small Unix commands MinGit lacks'
-       File = 'busybox-w64u-FRP-6075-g169694ebd.exe'
-       Url  = 'https://frippery.org/files/busybox/busybox-w64u-FRP-6075-g169694ebd.exe'
-       Sha256 = '6e263d154d8548d1eb936f65d1d8312c80df31c45974e48d6335e4dcc0f4f34c'; Size = 675840
-       Single = 'busybox.exe'; Top = ''; Probe = 'busybox.exe'
-       Applets = @('ln', 'realpath', 'sha256sum', 'sha1sum', 'md5sum', 'cksum', 'sleep', 'tee', 'stat', 'seq', 'nproc') }
+       Top = ''; Probe = 'usr\bin\sh.exe' }
 )
 # Space to have free on the drive: the zips plus the unpacked tools (measured 1.25 GB) plus room for wgpu and SDL2.
 $neededBytes = 2GB
@@ -80,15 +71,10 @@ $scratch = Join-Path $Dir '.unpack'
 $repo = Split-Path -Parent $PSScriptRoot
 
 function Marker($tool) { Join-Path (Join-Path $Dir $tool.Name) '.installed' }
-# What the marker file must say for a tool to count as installed: the hash, and for BusyBox also its list of commands.
-function Stamp($tool) {
-    if ($tool.ContainsKey('Applets')) { return "$($tool.Sha256) $($tool.Applets -join ',')" }
-    return $tool.Sha256
-}
 function Is-Installed($tool) {
     $marker = Marker $tool
     (Test-Path -LiteralPath $marker) -and
-        ((Get-Content -LiteralPath $marker -Raw).Trim() -eq (Stamp $tool)) -and
+        ((Get-Content -LiteralPath $marker -Raw).Trim() -eq $tool.Sha256) -and
         (Test-Path -LiteralPath (Join-Path (Join-Path $Dir $tool.Name) $tool.Probe))
 }
 
@@ -243,21 +229,12 @@ function Install-Tool($tool) {
     $zip = Get-Verified $tool
     if (Test-Path -LiteralPath $scratch) { Remove-Item -LiteralPath $scratch -Recurse -Force }
     New-Item -ItemType Directory -Path $scratch | Out-Null
-    if ($tool.ContainsKey('Single')) {
-        Say '  setting up'
-        $root = Join-Path $scratch $tool.Name
-        New-Item -ItemType Directory -Path $root | Out-Null
-        Copy-Item -LiteralPath $zip -Destination (Join-Path $root $tool.Single)
-        foreach ($applet in $tool.Applets) { Copy-Item -LiteralPath $zip -Destination (Join-Path $root "$applet.exe") }
-    }
-    else {
-        Say '  unpacking'
-        Unpack-Zip $zip $scratch
-        $root = $scratch
-        if ($tool.Top) { $root = Join-Path $scratch $tool.Top }
-        if (-not (Test-Path -LiteralPath (Join-Path $root $tool.Probe))) {
-            Fail "$($tool.File) unpacked, but $($tool.Probe) is not in it. The zip is not what this script expects."
-        }
+    Say '  unpacking'
+    Unpack-Zip $zip $scratch
+    $root = $scratch
+    if ($tool.Top) { $root = Join-Path $scratch $tool.Top }
+    if (-not (Test-Path -LiteralPath (Join-Path $root $tool.Probe))) {
+        Fail "$($tool.File) unpacked, but $($tool.Probe) is not in it. The zip is not what this script expects."
     }
     if (Test-Path -LiteralPath $target) { Remove-Item -LiteralPath $target -Recurse -Force }
     Move-Item -LiteralPath $root -Destination $target
@@ -268,7 +245,7 @@ function Install-Tool($tool) {
         # give it that name too; the same program behaves as bash when it is called bash.
         Copy-Item -LiteralPath (Join-Path $target 'usr\bin\sh.exe') -Destination (Join-Path $target 'usr\bin\bash.exe') -Force
     }
-    Set-Content -LiteralPath (Marker $tool) -Value (Stamp $tool) -Encoding ASCII
+    Set-Content -LiteralPath (Marker $tool) -Value $tool.Sha256 -Encoding ASCII
     if (-not $KeepArchives) { Remove-Item -LiteralPath $zip -Force }
 }
 
@@ -291,7 +268,7 @@ foreach ($name in @([Environment]::GetEnvironmentVariables().Keys)) {
 }
 $env:Path = (@(
     "$root\llvm-mingw\bin", "$root\cmake\bin", "$root\ninja", "$root\python",
-    "$root\mingit\cmd", "$root\mingit\usr\bin", "$root\busybox", "$env:SystemRoot\System32") -join ';')
+    "$root\mingit\cmd", "$root\mingit\usr\bin", "$env:SystemRoot\System32") -join ';')
 if (-not $Quiet) {
     Write-Host 'Portable tools are on the PATH (and nothing else):'
     Write-Host '  python am.py play "your disc.iso"'
@@ -369,7 +346,6 @@ function Main {
     Show-Version 'ninja' (Join-Path $Dir 'ninja\ninja.exe') @('--version')
     Show-Version 'python' (Join-Path $Dir 'python\python.exe') @('-I', '--version')
     Show-Version 'bash' (Join-Path $Dir 'mingit\usr\bin\bash.exe') @('--version')
-    Show-Version 'busybox' (Join-Path $Dir 'busybox\busybox.exe') @('--help')
 
     $size = (Get-ChildItem -LiteralPath $Dir -Recurse -Force -File | Measure-Object Length -Sum).Sum
     Say ''

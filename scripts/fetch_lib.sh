@@ -9,7 +9,7 @@
 fetch_sha256() {
   if command -v sha256sum > /dev/null; then sha256sum "$1" | cut -d' ' -f1
   elif command -v shasum > /dev/null; then shasum -a 256 "$1" | cut -d' ' -f1
-  else python -I -c "import hashlib,sys;print(hashlib.sha256(open(sys.argv[1],'rb').read()).hexdigest())" "$1"; fi
+  else python -I -c "import hashlib,sys;print(hashlib.sha256(open(sys.argv[1],'rb').read()).hexdigest(),end='')" "$1"; fi
 }
 
 # fetch_download <label> <folder> <file name to write there> <url> <expected sha256>

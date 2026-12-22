@@ -111,7 +111,15 @@ def dependencies():
 
 
 def configure(build, cxx, *args):
-    run("cmake", "-S", ROOT, "-B", build, "-G", "Ninja", "-DCMAKE_BUILD_TYPE=Release",
+    # CMake's implicit compiler-change reset drops the game-specific -D flags.
+    # Start with a fresh cache instead when switching portable toolchains.
+    cache = build / "CMakeCache.txt"
+    fresh = []
+    if HOST == "windows" and cache.is_file():
+        old = re.search(r"^CMAKE_CXX_COMPILER:\w+=(.+)$", cache.read_text(encoding="utf-8"), re.M)
+        if old and Path(old[1]).as_posix() != Path(cxx).as_posix():
+            fresh = ["--fresh"]
+    run("cmake", *fresh, "-S", ROOT, "-B", build, "-G", "Ninja", "-DCMAKE_BUILD_TYPE=Release",
         f"-DCMAKE_CXX_COMPILER={cxx}", "-DCMAKE_CXX_FLAGS=-ffp-contract=off",
         "-DPS2_WIN_STATIC=ON", *args)
 

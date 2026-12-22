@@ -27,7 +27,7 @@ if (!(Test-Path -LiteralPath "$Tools\env.ps1")) {
 }
 $original = $env:Path
 try {
-    $env:Path = "$Tools\llvm-mingw\bin;$Tools\cmake\bin;$Tools\ninja;$Tools\python;$Tools\mingit\usr\bin;$Tools\busybox;$env:SystemRoot\System32"
+    $env:Path = "$Tools\llvm-mingw\bin;$Tools\cmake\bin;$Tools\ninja;$Tools\python;$Tools\mingit\usr\bin;$env:SystemRoot\System32"
     $script = Join-Path $PSScriptRoot 'am.py'
     if ($Check) {
         & python $script check
