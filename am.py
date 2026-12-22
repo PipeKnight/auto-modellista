@@ -19,6 +19,9 @@ import disc
 
 HOST = platform.system().lower()
 LOCAL = ROOT / "local" / HOST
+MAC_APP = HOST == "darwin" and ROOT.parent.name == "Resources" and ROOT.parent.parent.name == "Contents"
+if MAC_APP:
+    LOCAL = Path(os.environ["AM_WORK_DIR"]).resolve()
 EXE = ".exe" if HOST == "windows" else ""
 US = "SLUS_206.42"
 PAL = "SLES_511.91"
@@ -40,7 +43,7 @@ def source_image(path):
         if len(images) != 1 or not 0 < images[0].file_size <= (9 << 30):
             raise ValueError("Expected one PS2 ISO in the ZIP")
         entry = images[0]
-        cache = ROOT / "local" / "images"
+        cache = (LOCAL if MAC_APP else ROOT / "local") / "images"
         cache.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(dir=cache) as tmp:
             image = Path(tmp) / "disc.iso"
@@ -97,6 +100,11 @@ def run(*cmd, **kwargs):
 
 
 def dependencies():
+    if MAC_APP:
+        gpu = ROOT.parent / "wgpu-native"
+        if not (gpu / "lib/libwgpu_native.a").is_file():
+            raise ValueError("Missing bundled wgpu library. Reinstall the application.")
+        return gpu
     deps = LOCAL / "third_party"
     files = {"wgpu": "wgpu-native/lib/libwgpu_native.a"}
     if HOST == "windows":
@@ -117,10 +125,17 @@ def configure(build, cxx, *args):
     # Start with a fresh cache instead when switching portable toolchains.
     cache = build / "CMakeCache.txt"
     fresh = []
-    if HOST == "windows" and cache.is_file():
-        old = re.search(r"^CMAKE_CXX_COMPILER:\w+=(.+)$", cache.read_text(encoding="utf-8"), re.M)
-        if old and Path(old[1]).as_posix() != Path(cxx).as_posix():
+    if (HOST == "windows" or MAC_APP) and cache.is_file():
+        settings = cache.read_text(encoding="utf-8")
+        old = re.search(r"^CMAKE_CXX_COMPILER:\w+=(.+)$", settings, re.M)
+        source = re.search(r"^CMAKE_HOME_DIRECTORY:INTERNAL=(.+)$", settings, re.M)
+        if (old and Path(old[1]) != Path(cxx)) or (source and Path(source[1]) != ROOT):
             fresh = ["--fresh"]
+    if MAC_APP:
+        framework = ROOT.parent.parent / "Frameworks/SDL2.framework"
+        if not (framework / "Headers/SDL.h").is_file():
+            raise ValueError("Missing bundled SDL2 framework. Reinstall the application.")
+        args = (*args, f"-DAM_SDL_FRAMEWORK={framework}", "-DCMAKE_OSX_ARCHITECTURES=arm64")
     run("cmake", *fresh, "-S", ROOT, "-B", build, "-G", "Ninja", "-DCMAKE_BUILD_TYPE=Release",
         f"-DCMAKE_CXX_COMPILER={cxx}", "-DCMAKE_CXX_FLAGS=-ffp-contract=off",
         "-DPS2_WIN_STATIC=ON", *args)
@@ -290,6 +305,9 @@ def main():
         flags.append("--fullscreen")
     if args.aspect:
         flags.extend(["--aspect", args.aspect])
+    if MAC_APP and os.environ.get("AM_FINDER_READY"):
+        # Tell the Finder launcher preparation finished before the game starts.
+        (LOCAL / Path(os.environ["AM_FINDER_READY"]).name).touch(exist_ok=False)
     # Windows GUI executables need explicit handles to preserve a redirected
     # CLI log. Without these, only the CMake and test output reaches the file.
     streams = dict(stdout=sys.stdout, stderr=sys.stderr) if HOST == "windows" else {}
