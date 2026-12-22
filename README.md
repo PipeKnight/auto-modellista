@@ -65,7 +65,8 @@ The USA disc (SLUS-20642, 1.02) is the local development target. The Europe
 path (SLES-51191, 692C87AD) needs testing with a PAL disc. Unrecognized boot
 revisions of these serials can build with fixed-address hooks disabled.
 Building the runner alone does not establish gameplay, audio, HUD or save
-compatibility. See [validation notes](VALIDATION.md) for the actual disc
+compatibility. Track open work in the [acceptance checklist](ACCEPTANCE.md).
+See [validation notes](VALIDATION.md) for the actual disc
 checks. This is a development checkout, not a packaged release.
 
 ## Origins

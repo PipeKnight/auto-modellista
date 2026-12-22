@@ -1,0 +1,56 @@
+# Auto Modellista — integration and release checklist
+
+Started 2026-12-22 at `d0e108e`. Work in numerical order, recording evidence
+at each step. `[x]` applies only to the named check. Code present, a build,
+or a result from another port does not verify gameplay or a shipped release.
+See [validation](VALIDATION.md) for the private US disc route and
+[upstream revisions](README.md#origins) for the three source projects.
+
+## Baseline
+
+- [x] Enhanced core: all 150 tracked files from host, runtime, recomp and cmake present (140 unchanged ignoring line endings).
+- [x] Local disc identification: US 1.02 accepted, unrelated disc rejected, US boot program compared byte for byte before reuse. ZIP importer rejects multiple discs.
+- [x] Source builds: Windows x64, Linux x64 and macOS arm64 [CI](https://github.com/PipeKnight/auto-modellista/actions/runs/51147910031), 15/15 checks each. Local US builds on Windows and Linux; matching frame 300. Direct Linux disc boot reaches 310 with EE/VU translation enabled.
+- [x] Windows US: Arcade, Suzuka, Viper, metric speed, acceleration and braking. Quick state saved at 4400 and restored. Virtual SDL classic/racing tests include partial/full/released pressure, simultaneous face buttons and R3. See [measurements](VALIDATION.md).
+- [x] Ally speed-sensitive steering with measured km/h input and curve test. Preset, metric HUD, ZIP import, 11-block profile hooks and progressive recentering integrated.
+- [x] Windows helper downloads pinned tools, selects/remembers an ISO, supports keyboard, mouse profile and fullscreen switches. Verify actual player interactions below.
+
+## Enhanced
+
+- [ ] 01. US HUD: compare matched moving frames at 4:3 and wide, centered vs edge layout. Check clock, position, map, lap, gauge, safe margins and scene separation.
+- [ ] 02. Memory cards and quick saves: isolate cards, save and reload across processes; port background card writes, test delayed I/O, pending exit, newer writes, backups and recovery.
+- [ ] 03. PAL: adapt the optional 480p/60 Hz patch with exact revision guards. Check selector, 50/60 Hz, camera, HUD and saves on SLES-51191. Only US ISO available at baseline.
+- [ ] 04. Apple Silicon: Finder `.app` with SDL dependencies and user-local preparation. Verify on a Mac with a disc; keep compiled game code private.
+- [ ] 05. Graphics: F10 controller navigation, F3, F2, CRT-Lottes Fast/Lottes/Hyllian, CAS, persistence, filter reset. Check 1–4×, aspect switching 4:3/16:9/16:10/21:9/32:9, 1440p/4K, fullscreen/windowed, movies, mirrors, shadows, glass, distant geometry and backend recovery.
+
+## Ally
+
+- [ ] 06. Resolve proportional throttle/brake: US Arcade polls `0x73`, 32/128/255 give the same speed. Find a supported analog path, preserve classic controls, verify distinct intermediate responses in a race.
+- [ ] 07. Career: create profile, change progress, exit, reload matched checkpoint in a new process. Verify changed-card and damaged-file fallback, upgrade and settings retention.
+- [ ] 08. Steam/Bazzite entry point, single-session lock, controller behavior, container build and live compiler. Check actual launch/relaunch, 3× preset, quick menu and save location.
+
+## Windows native and common setup
+
+- [ ] 09. Standalone graphical Windows launcher, ISO import, build, launch, fullscreen, mouse, driving keys, F1/F5/F8/F11 and desktop shortcut. Test clean installation, repair and update in a path with spaces and brackets.
+- [ ] 10. Easy Setup: warm and drain EE/VU work, compatible cache identity, cold/warm runs, file locks, interrupted setup, missing cache entry, safe retry. Never touch the player card in setup.
+- [ ] 11. Disc coverage: alternate layouts/revisions, custom loader, valid and malformed ZIP, asset source and cache invalidation.
+
+## Shared PS2 requirements
+
+- [ ] 12. Remappable gamepad buttons, keyboard fallback, focus loss and reconnection, simultaneous input and updated control guide. Recheck both pad layouts and physical controller.
+- [ ] 13. F6 wheel calibration, split/combined and inverted axes, separate USB pedals, paddles, menus. Virtual matrix, race, reconnect and hardware results.
+- [ ] 14. Force feedback: trace USB, distinguish startup sweep, default off, mock motor limits/neutral/turn/pause/disconnect/exit. Verify physical output separately.
+- [ ] 15. Audit sibling fixes against this backend, including GPU queue, texture cache, reads, sprite batching, vector/field accuracy, audio startup, pause, frame timer, log shutdown and diagnostics. Reproduce relevant defects before porting fixes.
+- [ ] 16. Auto Scale and Low Spec: manual override, transitions, bounds, allocation/shader failure, startup and recovery on relaunch.
+- [ ] 17. Full race to results, save, exit and reload. Record route, timings, visible artifacts, music, engine, speech, effects and movie sync.
+- [ ] 18. Performance and sound: compare cold/warm with VSync on/off and original cap; FPS, 1% lows, worst frame, stalls >100 ms, underruns, stretching and dropped samples. Investigate 105 dummy-device underruns. Include UHD 770 1× and real Linux gameplay.
+- [ ] 19. Matched PCSX2 comparison: record version, settings, route, advantages and regressions.
+
+## Distribution
+
+- [ ] 20. Versioned Windows portable EXE, installer and Easy Setup ZIP; Linux AppImage and tar.gz; Apple Silicon DMG. Same-commit Actions builds with checksums, attestations and no user/game data. Verify each packaged entry point, CLI, preparation, updates and saves.
+- [ ] 21. RecompLauncher profile and package integration tests. Record Developer Hub date, exact published version, score ≥5/6 and missing features. No release or listing at baseline.
+
+## Progress log
+
+- 2026-12-22 — Baseline recorded. Started 01 with the US Suzuka quick state and the same recorded inputs for each layout.
