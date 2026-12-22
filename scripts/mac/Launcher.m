@@ -1,4 +1,5 @@
 #import <Cocoa/Cocoa.h>
+#import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 
 static void alert(NSString *message) {
     NSAlert *box = [NSAlert new];
@@ -21,7 +22,7 @@ static NSString *chooseDisc(NSString *last) {
     }
     NSOpenPanel *panel = [NSOpenPanel openPanel];
     panel.message = @"Select your Auto Modellista PS2 ISO or a ZIP containing one ISO.";
-    panel.allowedFileTypes = @[@"iso", @"zip"];
+    panel.allowedContentTypes = @[[UTType typeWithFilenameExtension:@"iso"], UTTypeZIP];
     panel.allowsMultipleSelection = NO;
     return [panel runModal] == NSModalResponseOK ? panel.URL.path : nil;
 }
@@ -128,7 +129,7 @@ int main(int argc, const char **argv) {
         [log closeFile];
         if (status) {
             alert([NSString stringWithFormat:@"Could not prepare or run the game. Check the ISO and install Xcode Command Line Tools, CMake and Ninja.\n\nLog: %@", path]);
-            [fm selectFile:path inFileViewerRootedAtPath:@""];
+            [NSWorkspace.sharedWorkspace activateFileViewerSelectingURLs:@[[NSURL fileURLWithPath:path]]];
         }
         return status;
     }

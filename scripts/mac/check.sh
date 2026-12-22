@@ -24,6 +24,20 @@ otool -L "$runner" | grep 'SDL2.framework'
 if otool -L "$runner" | grep -E '/opt/homebrew/|/usr/local/'; then exit 1; fi
 if "$runner" >"$AM_WORK_DIR/usage.log" 2>&1; then exit 1; fi
 grep 'usage: ps2run' "$AM_WORK_DIR/usage.log"
+python3 -B tests/synthetic_disc.py "$AM_WORK_DIR"
+for type in iso zip; do
+    log="$AM_WORK_DIR/play-$type.log"
+    PS2_GS=software "$exe" play "$AM_WORK_DIR/test disc.$type" --headless -- --frames 3 >"$log" 2>&1 || {
+        tail -40 "$log"; exit 1;
+    }
+    grep 'SLES_511.91: layout=generic' "$log"
+    grep 'stopped after 3 frames, .*frame limit reached' "$log"
+    game=( "$AM_WORK_DIR"/SLES_511.91-*/build/ps2run )
+    [[ ${#game[@]} == 1 && -x "${game[0]}" ]]
+    identity=$(stat -f '%i:%m' "${game[0]}")
+    if [[ $type == iso ]]; then original=$identity; else [[ $original == "$identity" ]]; fi
+done
+cmp "$AM_WORK_DIR/test disc.iso" "$AM_WORK_DIR"/images/*.iso
 codesign --verify --deep --strict "$app"
 test ! -e "$app/Contents/Resources/source/local"
-echo "PASS packaged launcher, invalid disc, local arm64 preparation, SDL, runner and bundle integrity"
+echo "PASS packaged launcher, invalid disc, local arm64 preparation, SDL, ISO/ZIP boot, runner reuse and bundle integrity"

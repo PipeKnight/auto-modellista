@@ -42,7 +42,7 @@ mounted=false
 lipo "$framework/SDL2" -verify_arch arm64
 test -f "$framework/Headers/SDL.h"
 codesign --force --sign - "$framework"
-xcrun clang -Os -arch arm64 -mmacosx-version-min=15.0 -fobjc-arc -framework Cocoa \
+xcrun clang -Os -arch arm64 -mmacosx-version-min=15.0 -fobjc-arc -framework Cocoa -framework UniformTypeIdentifiers \
     scripts/mac/Launcher.m -o "$contents/MacOS/AutoModellista"
 python3 - "$contents/Info.plist" "$version" <<'PY'
 import plistlib, sys
