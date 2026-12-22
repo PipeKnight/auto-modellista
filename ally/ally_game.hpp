@@ -126,10 +126,12 @@ inline void frame() {
     static const bool metric = ps2::os::env("AM_METRIC") == "1";
     if (metric && word(0x3b5a24) == 0x53f190) ps2::g_ram[0x53f3ef] = 0;
     const unsigned car = word(0x53f170);
-    float kmh10 = 0;
+    // US Suzuka telemetry at car+0x17c is already in km/h: the float
+    // reads 115.75 while the metric dashboard displays 115.
+    float kmh = 0;
     if (car >= 0x100000 && car < 0x1fff000)
-        std::memcpy(&kmh10, ps2::g_ram+car+0x17c, 4);
-    road_speed.store(std::isfinite(kmh10) ? int(std::min(std::abs(kmh10)*0.1f, 500.f)) : 0, std::memory_order_relaxed);
+        std::memcpy(&kmh, ps2::g_ram+car+0x17c, 4);
+    road_speed.store(std::isfinite(kmh) ? int(std::min(std::abs(kmh), 500.f)) : 0, std::memory_order_relaxed);
     if (++ticks >= 120) { ticks = 0; checkpoint(); }
 }
 }

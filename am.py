@@ -211,6 +211,9 @@ def main():
     cxx = shutil.which(os.getenv("CXX", "clang++"))
     if not cxx:
         parser.error("Set CXX to Clang (LLVM-MinGW on Windows)")
+    if HOST == "windows":
+        # A shared portable toolchain can be mounted through a junction.
+        cxx = str(Path(cxx).resolve())
     work = LOCAL / f"{serial}-{digest[:16]}"
     work.mkdir(parents=True, exist_ok=True)
     boot = work / serial

@@ -1,4 +1,5 @@
 #include "ally_game.hpp"
+#include "ally_steering.hpp"
 #include <cassert>
 #include <iostream>
 #include <filesystem>
@@ -9,6 +10,17 @@ int main(int argc, char** argv) {
     using namespace ally_game;
     assert(argc == 2 && !std::filesystem::exists(argv[1]));
     ps2::os::set_env("AM_PROFILE_PATH", argv[1]);
+    // Matched US race capture, frame 5010. A factor-of-ten error leaves
+    // steering at full travel even at highway speeds.
+    constexpr uint32_t car = 0x534110, sample = 0x42e77f4e;
+    std::memcpy(ps2::g_ram+0x53f170, &car, sizeof(car));
+    std::memcpy(ps2::g_ram+car+0x17c, &sample, sizeof(sample));
+    frame();
+    assert(road_speed.load() == 115);
+    assert(ally::Steering::curve(1, road_speed.load()) < 0.82);
+    std::memset(ps2::g_ram+0x53f170, 0, sizeof(car));
+    frame();
+    assert(road_speed.load() == 0);
     constexpr uint32_t buffer = 0x1000000;
     std::memcpy(ps2::g_ram+0x54a6b0, &buffer, sizeof(buffer));
     checkpoint();
