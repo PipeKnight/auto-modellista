@@ -62,6 +62,12 @@ def image(folder, frame, scale=1):
     return raw[len(header):]
 
 
+def visible(data):
+    # A PSMCT16 capture has at most 32 different values per channel.
+    # Sample whole RGB pixels, not individual bytes.
+    return len({data[i:i+3] for i in range(0, len(data), 3*127)}) > 64
+
+
 def check_draws(folder, expected, projection, replay):
     start, frames, camera, atlas = replay.start, replay.frames, replay.camera, replay.atlas
     log = (folder / "run.log").read_text(errors="replace")
@@ -140,7 +146,7 @@ def scale_matrix(base, work, disc, replay):
         previous = None
         for frame in replay.frames:
             data = image(folder, frame, scale)
-            require(len(set(data[::127])) > 64 and data != previous, f"{folder}: blank or frozen at {frame}")
+            require(visible(data) and data != previous, f"{folder}: blank or frozen at {frame}")
             previous = data
         print(f"PASS {aspect} {scale}x {640*scale}x{448*scale} projection {projection}, frames {replay.frames}", flush=True)
 

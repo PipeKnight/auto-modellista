@@ -33,6 +33,16 @@ jobs:
       - name: Portable toolchain and synthetic runner tests
         if: runner.os == 'Windows'
         run: ./Start.ps1 -Check
+      - name: Exercise Windows fullscreen preferences with a synthetic disc
+        if: runner.os == 'Windows'
+        run: |
+          $tools = (Resolve-Path local/portable).Path
+          $env:PATH = "$tools/llvm-mingw/bin;$tools/cmake/bin;$tools/ninja;$tools/python;$tools/mingit/usr/bin;$env:PATH"
+          python -B tests/synthetic_disc.py "local/Window [QA]"
+          python -B am.py build "local/Window [QA]/test disc.iso"
+          if ($LASTEXITCODE) { exit 1 }
+          $work = Get-Item local/windows/SLES_511.91-* -ErrorAction Stop
+          python -B tests/window_startup.py $work.FullName --disc "local/Window [QA]/test disc.iso"
       - name: Build and verify the Finder app on Apple Silicon
         if: runner.os == 'macOS'
         run: |

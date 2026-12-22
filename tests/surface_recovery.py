@@ -7,7 +7,7 @@ import subprocess
 import sys
 import tempfile
 
-from hud_race import REPLAYS, image, require
+from hud_race import REPLAYS, image, require, visible
 
 
 def main():
@@ -20,6 +20,8 @@ def main():
     serial = work.name.split("-")[0]
     start = REPLAYS[serial].start
     end = start + 13
+    shader = Path(__file__).resolve().parents[1] / "runtime/src/gs/gpu/blit.wgsl"
+    api = "Vulkan" if args.backend == "vulkan" else "Direct3D 12"
     exe = work / "build" / ("ps2run.exe" if sys.platform == "win32" else "ps2run")
     base = Path(tempfile.mkdtemp(prefix="surface [QA] ", dir=work / "qa"))
     print(base, flush=True)
@@ -29,6 +31,7 @@ def main():
         profile = folder / "gpu.txt"
         env = dict(os.environ, PS2_TEST_HIDDEN_WINDOW="1", PS2_GPU_BACKEND=args.backend, PS2_SCALE="1",
                    PS2_PRESENT_SKIP="0", PS2_GPU_PROFILE=f"{start},{end+1},{profile}", PS2_GS="gpu",
+                   PS2_BLIT_CHECK=str(shader),
                    PS2_EE_LIVE=str(work / "ee"), PS2_VU_LIVE=str(work / "vu"), SDL_AUDIODRIVER="dummy",
                    PS2_ENHANCED_SETTINGS=str(folder / "graphics.ini"), PS2_NO_LOG_COPY="1", AM_PROFILE_PATH="")
         env.pop("PS2_PRESENT_FAKE", None)
@@ -41,17 +44,22 @@ def main():
         with (folder / "run.log").open("xb") as log:
             subprocess.run(cmd, check=True, env=env, stdout=log, stderr=log, timeout=600)
         text = (folder / "run.log").read_text(errors="replace")
-        require("[window] presenting through WebGPU" in text, f"{status}: no swap chain")
+        require("[window] presenting through WebGPU" in text and f" on {api}\n" in text, f"{status}: no {api} swap chain")
         require(f"stopped after {end} frames" in text and "frame limit reached" in text, f"{status}: early stop")
         presented = [int(x) for x in re.findall(r"^(\d+) \d+ present ", profile.read_text(), re.M)]
+        hashes = [(int(frame), digest) for frame, digest in re.findall(
+            r"\[blit-check\] frame (\d+): 0 of \d+ window pixels differ .*?picture hash ([0-9a-f]+)", text)]
+        require([frame for frame, _ in hashes] == presented, f"{status}: missing or mismatched blit readback")
         final = image(folder, end)
         if status == "Control":
-            frames, reference = presented, final
-            require(len(frames) >= 12 and len(set(final)) > 64, "insufficient control captures")
+            frames, reference, output = presented, final, hashes
+            require(frames == list(range(start+1, end+1)) and visible(final), "insufficient control captures")
+            require(len({digest for _, digest in output[8:]}) > 1, "frozen control output")
         else:
             require(text.count(f"status {status} after") == 1, f"{status}: missing simulated fault")
             require(("swap chain is made again" in text) == (code >= 4), f"{status}: incorrect reconfiguration")
             require(presented == frames[:7] + frames[8:], f"{status}: unexpected present list {presented}")
+            require(hashes == output[:7] + output[8:], f"{status}: window pixels differ from uninterrupted run")
             require(final == reference, f"{status}: recovered image differs")
         print(f"PASS {args.backend} {status}: {len(presented)} presents through {presented[-1]}", flush=True)
 

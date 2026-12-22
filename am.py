@@ -234,7 +234,10 @@ def main():
     parser.add_argument("iso", type=Path, nargs="?")
     parser.add_argument("--aspect", choices=["auto", "4:3", "16:9", "16:10", "21:9", "32:9"])
     parser.add_argument("--scale", type=int, choices=range(1, 5))
-    parser.add_argument("--fullscreen", action="store_true")
+    display = parser.add_mutually_exclusive_group()
+    display.add_argument("--fullscreen", action="store_true")
+    display.add_argument("--windowed", action="store_true", help="ignore saved fullscreen for this session")
+    display.add_argument("--headless", action="store_true")
     parser.add_argument("--racing", action="store_true", help="analog LT/RT brake and throttle")
     parser.add_argument("--progressive", action="store_true", help="Ally steering curve")
     parser.add_argument("--pal-480p", action="store_true", help="480p when selecting 60 Hz on SLES-51191")
@@ -242,7 +245,6 @@ def main():
     parser.add_argument("--autosave", action="store_true", help="US garage checkpoints")
     parser.add_argument("--ally", action="store_true", help="Ally US preset (3x, wide, racing, metric, garage checkpoints)")
     parser.add_argument("--mouse", action="store_true", help="separate mouse steering key file")
-    parser.add_argument("--headless", action="store_true")
     parser.add_argument("--test", action="store_true", help="run tests against this build")
     argv = sys.argv[1:]
     split = argv.index("--") if "--" in argv else len(argv)
@@ -264,7 +266,8 @@ def main():
     if args.action == "inspect":
         return
     if args.ally:
-        args.metric = args.autosave = args.fullscreen = args.progressive = args.racing = True
+        args.metric = args.autosave = args.progressive = args.racing = True
+        args.fullscreen = not (args.windowed or args.headless)
         args.aspect = args.aspect or "16:9"
         args.scale = args.scale or 3
     if variant != "us" and (args.metric or args.autosave):
@@ -315,9 +318,9 @@ def main():
         if not keys.exists():
             keys.write_text("mouse_stick = left\n")
         env["PS2_KEYS"] = str(keys)
-    flags = [] if args.headless else ["--window"]
-    if args.fullscreen and not args.headless:
-        flags.append("--fullscreen")
+    flags = []
+    if not args.headless:
+        flags.append("--fullscreen" if args.fullscreen else "--windowed" if args.windowed else "--window")
     if args.aspect:
         flags.extend(["--aspect", args.aspect])
     if MAC_APP and os.environ.get("AM_FINDER_READY"):

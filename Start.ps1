@@ -6,9 +6,11 @@ param(
     [switch]$Ally,
     [switch]$Mouse,
     [switch]$Fullscreen,
+    [switch]$Windowed,
     [string]$Tools = (Join-Path $PSScriptRoot 'local\portable')
 )
 $ErrorActionPreference = 'Stop'
+if ($Fullscreen -and $Windowed) { throw 'Choose either -Fullscreen or -Windowed' }
 $local = Join-Path $PSScriptRoot 'local\windows'
 $last = Join-Path $local 'disc.txt'
 if (!$Check -and !$Iso) {
@@ -44,6 +46,7 @@ try {
         if ($Ally) { $options += '--ally' }
         if ($Mouse) { $options += '--mouse' }
         if ($Fullscreen) { $options += '--fullscreen' }
+        if ($Windowed) { $options += '--windowed' }
         & python $script play $Iso @options
     }
     if ($LASTEXITCODE) { throw "Auto Modellista exited with code $LASTEXITCODE" }
