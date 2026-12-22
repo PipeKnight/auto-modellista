@@ -24,6 +24,10 @@ See [validation](VALIDATION.md) for the private US disc route and
   - [x] Ad hoc signed bundle, pinned SDL2, local build, synthetic ISO and ZIP, Launch Services window and signature check on arm64.
   - [ ] Private game ISO on a local Apple Silicon Mac with Metal; [test command](VALIDATION.md#apple-silicon-bundle).
 - [ ] 05. Graphics: F10 controller navigation, F3, F2, CRT-Lottes Fast/Lottes/Hyllian, CAS, persistence, filter reset. Check 1–4×, aspect switching 4:3/16:9/16:10/21:9/32:9, 1440p/4K, fullscreen/windowed, movies, mirrors, shadows, glass, distant geometry and backend recovery.
+  - [x] Virtual controls, persisted settings and fullscreen overrides, eight offscreen shader profiles at both output sizes.
+  - [x] US Suzuka chase, bumper and rear views in motion; review shadows, car glass, side mirrors and distant cars.
+  - [ ] Five-aspect scale replay and movie framing.
+  - [ ] Startup fault and swap-chain recovery on Windows.
 
 ## Ally
 
@@ -76,3 +80,7 @@ See [validation](VALIDATION.md) for the private US disc route and
 - 2026-12-23 — 04: [CI 51190916656](https://github.com/PipeKnight/auto-modellista/actions/runs/51190916656) built the app but found no translation units under `Local Data [test]`. Reproduced an empty CMake glob on Windows. The launcher now supplies the validated manifest. Windows CMake found both `table.cpp` and `unit_0000.cpp` in a bracketed path.
 - 2026-12-23 — 04: [CI 51193605832](https://github.com/PipeKnight/auto-modellista/actions/runs/51193605832) passed Windows 19/19, Linux 18/18, macOS 18/18 from source and again from the packaged app. Launch Services opened the SDL window; synthetic ISO, ZIP and window all reached three frames in 17,694,726 cycles. No local Mac endpoint is configured for private disc verification.
 - 2026-12-23 — 05: reproduced lost fullscreen preference in `fullscreen-before-w5gw0xum` on US Windows. Starting from `fullscreen = on`, a single toggle via Select+L3 → Down → Down → Cross left it on. The explicit `--fullscreen` control correctly changed it to off.
+- 2026-12-23 — 05: [CI 51196960400](https://github.com/PipeKnight/auto-modellista/actions/runs/51196960400) on `1cfbbff` passed Windows 20/20, Linux 19/19 and macOS 19/19 from source and again from the app. PAL `window-qa-z2j6zla5` passed saved fullscreen on/off, both temporary overrides and controller toggles. US frame 4805 rendered eight distinct filter combinations at each size; reset changed 0 pixels at 1440p and 2160p.
+- 2026-12-23 — 05: US `views-5m7c_d13` reached 4971 / 24,435,429,376 cycles. Reviewed 18 frames in motion. The PAL opening film appeared horizontally stretched at 16:9; checking its framing against the same decoded frames in 4:3.
+- 2026-12-23 — 05: PAL `movie-probe-fn81_4g2` reproduced film stretching at 2280 and 2340; both failed the side-bar test. Added the matching-upload rule and a replay test. The first US scale check incorrectly rejected PSMCT16 (32 levels per channel; 510 distinct sampled RGB colors at 4795). Updated the race and surface checks to count RGB triples.
+- 2026-12-23 — 05: Windows portable Python passed the synthetic fullscreen replay (`window-qa-p3hh__uc`). Added direct `--windowed` / `-Windowed` overrides. CLI dispatch passed six choices including Ally + windowed and rejected conflicting modes.

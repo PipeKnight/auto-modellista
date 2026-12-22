@@ -101,6 +101,19 @@ inline bool full_surface_sprite(const Signature &s) {
 
 enum class DrawClass : std::uint8_t { Original, Interface, ProjectedGeometry, FullSurface };
 
+// The opening film uploads alternating 256x256 RGBA images and stretches
+// each across the entire GS surface. Only the movie sprite should narrow:
+// the two untextured clears immediately before it must still cover the bars.
+inline bool movie_upload(const Signature &s, const State &state) {
+    if (!textured(s) || !blended(s) || !depth_masked(s) || !depth_tested(s) ||
+        s.prim != 6 || s.count != 2 || !s.vertices ||
+        s.vertices[0].z != 0x00ffff28u || s.vertices[1].z != 0x00ffff28u) return false;
+    const auto page = s.context->tex0 & 0x3fffu;
+    return (state.trxdir & 3u) == 0 && state.trxpos == 0 &&
+           state.trxreg == (256ull << 32 | 256u) &&
+           (state.bitbltbuf >> 32) == (4u << 16 | page);
+}
+
 inline DrawClass classify(const Signature &s) {
     if (full_surface_sprite(s)) return DrawClass::FullSurface;
     // Check the game's explicit overlay depth layer before perspective values:

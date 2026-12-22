@@ -301,6 +301,27 @@ void transitions() {
     CHECK(ps2::gs::aspect2d::classify(clear_or_effect) == DrawClass::FullSurface);
     CHECK(!ps2::gs::aspect2d::correct(clear_or_effect));
 
+    // PAL opening, 2278 and 2280. A full-screen fade or an unrelated
+    // upload must not shrink the clear or a post-processing pass.
+    ps2::gs::State state{};
+    state.trxreg = 0x10000000100ull;
+    full[0].z = full[1].z = 0x00ffff28u;
+    const Signature movie{6, 0x50, &c, full, 2};
+    using ps2::gs::aspect2d::movie_upload;
+    for (const auto page : {0x2660u, 0x2a60u}) {
+        c.tex0 = page;
+        state.bitbltbuf = (0x40000ull | page) << 32;
+        CHECK(ps2::gs::aspect2d::classify(movie) == DrawClass::FullSurface);
+        CHECK(movie_upload(movie, state));
+        CHECK(!movie_upload(clear_or_effect, state));
+        c.tex0 ^= 0x400u;
+        CHECK(!movie_upload(movie, state));
+        c.tex0 = page;
+        state.trxreg ^= 1;
+        CHECK(!movie_upload(movie, state));
+        state.trxreg ^= 1;
+    }
+
     Vertex ui[2]{};
     ui[0].x = 32 * 16; ui[0].y = 32 * 16; ui[0].z = 0x00ffff00u;
     ui[1].x = 128 * 16; ui[1].y = 96 * 16; ui[1].z = 0x00ffff00u;

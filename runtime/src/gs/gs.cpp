@@ -860,7 +860,8 @@ void transfer(const State &s, std::uint64_t dir) {
                 if (draw_class == aspect2d::DrawClass::FullSurface) ++g_am2d.full_surface;
                 const AspectControls &controls = aspect_controls();
                 const bool coordinates_enabled = g_am2d.frontend ? controls.menu : controls.hud;
-                corrected = coordinates_enabled && draw_class == aspect2d::DrawClass::Interface;
+                const bool movie = draw_class == aspect2d::DrawClass::FullSurface && aspect2d::movie_upload(signature, s);
+                corrected = coordinates_enabled && (draw_class == aspect2d::DrawClass::Interface || movie);
                 int hud_shift = 0;
                 if (corrected) {
                     adjusted = s;
@@ -892,7 +893,7 @@ void transfer(const State &s, std::uint64_t dir) {
                 const std::uint32_t log_class = static_cast<std::uint32_t>(draw_class);
                 if (log_2d_draws() && suspicious &&
                     (hud_group != hud::Group::None || g_am2d.logged[log_class]++ < 64)) {
-                    const char *classification = draw_class == aspect2d::DrawClass::Interface ? "interface" :
+                    const char *classification = movie ? "movie" : draw_class == aspect2d::DrawClass::Interface ? "interface" :
                         draw_class == aspect2d::DrawClass::ProjectedGeometry ? "projected" :
                         draw_class == aspect2d::DrawClass::FullSurface ? "full-surface" : "original";
                     std::uint32_t xmin = s.queue[0].x, xmax = s.queue[0].x;

@@ -328,6 +328,37 @@ above byte for byte, including the cold PAL run without a selector state.
   (or `dx12`): a hidden native window, one simulated acquisition error
   every eight presents, GPU timestamps and an unmodified control. Check
   the next frames are presented and final source pixels match.
+- `python tests/movie_aspect.py WORK --disc ISO --state MOVIE.state`
+  compares the same two moving frames at 4:3, 16:9 and 32:9. Use the
+  PAL progressive card-creation route, let the opening play without
+  pressing Start, and save at 2260. For a different mid-movie state,
+  specify two or more later nonblank frames with `--frames`.
+
+### Windows graphics observations
+
+On the US Viper capture at 4805, CAS alone changed 2,090,254 pixels at
+2560×1440 and 4,693,154 at 3840×2160. All six CRT combinations changed
+3,652,166–3,654,038 and 8,218,431–8,221,124 respectively. Original after
+reset matched the first render exactly at both sizes. Output sizes here
+refer to presentation textures, not guest render targets.
+
+US `views-5m7c_d13`, Vulkan, 16:9, 1×: load 4790, hold Cross from 4791,
+press R2 for six frames at 4805, 4880 and 4920 and hold L2 at 4845 for
+22 frames and 4950 for 18. Inspect every tenth frame through 4970.
+The red Viper and the passing silver car have attached shadows, side
+mirrors and highlights in the glass. The gantry passes overhead, the
+pit wall and cars recede in rear view (4850, 4860), and the track
+remains visible to the horizon in bumper view (4890–4920). Chase and
+rear views return by 4930 and 4960. This checks visible mirror geometry
+and rear-view switching, not a separate live reflection texture.
+
+PAL `movie-probe-fn81_4g2`: the 16:9 captures at 2280 and 2340 matched
+the entire native 4:3 buffer byte for byte before correction. Stretching
+that buffer to the window turned the circle in the title into an ellipse.
+The draw trace at 2278 and 2280 has two untextured clears, a 256×256
+transfer to alternating pages 2A60/2660 and a full-screen blended sprite
+sampling that page at depth FFFF28. The movie rule checks the matching
+upload rather than assuming fixed addresses or a frame number.
 
 ## Open checks
 
