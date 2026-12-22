@@ -110,14 +110,31 @@ bool spawn(const std::vector<std::string> &args, const fs::path &log, Process &o
         if (in_file != INVALID_HANDLE_VALUE) CloseHandle(in_file);
         return false;
     }
-    STARTUPINFOW si{};
-    si.cb = sizeof si;
-    si.dwFlags = STARTF_USESTDHANDLES;
-    si.hStdInput = in_file;
-    si.hStdOutput = out_file;
-    si.hStdError = out_file;
+    // EE/VU jobs can start while F5 or the card writer has a .tmp file
+    // open. An inherited CRT handle prevents its rename until the compiler
+    // and its children exit. Only pass the job's two redirected handles.
+    STARTUPINFOEXW si{};
+    si.StartupInfo.cb = sizeof si;
+    si.StartupInfo.dwFlags = STARTF_USESTDHANDLES;
+    si.StartupInfo.hStdInput = in_file;
+    si.StartupInfo.hStdOutput = out_file;
+    si.StartupInfo.hStdError = out_file;
+    SIZE_T size = 0;
+    InitializeProcThreadAttributeList(nullptr, 1, 0, &size);
+    auto *attributes = static_cast<LPPROC_THREAD_ATTRIBUTE_LIST>(HeapAlloc(GetProcessHeap(), 0, size));
     PROCESS_INFORMATION pi{};
-    const BOOL ok = CreateProcessW(nullptr, line.data(), nullptr, nullptr, TRUE, CREATE_NO_WINDOW | (low ? BELOW_NORMAL_PRIORITY_CLASS : NORMAL_PRIORITY_CLASS), nullptr, nullptr, &si, &pi);
+    BOOL ok = FALSE;
+    if (attributes && InitializeProcThreadAttributeList(attributes, 1, 0, &size)) {
+        HANDLE streams[] = {in_file, out_file};
+        si.lpAttributeList = attributes;
+        if (UpdateProcThreadAttribute(attributes, 0, PROC_THREAD_ATTRIBUTE_HANDLE_LIST, streams, sizeof streams, nullptr, nullptr)) {
+            const DWORD flags = CREATE_NO_WINDOW | EXTENDED_STARTUPINFO_PRESENT |
+                                (low ? BELOW_NORMAL_PRIORITY_CLASS : NORMAL_PRIORITY_CLASS);
+            ok = CreateProcessW(nullptr, line.data(), nullptr, nullptr, TRUE, flags, nullptr, nullptr, &si.StartupInfo, &pi);
+        }
+        DeleteProcThreadAttributeList(attributes);
+    }
+    if (attributes) HeapFree(GetProcessHeap(), 0, attributes);
     CloseHandle(out_file);
     CloseHandle(in_file);
     if (!ok) return false;

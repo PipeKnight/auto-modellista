@@ -141,6 +141,18 @@ page at 4793 but exits at 4798, forcing a synchronous write for comparison
 against all 8,650,752 bytes of the periodic save.
 This tests state/card isolation, not native career progress.
 
+On Windows the US replay still lost F5 at 4795 while a slow VU compile
+outlasted the five-second rename retry. All 95 `save-files` checks had
+passed. To reproduce independently of disk speed, run `compiler-handles`
+through CTest. The live compiler launches a probe with an inheritable CRT
+handle open for `quick.state.tmp`. Against the pre-fix library, the child
+identified the same file with `GetFinalPathNameByHandleW` and exited 2.
+The compiler and linker now use an explicit handle list containing only
+their NUL input and shared output log. The probe checks both children and
+verifies delivery of both stdout and stderr from each.
+The same probe passed on the updated US Windows runner's runtime library;
+`save-files` passed 95/95 in that build.
+
 ## Linux x64 and cross-platform checks
 
 Ubuntu 24.04 under WSL2, Clang 18, Vulkan via Mesa llvmpipe. Sources,
@@ -155,6 +167,14 @@ This checks one boot screen, not Linux race performance.
 [CI run 51147910031](https://github.com/PipeKnight/auto-modellista/actions/runs/51147910031)
 linked the synthetic runner and passed all 15 tests on each of Windows x64,
 Linux x64 and macOS arm64. macOS has not been tested with the disc.
+
+[CI run 51161522764](https://github.com/PipeKnight/auto-modellista/actions/runs/51161522764)
+at `cada73f` passed all 18 tests on each of the same three hosts. This
+includes the display tests and `save-files`. On Windows, holding the
+destination of `MoveFileExW` returned error 5 and holding its source
+returned error 32. The 1.5 s destination hold failed at `ea3b119`; both
+holds passed after applying the bounded retry to both errors. No files
+from either disc were used in CI.
 
 ## Open checks
 

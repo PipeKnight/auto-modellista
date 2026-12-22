@@ -46,16 +46,18 @@ int main(int argc, char **argv) {
     ps2::os::set_env("AM_PAL_480P", enabled ? "1" : "0");
     for (unsigned selector : {0u, 1u, 2u, 0x101u}) {
         ps2::st16(0x011e1f9c, selector);
-        for (unsigned mode : {3u, 2u, 0x50u}) {
+        // The PAL executable calls its reset routine with both field
+        // values (including NTSC at 0x133528 and 0x1335e4).
+        for (unsigned field : {0u, 1u}) for (unsigned mode : {3u, 2u, 0x50u}) {
             ps2::Cpu cpu{};
             ps2::set32(cpu.r[5], 1);
             ps2::set32(cpu.r[6], mode);
-            ps2::set32(cpu.r[7], 0);
+            ps2::set32(cpu.r[7], field);
             am_video::configure(cpu);
             const bool convert = enabled && selector == 1 && mode == 2;
             check("interlace", cpu.r[5].w[0], convert ? 0 : 1);
             check("video mode", cpu.r[6].w[0], convert ? 0x50 : mode);
-            check("field", cpu.r[7].w[0], convert ? 1 : 0);
+            check("field", cpu.r[7].w[0], convert ? 1 : field);
             ps2::hw::gs_set_crt(cpu.r[5].w[0], cpu.r[6].w[0], cpu.r[7].w[0]);
             check("PAL timing only at 50 Hz", ps2::g_options.pal, mode == 3);
         }
