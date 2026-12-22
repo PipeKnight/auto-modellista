@@ -10,6 +10,7 @@
 #include "iop/sio2.hpp"
 #include "ps2/system.hpp"
 #include "window.hpp"
+#include "enhanced_settings.hpp"
 
 #include <SDL.h>
 
@@ -140,6 +141,73 @@ void axis(int n, SDL_GameControllerAxis a, int value) {
 // a trigger value as the game controller layer gives it (0..32767) set on the virtual joystick's whole range
 void trigger(int n, SDL_GameControllerAxis a, int value) { axis(n, a, std::min(value * 2 - 32768, 32767)); }
 
+void graphics_controls() {
+    const auto key = [](SDL_Scancode code) {
+        SDL_Event e{};
+        e.type = SDL_KEYDOWN;
+        e.key.state = SDL_PRESSED;
+        e.key.keysym.scancode = code;
+        SDL_PushEvent(&e);
+        pump();
+        e.type = SDL_KEYUP;
+        e.key.state = SDL_RELEASED;
+        SDL_PushEvent(&e);
+        pump();
+    };
+    const auto tap = [](SDL_GameControllerButton control) {
+        button(0, control, true);
+        check(buttons(poll_state(0)) == 0, "menu control %s stays out of the game", SDL_GameControllerGetStringForButton(control));
+        button(0, control, false);
+    };
+    auto &s = enhanced::settings();
+    const auto right = SDL_CONTROLLER_BUTTON_DPAD_RIGHT, down = SDL_CONTROLLER_BUTTON_DPAD_DOWN;
+    ps2::set_aspect("4:3");
+    key(SDL_SCANCODE_F2);
+    key(SDL_SCANCODE_F3);
+    check(s.look == 0 && s.performance_overlay, "F2 wraps the picture style and F3 activates the overlay");
+    key(SDL_SCANCODE_F10);
+    for (const char *ratio : {"16:9", "16:10", "21:9", "32:9", "auto", "4:3"}) {
+        tap(right);
+        check(s.aspect == ratio, "F10 selects %s", ratio);
+    }
+    tap(down);
+    for (int scale : {2, 3, 4, 1}) {
+        tap(right);
+        check(s.scale == scale, "next launch uses scale %d", scale);
+    }
+    tap(SDL_CONTROLLER_BUTTON_RIGHTSHOULDER);
+    tap(down);
+    tap(down);
+    tap(right);
+    tap(down);
+    tap(right);
+    check(s.image_filter == 1 && std::abs(s.sharpening - 0.40f) < 0.001f, "CAS live adjustment");
+    tap(down);
+    tap(down);
+    for (int crt : {1, 2, 3}) {
+        tap(right);
+        check(s.crt_profile == crt, "CRT profile %d", crt);
+    }
+    tap(SDL_CONTROLLER_BUTTON_B);
+    enhanced::restore_defaults();
+    check(enhanced::load() && s.look == 0 && s.performance_overlay && s.image_filter == 1 &&
+          std::abs(s.sharpening - 0.40f) < 0.001f && s.crt_profile == 3, "filter and hotkey settings survive disk reload");
+    button(0, SDL_CONTROLLER_BUTTON_BACK, true);
+    tap(SDL_CONTROLLER_BUTTON_LEFTSTICK);
+    button(0, SDL_CONTROLLER_BUTTON_BACK, false);
+    tap(SDL_CONTROLLER_BUTTON_RIGHTSHOULDER);
+    for (int i = 0; i < 4; ++i) tap(down);
+    tap(SDL_CONTROLLER_BUTTON_A);
+    check(s.image_filter == 0 && s.sharpening == enhanced::defaults().sharpening && s.crt_profile == 3,
+          "Select + L3 opens settings; image reset leaves CRT alone");
+    for (int i = 0; i < 7; ++i) tap(down);
+    tap(SDL_CONTROLLER_BUTTON_A);
+    key(SDL_SCANCODE_F10);
+    key(SDL_SCANCODE_F3);
+    check(enhanced::load() && !s.performance_overlay && s.crt_profile == 0 && s.image_filter == 0 && s.look == 0,
+          "CRT reset, image reset and overlay off persisted independently");
+}
+
 struct Expect {
     SDL_GameControllerButton sdl;
     const char *name;
@@ -166,7 +234,7 @@ constexpr Expect kButtons[] = {
 
 }
 
-int main() {
+int main(int argc, char **argv) {
     std::setvbuf(stdout, nullptr, _IONBF, 0);
     SDL_SetMainReady();
     if (SDL_Init(SDL_INIT_GAMECONTROLLER) != 0) {
@@ -193,6 +261,15 @@ int main() {
     pump();
     check(SDL_NumJoysticks() >= 1 && SDL_IsGameController(SDL_NumJoysticks() - 1), "SDL sees it as a game controller");
     set_up_pad(0);
+    if (argc == 2 && std::string(argv[1]) == "--graphics") {
+        if (!SDL_getenv("PS2_ENHANCED_SETTINGS") || !g_virtual[0].joystick) return 1;
+        graphics_controls();
+        unplug(0);
+        pump();
+        SDL_Quit();
+        std::printf("graphics controls: %d checks, %d failed\n", g_checks, g_failed);
+        return g_failed ? 1 : 0;
+    }
     {
         const auto a = poll_state(0);
         check(a[1] == 0x79, "the pad driver switched port 1 to analog with pressure: mode %02X", a[1]);

@@ -117,7 +117,7 @@ int usage() {
                  "usage: ps2run [elf] [--arg text]... [--frames n] [--ntsc] [--misses file]\n"
                  "              [--disc image.iso] [--memcard card.ps2] [--pal | --ntsc] [--trace-syscalls] [--trace-io] [--trace-threads]\n"
                  "              [--trace-iop] [--trace-iop-hle] [--frames-dir dir] [--frame-every n] [--frame-at n]...\n"
-                 "              [--press frame:button[+button][:frames]]... [--window] [--fullscreen]\n"
+                 "              [--press frame:button[+button][:frames]]... [--window | --windowed | --fullscreen]\n"
                  "              [--save-state frame:file] [--load-state file|newest] [--quick-dir dir] [--aspect auto|4:3|16:9|16:10|21:9|32:9] [--patches file]\n"
                  "              [--image-filter original|cas] [--sharpening 0..100]\n"
                  "              [--record file] [--no-record] [--replay file [--replay-continue]] [--rtc seconds] [--game-dir dir]\n");
@@ -727,7 +727,7 @@ int main(int argc, char **argv) {
         std::string early_disc, early_game_dir;
         for (int i = from_disc ? 1 : 2; i < argc; ++i) {
             const std::string a = argv[i];
-            if (a == "--window" || a == "--fullscreen") window_run = true;
+            if (a == "--window" || a == "--windowed" || a == "--fullscreen") window_run = true;
             else if (a == "--frames" && i + 1 < argc) { has_max_frames = true; ++i; }
             else if (a == "--memcard" && i + 1 < argc) ps2::g_options.memcard_path = argv[++i];
             else if (a == "--quick-dir" && i + 1 < argc) ps2::g_options.quick_dir = argv[++i];
@@ -840,7 +840,10 @@ int main(int argc, char **argv) {
             ps2::g_options.axis_presses.push_back(press);
         }
 #ifdef PS2_WINDOW
-        else if (a == "--window") window = true, fullscreen = false;
+        // The launcher requests a display on every normal boot. Only an
+        // explicit mode override should replace the saved F11 preference.
+        else if (a == "--window") window = true;
+        else if (a == "--windowed") window = true, fullscreen = false;
         else if (a == "--fullscreen") window = fullscreen = true;
 #endif
         else if (a == "--frame-every" && i + 1 < argc) ps2::g_options.frame_every = static_cast<std::uint32_t>(std::strtoul(argv[++i], nullptr, 10));

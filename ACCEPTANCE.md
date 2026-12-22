@@ -21,6 +21,8 @@ See [validation](VALIDATION.md) for the private US disc route and
 - [x] 02. Memory cards and quick saves: isolated cards, save and reload across processes; background writes, delayed I/O, pending exit, newer writes, backups and recovery. [Windows US results](VALIDATION.md#card-and-quick-state-checks).
 - [x] 03. PAL: optional 480p/60 Hz patch with exact revision guards. Selector, 50/60 Hz, camera, [race HUD](VALIDATION.md#pal-race-replay), native card and F5/F8 checked on SLES-51191.
 - [ ] 04. Apple Silicon: Finder `.app` with SDL dependencies and user-local preparation. Verify on a Mac with a disc; keep compiled game code private.
+  - [x] Ad hoc signed bundle, pinned SDL2, local build, synthetic ISO and ZIP, Launch Services window and signature check on arm64.
+  - [ ] Private game ISO on a local Apple Silicon Mac with Metal; [test command](VALIDATION.md#apple-silicon-bundle).
 - [ ] 05. Graphics: F10 controller navigation, F3, F2, CRT-Lottes Fast/Lottes/Hyllian, CAS, persistence, filter reset. Check 1–4×, aspect switching 4:3/16:9/16:10/21:9/32:9, 1440p/4K, fullscreen/windowed, movies, mirrors, shadows, glass, distant geometry and backend recovery.
 
 ## Ally
@@ -72,3 +74,5 @@ See [validation](VALIDATION.md) for the private US disc route and
 - 2026-12-23 — 03 passed. RX-7 on track, 129 km/h in 7th at 5045. Replayed 5040 through 5071 in four layouts, zero pixel changes outside HUD at each comparison; US reference still passed. Four-process PAL card test passed through 5110, including F8, full-image comparison and recovery. No performance claim from the slow traced run.
 - 2026-12-23 — 04: [CI 51189822573](https://github.com/PipeKnight/auto-modellista/actions/runs/51189822573) passed all three source builds but rejected the Finder error handler. Changed the file reveal API to NSWorkspace. Added [synthetic and private disc checks](VALIDATION.md#apple-silicon-bundle); the hosted runner only receives the synthetic program.
 - 2026-12-23 — 04: [CI 51190916656](https://github.com/PipeKnight/auto-modellista/actions/runs/51190916656) built the app but found no translation units under `Local Data [test]`. Reproduced an empty CMake glob on Windows. The launcher now supplies the validated manifest. Windows CMake found both `table.cpp` and `unit_0000.cpp` in a bracketed path.
+- 2026-12-23 — 04: [CI 51193605832](https://github.com/PipeKnight/auto-modellista/actions/runs/51193605832) passed Windows 19/19, Linux 18/18, macOS 18/18 from source and again from the packaged app. Launch Services opened the SDL window; synthetic ISO, ZIP and window all reached three frames in 17,694,726 cycles. No local Mac endpoint is configured for private disc verification.
+- 2026-12-23 — 05: reproduced lost fullscreen preference in `fullscreen-before-w5gw0xum` on US Windows. Starting from `fullscreen = on`, a single toggle via Select+L3 → Down → Down → Cross left it on. The explicit `--fullscreen` control correctly changed it to off.

@@ -36,12 +36,12 @@ def require(ok, message):
         raise ValueError(message)
 
 
-def capture(work, disc, folder, aspect, edges, replay):
+def capture(work, disc, folder, aspect, edges, replay, scale=1):
     folder.mkdir()
     settings = folder / "graphics.ini"
     settings.write_text(f"hud_edge_anchored = {int(edges)}\nhud_margin = 16\n")
     env = dict(os.environ, PS2_ENHANCED_SETTINGS=str(settings), PS2_2D_LOG="draw",
-               PS2_SCALE="1", PS2_TRACK=f"{replay.camera:x},4", PS2_EE_LIVE=str(work / "ee"),
+               PS2_SCALE=str(scale), PS2_TRACK=f"{replay.camera:x},4", PS2_EE_LIVE=str(work / "ee"),
                PS2_VU_LIVE=str(work / "vu"), AM_METRIC="1", AM_PROFILE_PATH="")
     exe = work / "build" / ("ps2run.exe" if sys.platform == "win32" else "ps2run")
     cmd = [exe, work / work.name.split("-")[0], "--disc", disc, "--game-dir", folder,
@@ -54,11 +54,11 @@ def capture(work, disc, folder, aspect, edges, replay):
         subprocess.run(cmd, check=True, env=env, stdout=log, stderr=log, timeout=600)
 
 
-def image(folder, frame):
-    header = b"P6\n640 448\n255\n"
+def image(folder, frame, scale=1):
+    header = f"P6\n{640*scale} {448*scale}\n255\n".encode()
     raw = (folder / f"frame_{frame:05}.ppm").read_bytes()
-    require(raw.startswith(header) and len(raw) == len(header) + 640*448*3,
-            f"{folder}: expected an unscaled 640x448 frame")
+    require(raw.startswith(header) and len(raw) == len(header) + 640*448*3*scale*scale,
+            f"{folder}: expected a {640*scale}x{448*scale} frame")
     return raw[len(header):]
 
 
@@ -124,15 +124,43 @@ def compare(base, replay):
         print(f"{frame}: changed RGB pixels {dict(regions)}, outside HUD 0")
 
 
+def scale_matrix(base, work, disc, replay):
+    counts = None
+    for aspect, scale, shift, projection in (
+            ("4:3", 1, None, "3FAAAAAB"), ("16:9", 2, 64, "3FE38E39"),
+            ("16:10", 3, 37, "3FCCCCCD"), ("21:9", 4, 121, "40155555"),
+            ("32:9", 4, 184, "40638E39")):
+        folder = base / f"{aspect.replace(':', 'x')}-{scale}"
+        if disc:
+            capture(work, disc, folder, aspect, bool(shift), replay, scale)
+        draws = check_draws(folder, shift, projection, replay)
+        if counts is not None:
+            require(draws == counts, f"{folder}: inconsistent draw groups")
+        counts = draws
+        previous = None
+        for frame in replay.frames:
+            data = image(folder, frame, scale)
+            require(len(set(data[::127])) > 64 and data != previous, f"{folder}: blank or frozen at {frame}")
+            previous = data
+        print(f"PASS {aspect} {scale}x {640*scale}x{448*scale} projection {projection}, frames {replay.frames}", flush=True)
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("work", type=Path, help="private build directory for the chosen disc")
     parser.add_argument("--disc", type=Path, help="disc for a fresh capture")
     parser.add_argument("--existing", type=Path, help="verify an existing capture directory")
+    parser.add_argument("--scales", action="store_true", help="check the five fixed aspects across scales 1 to 4")
     args = parser.parse_args()
     work = args.work.resolve()
     replay = REPLAYS[work.name.split("-")[0]]
-    if args.existing:
+    if args.scales:
+        if not (args.existing or args.disc):
+            parser.error("provide --disc or --existing")
+        base = args.existing or Path(tempfile.mkdtemp(prefix="scales-", dir=work / "qa"))
+        print(base, flush=True)
+        scale_matrix(base, work, None if args.existing else args.disc.resolve(), replay)
+    elif args.existing:
         compare(args.existing, replay)
     else:
         if not args.disc:

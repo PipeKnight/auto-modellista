@@ -421,7 +421,7 @@ void Menu::draw_enhanced(int window_width, int window_height, const Values &v, P
                  std::string("HUD positioning:  < ") + (v.hud_edge_anchored ? "widescreen edges" : "original 4:3-safe") + " >",
                  "HUD edge margin:  < " + std::to_string(v.hud_margin) + " px >", "Reset HUD layout"};
         details = {"Auto and fixed aspect modes apply immediately.", "HUD edge mode moves only recognized race HUD elements.",
-                   "Pause, messages and speedometer remain in their original positions."};
+                   "The speedometer follows the right edge. Pause screens and messages stay centered."};
         break;
     case Section::graphics:
         lines = {"Picture style / scaling:  < " + v.look + " >",

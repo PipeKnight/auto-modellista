@@ -927,7 +927,10 @@ void cycle_look(int step = 1) {
 
 void toggle_fullscreen() {
     const bool full = SDL_GetWindowFlags(g_window) & SDL_WINDOW_FULLSCREEN;
-    SDL_SetWindowFullscreen(g_window, full ? 0 : SDL_WINDOW_FULLSCREEN_DESKTOP);
+    if (SDL_SetWindowFullscreen(g_window, full ? 0 : SDL_WINDOW_FULLSCREEN_DESKTOP) != 0) {
+        std::fprintf(stderr, "[window] cannot change fullscreen mode: %s\n", SDL_GetError());
+        return;
+    }
     enhanced::settings().fullscreen = !full;
     enhanced::save();
 }
@@ -2186,6 +2189,9 @@ bool open_window(bool fullscreen) {
     g_performance_overlay = enhanced::settings().performance_overlay;
     ps2::set_hud_layout(enhanced::settings().hud_edge_anchored, enhanced::settings().hud_margin);
     Uint32 flags = SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI | (fullscreen ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0u);
+    // Exercise a native swap chain without stealing keyboard focus during QA.
+    const bool hidden = !fullscreen && ps2::os::env("PS2_TEST_HIDDEN_WINDOW") == "1";
+    if (hidden) flags |= SDL_WINDOW_HIDDEN;
 #ifdef __APPLE__
     if (!std::getenv("PS2_SDL_RENDERER")) flags |= SDL_WINDOW_METAL;
 #endif
@@ -2203,12 +2209,15 @@ bool open_window(bool fullscreen) {
         std::fprintf(stderr, "SDL: %s\n", SDL_GetError());
         return false;
     }
-    SDL_ShowWindow(g_window);
-    SDL_RaiseWindow(g_window);
+    if (!hidden) {
+        SDL_ShowWindow(g_window);
+        SDL_RaiseWindow(g_window);
+    }
+    std::fprintf(stderr, "[window] started %s\n", SDL_GetWindowFlags(g_window) & SDL_WINDOW_FULLSCREEN ? "fullscreen" : "windowed");
 #ifdef _WIN32
     SDL_SysWMinfo wm_info;
     SDL_VERSION(&wm_info.version);
-    if (SDL_GetWindowWMInfo(g_window, &wm_info) && wm_info.subsystem == SDL_SYSWM_WINDOWS) {
+    if (!hidden && SDL_GetWindowWMInfo(g_window, &wm_info) && wm_info.subsystem == SDL_SYSWM_WINDOWS) {
         ShowWindow(static_cast<HWND>(wm_info.info.win.window), SW_SHOWNORMAL);
         SetForegroundWindow(static_cast<HWND>(wm_info.info.win.window));
     }

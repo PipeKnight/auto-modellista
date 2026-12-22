@@ -49,7 +49,10 @@ virtual SDL controllers through the PS2 SIO2 protocol. CI uses this mode.
 - W/S accelerate and brake, A/D steer, Space handbrake, C camera, arrows
   navigate, Enter confirms and Esc pauses. `--mouse` uses a separate key file.
 - F1 quick menu, F3 performance, F5/F8 quick save/load, F10 graphics, F11
-  fullscreen. The enhanced menu includes HUD layout, internal resolution
+  fullscreen. F2 cycles picture styles. On a controller hold Select and press
+  L3 to open graphics; use the shoulder buttons for tabs and the D-pad to
+  move and edit. F11 persists across launches. Use `--fullscreen` or pass
+  `-- --windowed` for a one-session override. The enhanced menu includes HUD layout, internal resolution
   (1–4×), CAS and CRT filters. Wide modes include 16:9, 16:10, 21:9 and
   experimental 32:9. Race HUD anchoring uses separate PAL and US layouts.
 - `--pal-480p` (`-Pal480p` in PowerShell) enables the optional progressive

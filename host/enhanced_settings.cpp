@@ -132,8 +132,8 @@ bool save() {
     std::filesystem::create_directories(ps2::os::path(path).parent_path(), error);
     if (std::FILE *file = ps2::os::open(path, "wb")) {
         const std::string text = serialize(g_settings);
-        const bool ok = std::fwrite(text.data(), 1, text.size(), file) == text.size() && std::fclose(file) == 0;
-        if (ok) return true;
+        const bool written = std::fwrite(text.data(), 1, text.size(), file) == text.size();
+        if (std::fclose(file) == 0 && written) return true;
     }
     std::fprintf(stderr, "[enhanced] cannot write settings to %s\n", path.c_str());
     return false;

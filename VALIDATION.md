@@ -281,6 +281,14 @@ the PAL edition but must select `generic`. Test the CLI, invalid media,
 local compilation, framework resolution, the exit frame and unchanged
 runner identity on ZIP reuse. Verify the app signature before and after.
 
+[CI 51193605832](https://github.com/PipeKnight/auto-modellista/actions/runs/51193605832)
+at `3c95e0c`: 18/18 tests ran against the arm64 bundle and passed.
+Launch Services (`open -n -W`) started a Cocoa window with software SDL
+presentation. ISO, ZIP and window runs each reached 3 frames in 17,694,726
+cycles. The ZIP reused the same runner, extraction matched the ISO and the
+bundle signature remained valid. Windows CLI ISO and ZIP boots reached
+the same cycle count. This does not exercise Metal or the disc picker.
+
 On the **private Mac with the game**, run:
 
 ```sh
@@ -294,6 +302,32 @@ The US reference is frame 300 through 310. The PAL route selects English
 and 60 Hz with progressive output, stopping at the card prompt at 675.
 Keep this run and its outputs on the local machine. The same script
 without `--app` checks a source build headlessly.
+
+Windows Vulkan replay of `tests/desktop_boot.py` passed on both local
+images. `boot-1f993i6m` reached 310 frames / 1,525,678,116 cycles and
+`boot-nxw8g_3i` reached 675 / 3,651,017,518. Both matched the references
+above byte for byte, including the cold PAL run without a selector state.
+
+### Graphics regression commands
+
+- `ctest --test-dir BUILD -R graphics-controls --output-on-failure` sends
+  SDL key events and virtual controller presses through the window input
+  loop, reads the pad protocol and reloads a test settings file.
+- `python tests/window_startup.py WORK --disc ISO` uses a disposable
+  profile, SDL dummy display and virtual Select+L3 input. Use `--dx12`
+  on Windows with both APIs available to exercise two intentional test
+  faults: automatic D3D12 startup before boot, then frame 5 in the guest.
+  Only the former should cause a relaunch.
+- `python tests/hud_race.py WORK --disc ISO --scales` checks projection,
+  internal pixel dimensions and live HUD coordinates at five fixed aspects.
+  `BUILD/ps2blitshadertest FRAME.ppm` takes a private 640×448 capture,
+  renders the presentation shader into 1440p and 2160p textures, checks
+  alpha coverage, eight different outputs and exact restoration after reset.
+  This tests offscreen presentation, not monitor refresh or throughput.
+- `python tests/surface_recovery.py WORK --disc ISO --backend vulkan`
+  (or `dx12`): a hidden native window, one simulated acquisition error
+  every eight presents, GPU timestamps and an unmodified control. Check
+  the next frames are presented and final source pixels match.
 
 ## Open checks
 

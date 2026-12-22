@@ -99,6 +99,21 @@ def run(*cmd, **kwargs):
     subprocess.run([str(x) for x in cmd], cwd=ROOT, check=True, **kwargs)
 
 
+def run_player(*cmd, env, **streams):
+    # A driver access violation kills the whole process. Only retry during
+    # automatic D3D12 startup, never after the player has entered the game.
+    if HOST != "windows" or env.get("PS2_GPU_BACKEND"):
+        return run(*cmd, env=env, **streams)
+    with tempfile.TemporaryDirectory(dir=LOCAL) as startup:
+        try:
+            return run(*cmd, env=dict(env, AM_GPU_STARTUP=startup), **streams)
+        except subprocess.CalledProcessError as error:
+            if error.returncode & 0xffffffff != 0xc0000005 or not (Path(startup) / "dx12").is_dir():
+                raise
+    print("Direct3D 12 failed during graphics startup; retrying once with Vulkan.", file=sys.stderr, flush=True)
+    run(*cmd, env=dict(env, PS2_GPU_BACKEND="vulkan"), **streams)
+
+
 def dependencies():
     if MAC_APP:
         gpu = ROOT.parent / "wgpu-native"
@@ -311,8 +326,8 @@ def main():
     # Windows GUI executables need explicit handles to preserve a redirected
     # CLI log. Without these, only the CMake and test output reaches the file.
     streams = dict(stdout=sys.stdout, stderr=sys.stderr) if HOST == "windows" else {}
-    run(build / ("ps2run" + EXE), boot, "--disc", iso, "--game-dir", data,
-        "--memcard", data / "memorycard.ps2", "--quick-dir", data, *flags, *extra, env=env, **streams)
+    run_player(build / ("ps2run" + EXE), boot, "--disc", iso, "--game-dir", data,
+               "--memcard", data / "memorycard.ps2", "--quick-dir", data, *flags, *extra, env=env, **streams)
 
 
 if __name__ == "__main__":

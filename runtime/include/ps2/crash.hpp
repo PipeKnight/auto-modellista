@@ -65,7 +65,7 @@ inline void test_poll(Thread thread) {
     if (__builtin_expect(g_test_thread == static_cast<int>(thread), 0)) test_fire(thread);
 }
 // The same at fixed places that are not per frame (the start of the window thread, of the emulation thread, of the log copy):
-// fires at once when PS2_CRASH_TEST names `where` (main, emu or tee).
+// fires at once when PS2_CRASH_TEST names `where` (main, emu, dx12-startup or tee).
 void test_here(const char *where);
 
 }

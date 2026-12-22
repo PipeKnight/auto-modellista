@@ -1405,14 +1405,14 @@ void test_parse(const char *spec) {
             known_kind = true;
         }
     int which = -1;
-    if (key == "main" || key == "emu" || key == "tee") g_test_here = key;
+    if (key == "main" || key == "emu" || key == "tee" || key == "dx12-startup") g_test_here = key;
     else if (key == "window") which = static_cast<int>(Thread::Gpu);
     else
         for (std::size_t i = 0; i < sizeof kThreads / sizeof kThreads[0]; ++i)
             if (key == kThreads[i].test) which = static_cast<int>(i);
     if ((which < 0 && g_test_here.empty()) || !known_kind) {
         g_test_here.clear();
-        std::fprintf(stderr, "[crash-test] PS2_CRASH_TEST=%s not understood: <thread>:<kind>[:<frame>], thread main, emu, game, vu, gpu, sound, live-ee, "
+        std::fprintf(stderr, "[crash-test] PS2_CRASH_TEST=%s not understood: <thread>:<kind>[:<frame>], thread main, emu, dx12-startup, game, vu, gpu, sound, live-ee, "
                              "live-vu, tee; kind access, read, stack, divide, illegal, abort, throw, param, live\n", spec);
         return;
     }

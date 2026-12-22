@@ -4,6 +4,7 @@
 #include "overlay.hpp"
 #include "setup.hpp"
 #include "tiles.hpp"
+#include "ps2/crash.hpp"
 #include "ps2/hitch.hpp"
 #include "ps2/os.hpp"
 #include "ps2/system.hpp"
@@ -4092,6 +4093,25 @@ bool init(Mode m) {
         if (order.size() == 1) break;
     }
     if (!chosen) return false;
+#ifdef _WIN32
+    // Let the parent distinguish an unrecoverable driver fault during D3D
+    // pipeline creation from a later crash. A normal return clears the marker.
+    struct Startup {
+        std::filesystem::path marker;
+        ~Startup() {
+            std::error_code ec;
+            if (!marker.empty()) std::filesystem::remove(marker, ec);
+        }
+    } startup;
+    if (g_dx12_compiler && !forced) {
+        if (const auto dir = os::env("AM_GPU_STARTUP"); !dir.empty()) {
+            std::error_code ec;
+            const auto marker = os::path(dir) / "dx12";
+            if (std::filesystem::create_directory(marker, ec)) startup.marker = marker;
+        }
+        ps2::crash::test_here("dx12-startup");
+    }
+#endif
     if (forced) std::fprintf(stderr, "[gpu] graphics API: %s (asked for by PS2_GPU_BACKEND)\n", chosen->name);
     else if (chosen == &order[0] && order.size() > 1) std::fprintf(stderr, "[gpu] graphics API: %s (the default on Windows%s; PS2_GPU_BACKEND=vulkan or dx12 picks)\n", chosen->name,
                  hw::enabled() ? " with PS2_GPU_HW=1" :
@@ -4103,7 +4123,7 @@ bool init(Mode m) {
     if (const std::string spec = os::env("PS2_GPU_PROFILE"); !spec.empty()) {
         char path[512] = {};
         unsigned long long a = 0, z = 0;
-        if (std::sscanf(spec.c_str(), "%llu,%llu,%511s", &a, &z, path) == 3) {
+        if (std::sscanf(spec.c_str(), "%llu,%llu,%511[^\r\n]", &a, &z, path) == 3) {
             g_profile_out = os::open(path, "w");
             g_profile_from = a;
             g_profile_to = z;
