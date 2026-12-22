@@ -17,7 +17,7 @@ jobs:
     env:
       AM_JOBS: "3"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - if: runner.os == 'Linux'
         run: |
           sudo apt-get update

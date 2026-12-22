@@ -26,7 +26,8 @@ python3 am.py build "/path/to/Auto Modellista.iso" --test
 python3 am.py play "/path/to/Auto Modellista.iso" --aspect 16:9 --scale 2 --fullscreen
 ```
 
-`play` also builds as needed. Limit parallel compilation with `AM_JOBS`.
+`play` also builds as needed. The CLI accepts a ZIP containing one ISO;
+use the extracted ISO directly for faster repeat launches. Limit parallel compilation with `AM_JOBS`.
 `python3 am.py check` or `.\Start.ps1 -Check` builds the complete windowed
 runner with a tiny synthetic program and runs the CPU-only tests, including
 virtual SDL controllers through the PS2 SIO2 protocol. CI uses this mode.
@@ -45,6 +46,9 @@ virtual SDL controllers through the PS2 SIO2 protocol. CI uses this mode.
 - On the known US layout, `--metric` requests km/h. `--autosave` enables
   supplementary garage checkpoints after a native profile is loaded or packed.
   Back up `memorycard.ps2` and `garage-progress.bin` together.
+- `--ally` (`-Ally` in PowerShell) selects the US companion's full-screen
+  16:9, 3×, sharp HUD, progressive steering, racing triggers, metric HUD
+  and garage checkpoints together. `--scale` and `--aspect` override the preset.
 - Builds, caches and player data are private under `local/<host>/<serial>-<id>/`.
   Keep `player/` when cleaning a build. `--headless` uses a separate `qa/`
   card. Pass runner options after `--`, e.g. `--headless -- --frames 300`.

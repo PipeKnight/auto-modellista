@@ -11,6 +11,7 @@ import struct
 import subprocess
 import sys
 import tempfile
+import zipfile
 
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT / "scripts"))  # also works with embedded Windows Python
@@ -26,6 +27,30 @@ US_LAYOUT = "62d6380687050d425b0e3d5e58a2c54ec23909ef9ed8be816428edc7d1036c80"
 CHECKS = ["ps2aspecttest", "ps2padtest", "am-profile", "am-steering",
           "ps2enhancedsettingstest", "ps2enhancedmenutest", "ps2crttest",
           "ps2imagetest", "ps2keycardtest"]
+
+
+def source_image(path):
+    source = path.resolve(strict=True)
+    if source.suffix.lower() != ".zip":
+        return source
+    with zipfile.ZipFile(source) as archive:
+        images = [f for f in archive.infolist() if f.filename.lower().endswith(".iso")]
+        if len(images) != 1 or not 0 < images[0].file_size <= (9 << 30):
+            raise ValueError("Expected one PS2 ISO in the ZIP")
+        entry = images[0]
+        cache = ROOT / "local" / "images"
+        cache.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=cache) as tmp:
+            image = Path(tmp) / "disc.iso"
+            digest = hashlib.sha256()
+            with archive.open(entry) as src, image.open("xb") as dst:
+                while chunk := src.read(1 << 20):
+                    digest.update(chunk)
+                    dst.write(chunk)
+            identify(image)
+            target = cache / (digest.hexdigest() + ".iso")
+            image.replace(target)
+            return target
 
 
 def identify(iso):
@@ -77,7 +102,11 @@ def dependencies():
     for lib, marker in files.items():
         if not (deps / marker).is_file():
             env = dict(os.environ, AM_DEPS=deps.relative_to(ROOT).as_posix())
-            run("bash", f"scripts/fetch_{lib}.sh", env=env)
+            # CreateProcess searches System32 before PATH; bare bash can start WSL.
+            shell = shutil.which("bash")
+            if not shell or (HOST == "windows" and Path(shell).parent.name.lower() == "system32"):
+                raise ValueError("Install Git Bash or use Start.ps1 with the portable tools")
+            run(shell, f"scripts/fetch_{lib}.sh", env=env)
     return deps / "wgpu-native"
 
 
@@ -123,6 +152,11 @@ def generate(tool, boot, generated, variant):
             raise ValueError("Incomplete translation")
         (stage / "complete").write_text("\n".join([stamp] + [f"{p.name}:{p.stat().st_size}" for p in stage.iterdir()]))
         if generated.exists():
+            # Keep Ninja's timestamps for identical units after a tool update.
+            for new in stage.iterdir():
+                old = generated / new.name
+                if old.is_file() and old.read_bytes() == new.read_bytes():
+                    shutil.copystat(old, new)
             generated.rename(Path(temp) / "old")
         stage.rename(generated)
 
@@ -148,6 +182,7 @@ def main():
     parser.add_argument("--progressive", action="store_true", help="Ally steering curve")
     parser.add_argument("--metric", action="store_true")
     parser.add_argument("--autosave", action="store_true", help="US garage checkpoints")
+    parser.add_argument("--ally", action="store_true", help="Ally US preset (3x, wide, racing, metric, garage checkpoints)")
     parser.add_argument("--mouse", action="store_true", help="separate mouse steering key file")
     parser.add_argument("--headless", action="store_true")
     parser.add_argument("--test", action="store_true", help="run tests against this build")
@@ -160,13 +195,17 @@ def main():
     else:
         if not args.iso:
             parser.error("Pass your PS2 ISO")
-        iso = args.iso.resolve(strict=True)
+        iso = source_image(args.iso)
         serial, elf = identify(iso)
     variant = layout(serial, elf)
     digest = hashlib.sha256(elf).hexdigest()
     print(f"{serial}: layout={variant}, ELF SHA256={digest}", flush=True)
     if args.action == "inspect":
         return
+    if args.ally:
+        args.metric = args.autosave = args.fullscreen = args.progressive = args.racing = True
+        args.aspect = args.aspect or "16:9"
+        args.scale = args.scale or 3
     if variant != "us" and (args.metric or args.autosave):
         parser.error("The garage and speedometer hooks require the supported US layout")
     cxx = shutil.which(os.getenv("CXX", "clang++"))
@@ -204,13 +243,15 @@ def main():
                AM_PROFILE_PATH=str(data / "garage-progress.bin") if args.autosave else "")
     if args.scale:
         env["PS2_SCALE"] = str(args.scale)
+    if args.ally:
+        env.update(PS2_LOOK="4", PS2_SHARP_2D="2", PS2_NO_BEEP="1")
     if args.mouse:
         keys = data / "keys-mouse.ini"
         if not keys.exists():
             keys.write_text("mouse_stick = left\n")
         env["PS2_KEYS"] = str(keys)
     flags = [] if args.headless else ["--window"]
-    if args.fullscreen:
+    if args.fullscreen and not args.headless:
         flags.append("--fullscreen")
     if args.aspect:
         flags.extend(["--aspect", args.aspect])

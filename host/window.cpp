@@ -824,7 +824,9 @@ void poll_port(int port) {
             if (original) bit = right ? kR2 : kL2;
             if (v <= 2000 || (pressed & bit)) return;
             pressed |= bit;
-            pressure = static_cast<std::uint8_t>(std::max(1, v * 255 / 32767));
+            // SDL may report 32766 at the physical stop. Round to the
+            // nearest pressure byte so a fully depressed trigger reaches 255.
+            pressure = static_cast<std::uint8_t>((v * 255 + 16383) / 32767);
         };
         trigger(SDL_CONTROLLER_AXIS_TRIGGERLEFT, left_trigger, l2);
         trigger(SDL_CONTROLLER_AXIS_TRIGGERRIGHT, right_trigger, r2);

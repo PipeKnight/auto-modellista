@@ -2,6 +2,7 @@ param(
     [Parameter(Position=0)][string]$Iso,
     [switch]$Check,
     [switch]$Racing,
+    [switch]$Ally,
     [switch]$Mouse,
     [switch]$Fullscreen,
     [string]$Tools = (Join-Path $PSScriptRoot 'local\portable')
@@ -38,6 +39,7 @@ try {
         [IO.File]::WriteAllText($last, $Iso)
         $options = @()
         if ($Racing) { $options += '--racing', '--progressive' }
+        if ($Ally) { $options += '--ally' }
         if ($Mouse) { $options += '--mouse' }
         if ($Fullscreen) { $options += '--fullscreen' }
         & python $script play $Iso @options

@@ -246,7 +246,7 @@ int main() {
             const bool down = value > 2000;
             const int want = down ? std::max(1, value * 255 / 32767) : 0;
             const int got = a[index];
-            check(buttons(a) == (down ? (1u << bit) : 0u) && std::abs(got - want) <= 2, "%s at %5d: %s, pressure %3d (expected about %d)", name, value,
+            check(buttons(a) == (down ? (1u << bit) : 0u) && (value == 32767 ? got == 255 : std::abs(got - want) <= 2), "%s at %5d: %s, pressure %3d (expected about %d)", name, value,
                   (buttons(a) >> bit) & 1u ? "pressed" : "not pressed", got, want);
         }
         trigger(0, sdl, 0);
@@ -313,6 +313,13 @@ int main() {
               "game asks for small motor on, large motor 0xC0: the controller gets low %u high %u", g_virtual[0].low, g_virtual[0].high);
         poll_state(0, 0, 0);
         pump();
+        // SDL2-compat can queue closely spaced rumble changes until an
+        // update. Require the stop well before the 200 ms safety timeout.
+        const auto stop = SDL_GetTicks();
+        while ((g_virtual[0].low || g_virtual[0].high) && SDL_GetTicks() - stop < 60) {
+            SDL_Delay(2);
+            pump();
+        }
         check(g_virtual[0].low == 0 && g_virtual[0].high == 0, "game stops the motors: low %u high %u", g_virtual[0].low, g_virtual[0].high);
         poll_state(0, 1, 0xFF);
         pump();
