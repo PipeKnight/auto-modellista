@@ -2,6 +2,7 @@ param(
     [Parameter(Position=0)][string]$Iso,
     [switch]$Check,
     [switch]$Racing,
+    [switch]$Pal480p,
     [switch]$Ally,
     [switch]$Mouse,
     [switch]$Fullscreen,
@@ -39,6 +40,7 @@ try {
         [IO.File]::WriteAllText($last, $Iso)
         $options = @()
         if ($Racing) { $options += '--racing', '--progressive' }
+        if ($Pal480p) { $options += '--pal-480p' }
         if ($Ally) { $options += '--ally' }
         if ($Mouse) { $options += '--mouse' }
         if ($Fullscreen) { $options += '--fullscreen' }

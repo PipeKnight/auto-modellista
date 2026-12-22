@@ -44,7 +44,10 @@ virtual SDL controllers through the PS2 SIO2 protocol. CI uses this mode.
 - F1 quick menu, F3 performance, F5/F8 quick save/load, F10 graphics, F11
   fullscreen. The enhanced menu includes HUD layout, internal resolution
   (1–4×), CAS and CRT filters. Wide modes include 16:9, 16:10, 21:9 and
-  experimental 32:9. The HUD classifier was developed on PAL.
+  experimental 32:9. Race HUD anchoring uses separate PAL and US layouts.
+- `--pal-480p` (`-Pal480p` in PowerShell) enables the optional progressive
+  video mode on the supported European disc. Select 60 Hz in the game.
+  `--progressive` is a steering option, independent of video mode.
 - On the known US layout, `--metric` requests km/h. `--autosave` enables
   supplementary garage checkpoints after a native profile is loaded or packed.
   Back up `memorycard.ps2` and `garage-progress.bin` together.
@@ -61,8 +64,8 @@ a window, set `PS2_EE_LIVE=1` and `PS2_VU_LIVE=1`, and point `PS2_EE_CXX`
 and `PS2_VU_CXX` at Clang. Without live EE translation the US boot stops at
 frame 60. Check the final frame count in the log.
 
-The USA disc (SLUS-20642, 1.02) is the local development target. The Europe
-path (SLES-51191, 692C87AD) needs testing with a PAL disc. Unrecognized boot
+Local development discs: USA (SLUS-20642, 1.02) and Europe (SLES-51191,
+692C87AD). Address-specific features require an exact boot ELF match. Other boot
 revisions of these serials can build with fixed-address hooks disabled.
 Building the runner alone does not establish gameplay, audio, HUD or save
 compatibility. Track open work in the [acceptance checklist](ACCEPTANCE.md).
@@ -80,7 +83,8 @@ checks. This is a development checkout, not a packaged release.
 Based on [ps2-native-recomp](https://github.com/exoteric33/ps2-native-recomp)
 by exoteric33 and ps2-web-recomp by Samir Nuri. Widescreen locations from
 nemesis2000's PCSX2 patches; continuous US projection adapted from the PAL
-approach. Pressure and input recording changes adapted from PipeKnight's
+approach. PAL progressive video is adapted from PeterDelta's conditional
+480p patch. Pressure, input recording and background card writes adapted from PipeKnight's
 Sega Rally 2006 backend. See [MIT license](LICENSE) and [IPU notice](runtime/src/ipu/NOTICE).
 Third-party libraries retain their own licenses. Unofficial project, unaffiliated
 with Capcom or Sony.

@@ -3,9 +3,12 @@
 // (480p 0x50), 1080i (0x51) and 720p (0x52) show DH+1 lines, whatever DY says.
 #include "gs/gs.hpp"
 #include "hw.hpp"
+#include "ps2/am_video.hpp"
+#include "ps2/system.hpp"
 
 #include <cstdint>
 #include <cstdio>
+#include <string>
 #include <vector>
 
 namespace {
@@ -38,7 +41,25 @@ void check(const char *what, std::uint32_t got, std::uint32_t want) {
 }
 }
 
-int main() {
+int main(int argc, char **argv) {
+    const bool enabled = argc == 2 && std::string(argv[1]) == "480p";
+    ps2::os::set_env("AM_PAL_480P", enabled ? "1" : "0");
+    for (unsigned selector : {0u, 1u, 2u, 0x101u}) {
+        ps2::st16(0x011e1f9c, selector);
+        for (unsigned mode : {3u, 2u, 0x50u}) {
+            ps2::Cpu cpu{};
+            ps2::set32(cpu.r[5], 1);
+            ps2::set32(cpu.r[6], mode);
+            ps2::set32(cpu.r[7], 0);
+            am_video::configure(cpu);
+            const bool convert = enabled && selector == 1 && mode == 2;
+            check("interlace", cpu.r[5].w[0], convert ? 0 : 1);
+            check("video mode", cpu.r[6].w[0], convert ? 0x50 : mode);
+            check("field", cpu.r[7].w[0], convert ? 1 : 0);
+            ps2::hw::gs_set_crt(cpu.r[5].w[0], cpu.r[6].w[0], cpu.r[7].w[0]);
+            check("PAL timing only at 50 Hz", ps2::g_options.pal, mode == 3);
+        }
+    }
     // progressive scan 640x480 (DY 35, the first line of 480p), 1080i and 720p: every line of the rectangle
     check("480p 0x50", lines(0x50, 0, 35, 479, 640), 480);
     check("480p 0x50 with DY 0", lines(0x50, 0, 0, 479, 640), 480);

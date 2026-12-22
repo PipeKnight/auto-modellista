@@ -7,6 +7,32 @@ the Ally reference. The translator found 519,615 instructions, 8,259 functions
 and 41,741 entries, in 130 units. The same inspector rejected a Sega Rally
 2006 image. All generated code, captures, state files, ISO and saves stay local.
 
+Europe SLES-51191, PCSX2 ID `692C87AD`: 453,172 instructions, 7,856
+functions, 37,519 entries and 113 units. Both US and PAL use exact
+boot SHA-256 for address-specific features. In a negative test, changing
+one bit at each of offsets 0x820 and 0x824 in an in-memory copy retained
+the PCSX2 ID but selected `generic` for each disc. `--pal-480p` rejected
+the US disc before compilation.
+
+### PAL video selection
+
+The private PAL build inserts a call at entry `0x00100328`. It changes
+the video library's three arguments before the translated shifts at
+`0x00100334`, `0x0010033c`, `0x00100344`. A write to the original EE
+instructions after translation would not modify the compiled function.
+The option checks the 16-bit selector at `0x011e1f9c` and the requested
+video mode. Test the actual choices from the same selector state:
+
+| Selection | `--pal-480p` | Expected `SetGsCrt` |
+|---|---|---|
+| 50 Hz | off or on | PAL `0x3` |
+| 60 Hz | off | NTSC `0x2` |
+| 60 Hz | on | non-interlaced `0x50`, field 1 |
+
+Use `PS2_TRACK=11e1f9c,4` to observe the selector or `PS2_TRACK=511304,4`
+for the camera. The two `display-*` tests exercise synthetic mode
+requests and GS line counts separately from the disc checks.
+
 ## Windows x64
 
 LLVM-MinGW Clang 23.1.1, SDL 2.32.10, wgpu-native v29.0.1.1, GeForce RTX
@@ -98,16 +124,21 @@ in a private temporary directory, including SIO2 writes to pages 5000 and
 must see the first and then the second image; the backup must be the
 original. An uncorrectable page with an unavailable backup directory
 must leave a healthy card untouched. The shared `ps2-qa/check_card_writer.py`
-harness on the sibling patch additionally exercised 500 ticks during a
-blocked write, failed I/O, retry and callback thread affinity.
+harness passed first on the sibling patch and then with `Card` and the
+writer extracted directly from `ea3b119` (`local/windows/card-harness`).
+With the first disk write held, 500 ticks ran after a second change.
+Ordered writes, failed I/O, retry, exit and callback thread affinity passed.
 
 Use `python tests/quick_card.py WORK --disc ISO` with the same US rolling
-state as the HUD test. Each run creates a new QA directory containing
+state as the HUD test (pass `--frame N` for another rolling state). Each run creates a new QA directory containing
 spaces and brackets. `PS2_TEST_KEYS` invokes the runtime F5/F8 handlers
 and `PS2_TEST_CARD_DIRTY` marks page 4000 with a frame number and ECC.
 The first process changes the card at 4792 and saves at 4795. The second
 changes it at 4793 and requests a load at 4800. Verify the backup and
 quick-state sidecar byte for byte and check the current card separately.
+A third process starts with the same earlier card and changes the same
+page at 4793 but exits at 4798, forcing a synchronous write for comparison
+against all 8,650,752 bytes of the periodic save.
 This tests state/card isolation, not native career progress.
 
 ## Linux x64 and cross-platform checks

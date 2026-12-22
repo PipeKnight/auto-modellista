@@ -16,7 +16,6 @@ import zipfile
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT / "scripts"))  # also works with embedded Windows Python
 import disc
-import pnach
 
 HOST = platform.system().lower()
 LOCAL = ROOT / "local" / HOST
@@ -24,9 +23,10 @@ EXE = ".exe" if HOST == "windows" else ""
 US = "SLUS_206.42"
 PAL = "SLES_511.91"
 US_LAYOUT = "62d6380687050d425b0e3d5e58a2c54ec23909ef9ed8be816428edc7d1036c80"
+PAL_LAYOUT = "73a89cdd8d555a7fd3a22d3dd86d79783439cd8356b71e87481c3a30a72c1525"
 CHECKS = ["ps2aspecttest", "ps2padtest", "ps2savetest", "am-profile", "am-steering",
           "ps2enhancedsettingstest", "ps2enhancedmenutest", "ps2crttest",
-          "ps2imagetest", "ps2keycardtest"]
+          "ps2imagetest", "ps2keycardtest", "ps2displaylinestest"]
 
 
 def source_image(path):
@@ -85,7 +85,7 @@ def layout(serial, elf):
     # Unknown revisions can still build, without writes at known-revision addresses.
     if serial == US and hashlib.sha256(elf).hexdigest() == US_LAYOUT:
         return "us"
-    if serial == PAL and pnach.crc(elf) == 0x692C87AD:
+    if serial == PAL and hashlib.sha256(elf).hexdigest() == PAL_LAYOUT:
         return "pal"
     return "generic"
 
@@ -143,8 +143,21 @@ def profile_hooks(generated):
     raise ValueError("Missing US profile unit")
 
 
+def pal_video_hook(generated):
+    # Hook the video library before it calculates both SMODE2 and SetGsCrt.
+    # Writing new MIPS instructions to already translated memory is too late.
+    label = "L_00100328:"
+    unit = generated / "unit_0000.cpp"
+    text = unit.read_text(encoding="utf-8")
+    if text.count(label) != 1:
+        raise ValueError("Missing or ambiguous PAL video entry")
+    text = text.replace(label, label + "\n    am_video::configure(c);")
+    unit.write_text('#include "ps2/am_video.hpp"\n' + text, encoding="utf-8")
+
+
 def generate(tool, boot, generated, variant):
-    stamp = hashlib.sha256(tool.read_bytes() + b"am-profile-hooks-v1").hexdigest()
+    hooks = b"am-pal-video-v1" if variant == "pal" else b"am-profile-hooks-v1"
+    stamp = hashlib.sha256(tool.read_bytes() + hooks).hexdigest()
     marker = generated / "complete"
     if marker.is_file():
         lines = marker.read_text().splitlines()
@@ -156,6 +169,8 @@ def generate(tool, boot, generated, variant):
         run(tool, boot, "--out", stage)
         if variant == "us":
             profile_hooks(stage)
+        elif variant == "pal":
+            pal_video_hook(stage)
         if not (stage / "table.cpp").exists() or not list(stage.glob("unit_*.cpp")):
             raise ValueError("Incomplete translation")
         (stage / "complete").write_text("\n".join([stamp] + [f"{p.name}:{p.stat().st_size}" for p in stage.iterdir()]))
@@ -188,6 +203,7 @@ def main():
     parser.add_argument("--fullscreen", action="store_true")
     parser.add_argument("--racing", action="store_true", help="analog LT/RT brake and throttle")
     parser.add_argument("--progressive", action="store_true", help="Ally steering curve")
+    parser.add_argument("--pal-480p", action="store_true", help="480p when selecting 60 Hz on SLES-51191")
     parser.add_argument("--metric", action="store_true")
     parser.add_argument("--autosave", action="store_true", help="US garage checkpoints")
     parser.add_argument("--ally", action="store_true", help="Ally US preset (3x, wide, racing, metric, garage checkpoints)")
@@ -208,6 +224,8 @@ def main():
     variant = layout(serial, elf)
     digest = hashlib.sha256(elf).hexdigest()
     print(f"{serial}: layout={variant}, ELF SHA256={digest}", flush=True)
+    if args.pal_480p and variant != "pal":
+        parser.error("--pal-480p requires the supported PAL layout (SLES-51191)")
     if args.action == "inspect":
         return
     if args.ally:
@@ -251,6 +269,7 @@ def main():
                PS2_PAD_PROFILE="racing-triggers" if args.racing else "classic",
                AM_STEERING="progressive" if args.progressive else "direct",
                AM_METRIC="1" if args.metric else "0",
+               AM_PAL_480P="1" if args.pal_480p else "0",
                AM_PROFILE_PATH=str(data / "garage-progress.bin") if args.autosave else "")
     if args.scale:
         env["PS2_SCALE"] = str(args.scale)
