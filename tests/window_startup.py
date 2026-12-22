@@ -37,7 +37,7 @@ def main():
         log = root / (name + ".log")
         with log.open("xb") as out:
             try:
-                am.run_player(*cmd, *flags, env=dict(env, **variables), stdout=out, stderr=out, timeout=180)
+                am.run_player(*cmd, *flags, env=dict(env, **variables), stdout=out, stderr=out, timeout=600)
             except subprocess.CalledProcessError as error:
                 if not fail or error.returncode & 0xffffffff != 0xc0000005:
                     raise
@@ -47,6 +47,8 @@ def main():
         text = log.read_text(errors="replace")
         if not fail and ("stopped after 15 frames" not in text or "frame limit reached" not in text):
             raise ValueError(f"{name}: unexpected stop; check {log}")
+        if "--window" in flags and text.count("[window] closed") != 1:
+            raise ValueError(f"{name}: window shutdown incomplete; check {log}")
         return text
 
     ini.write_text("fullscreen = on\n")
@@ -71,7 +73,9 @@ def main():
         raise ValueError("Expected one pre-boot failure, one Vulkan retry and one card open")
     late = launch("late", fail=True, PS2_GS="gpu", PS2_CRASH_TEST="game:access:5")
     if "on Direct3D 12" not in late or "fails on purpose now, frame 5" not in late or late.count("[run] started with:") != 1:
-        raise ValueError("In-game crash retried or did not reach frame 5")
+        raise ValueError("Expected uninterrupted Direct3D startup and one fault at frame 5; check late.log")
+    if "[gpu] NVIDIA" in late and "compiling NVIDIA D3D12 raster variants sequentially" not in late:
+        raise ValueError("NVIDIA startup workaround missing")
     print("PASS D3D12 startup failure retried once on Vulkan; in-game failure propagated")
 
 

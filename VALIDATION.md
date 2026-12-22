@@ -360,6 +360,18 @@ transfer to alternating pages 2A60/2660 and a full-screen blended sprite
 sampling that page at depth FFFF28. The movie rule checks the matching
 upload rather than assuming fixed addresses or a frame number.
 
+PAL Vulkan `film-ta8m8m9e` at 2280 and 2340: 80 black pixels on each
+side at 16:9 (mean absolute channel errors 0.500 and 1.210), 200 at
+32:9 (1.420 and 3.409). Both runs reached the same cycle count as 4:3.
+In the original trace the rule matched all 87 movie draws and none of
+the 174 clears or 214 earlier full-surface draws.
+
+In the Windows startup test `window-qa-yajk_pzq`, the injected fault
+restarted on Vulkan and opened the card once. The second test also hit
+`nvwgf2umx.dll+0x80EC56` before boot, recovered, then propagated the
+requested access violation at frame 5. This did not pass the requirement
+for an uninterrupted D3D12 start in the second test.
+
 ## Open checks
 
 Test full race completion, audio timing, persistent career saves

@@ -46,6 +46,7 @@ def main():
         text = (folder / "run.log").read_text(errors="replace")
         require("[window] presenting through WebGPU" in text and f" on {api}\n" in text, f"{status}: no {api} swap chain")
         require(f"stopped after {end} frames" in text and "frame limit reached" in text, f"{status}: early stop")
+        require(text.count("[window] closed") == 1, f"{status}: incomplete window shutdown")
         presented = [int(x) for x in re.findall(r"^(\d+) \d+ present ", profile.read_text(), re.M)]
         hashes = [(int(frame), digest) for frame, digest in re.findall(
             r"\[blit-check\] frame (\d+): 0 of \d+ window pixels differ .*?picture hash ([0-9a-f]+)", text)]

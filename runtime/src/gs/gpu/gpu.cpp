@@ -4301,9 +4301,10 @@ bool init(Mode m) {
         cd.compute.constants = constants;
         return wgpuDeviceCreateComputePipeline(g_device, &cd);
     };
-    // The mipmap variant of the draw program: most games never use it, and on FXC it would double the start. Built in a thread beside the
-    // plain programs and the game's own start (the browser build has none and does it after them); a batch with a mipmap table waits for
-    // it (pipeline_of).
+    // Two NVIDIA D3D12 startup faults in nvwgf2umx followed concurrent
+    // compilation of the raster variants. Keep those builds sequential
+    // and inside the startup recovery window. Elsewhere a mipmapped draw
+    // waits for the worker only when needed (pipeline_of).
     if (g_raster_mip_thread) {
         if (g_raster_mip_thread->joinable()) g_raster_mip_thread->join();
         delete g_raster_mip_thread;
@@ -4326,10 +4327,14 @@ bool init(Mode m) {
         release_module();
     };
 #ifndef __EMSCRIPTEN__
-    if (has_mip) {
+    const bool serial_mip = g_dx12_compiler && g_vendor_id == 0x10de;
+    if (has_mip && serial_mip) std::fprintf(stderr, "[gpu] compiling NVIDIA D3D12 raster variants sequentially\n");
+    if (has_mip && !serial_mip) {
         g_raster_mip_ready.store(false, std::memory_order_release);
         g_raster_mip_thread = new std::thread(build_mip);
     }
+#else
+    constexpr bool serial_mip = true;
 #endif
     for (int i = 0; i < kPipelines; ++i) {
         g_pipelines[i] = make_pipeline(i, false);
@@ -4337,9 +4342,7 @@ bool init(Mode m) {
     }
     if (strips && !(g_raster_strips = make_pipeline(kRaster, false, true))) return false;
     std::fprintf(stderr, "[gpu] %d shaders compiled in %.0f ms\n", kPipelines, std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - compile_start).count());
-#ifdef __EMSCRIPTEN__
-    if (has_mip) build_mip();  // the browser build has no threads
-#endif
+    if (has_mip && serial_mip) build_mip();
     release_module();
     ensure_capacity();
     if (hw::enabled() && !g_bench.configured && os::env("PS2_GPU_HW_LIVE") != "0") {  // PS2_GPU_HW=1 without the bench draws the running game's plain shapes on the card
@@ -5186,6 +5189,16 @@ bool attach_surface(const SurfaceTarget &target) {
     g_blit_group = wgpuDeviceCreateBindGroup(g_device, &bd);
     wgpuBindGroupLayoutRelease(layout);
     return g_blit != nullptr;
+}
+
+void detach_surface() {
+    if (!g_surface) return;
+    // The submit thread may still own the last swap-chain texture. The
+    // native window and (on macOS) its Metal layer must outlive the surface.
+    post::drain();
+    wgpuSurfaceUnconfigure(g_surface);
+    wgpuSurfaceRelease(g_surface);
+    g_surface = nullptr;
 }
 
 void resize_surface(std::uint32_t width, std::uint32_t height) {

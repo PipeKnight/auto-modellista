@@ -59,6 +59,7 @@
 #include "ps2/video.hpp"
 #include "stretch.hpp"
 #ifdef PS2_GPU
+#include "../runtime/src/gs/gpu/gpu.hpp"
 #include "../runtime/src/gs/gpu/overlay.hpp"  // the quick menu's panel in the WebGPU present pass
 #endif
 
@@ -2103,6 +2104,19 @@ void finish_audio() {
     }
 }
 
+void finish_window() {
+    finish_audio();
+#ifdef PS2_GPU
+    ps2::gs::gpu::detach_surface();
+#endif
+#ifdef __APPLE__
+    destroy_metal_view();
+#endif
+    // The key card runs its dialog in SDL on another thread.
+    if (g_card.state.load() == 0) SDL_Quit();
+    std::fprintf(stderr, "[window] closed\n");
+}
+
 }
 
 void poll_input() { poll(); }
@@ -2386,7 +2400,10 @@ int run_window(const std::function<int()> &emulate) {
         ps2::gs::gpu::set_image_settings({static_cast<ps2::gs::gpu::ImageFilter>(g_image_filter), g_sharpening});
     }
 #endif
-    if (!g_gpu_present && !create_renderer()) return 1;
+    if (!g_gpu_present && !create_renderer()) {
+        finish_window();
+        return 1;
+    }
     const bool threads = !std::getenv("PS2_ONE_THREAD") && !std::getenv("PS2_TIME") && ps2::g_options.frames_dir.empty();
     if (!threads) {
         ps2::g_options.on_vblank = on_vblank;
@@ -2394,10 +2411,7 @@ int run_window(const std::function<int()> &emulate) {
         // Windows marks the window "not responding" and ends the program when it is clicked (ee_live.cpp, while_pumping).
         ps2::g_options.keep_alive = [] { poll(); };
         const int result = emulate();
-        finish_audio();
-#ifdef __APPLE__
-        destroy_metal_view();
-#endif
+        finish_window();
         return result;
     }
     ps2::g_options.on_vblank = [] {
@@ -2470,11 +2484,7 @@ int run_window(const std::function<int()> &emulate) {
     }
     emulation.join();
     ps2::flush_memory_card();
-    finish_audio();
-#ifdef __APPLE__
-    destroy_metal_view();
-#endif
-    if (g_card.state.load() == 0) SDL_Quit();  // a key card still open is on a thread inside SDL: the program ends without taking SDL down under it
+    finish_window();
     if (ps2::g_options.on_exit) ps2::g_options.on_exit();  // the host's log copy hands over the last lines before the process ends
     std::fflush(nullptr);
     std::_Exit(result);

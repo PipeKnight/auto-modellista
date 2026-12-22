@@ -26,7 +26,8 @@ See [validation](VALIDATION.md) for the private US disc route and
 - [ ] 05. Graphics: F10 controller navigation, F3, F2, CRT-Lottes Fast/Lottes/Hyllian, CAS, persistence, filter reset. Check 1–4×, aspect switching 4:3/16:9/16:10/21:9/32:9, 1440p/4K, fullscreen/windowed, movies, mirrors, shadows, glass, distant geometry and backend recovery.
   - [x] Virtual controls, persisted settings and fullscreen overrides, eight offscreen shader profiles at both output sizes.
   - [x] US Suzuka chase, bumper and rear views in motion; review shadows, car glass, side mirrors and distant cars.
-  - [ ] Five-aspect scale replay and movie framing.
+  - [x] PAL movie framing, matched moving frames and unchanged cycle count.
+  - [ ] Five-aspect scale replay and US movie framing.
   - [ ] Startup fault and swap-chain recovery on Windows.
 
 ## Ally
@@ -84,3 +85,5 @@ See [validation](VALIDATION.md) for the private US disc route and
 - 2026-12-23 — 05: US `views-5m7c_d13` reached 4971 / 24,435,429,376 cycles. Reviewed 18 frames in motion. The PAL opening film appeared horizontally stretched at 16:9; checking its framing against the same decoded frames in 4:3.
 - 2026-12-23 — 05: PAL `movie-probe-fn81_4g2` reproduced film stretching at 2280 and 2340; both failed the side-bar test. Added the matching-upload rule and a replay test. The first US scale check incorrectly rejected PSMCT16 (32 levels per channel; 510 distinct sampled RGB colors at 4795). Updated the race and surface checks to count RGB triples.
 - 2026-12-23 — 05: Windows portable Python passed the synthetic fullscreen replay (`window-qa-p3hh__uc`). Added direct `--windowed` / `-Windowed` overrides. CLI dispatch passed six choices including Ally + windowed and rejected conflicting modes.
+- 2026-12-23 — 05: PAL `film-ta8m8m9e` passed the same two failing frames after correction (80/200-pixel bars, maximum mean error 3.409). All six aspect tests passed. US `window-qa-39bj5p74` passed saved fullscreen and temporary overrides. [CI 51200762177](https://github.com/PipeKnight/auto-modellista/actions/runs/51200762177) at `8860416`: Windows 20/20 plus synthetic fullscreen, Linux 19/19, Apple Silicon 19/19 twice including the app.
+- 2026-12-23 — 05: startup injection `window-qa-yajk_pzq` recovered once, but the separate frame-5 test hit another real NVIDIA startup fault first. Testing sequential D3D12 raster compilation. US `rf1_i0bl` and PAL `nkyalne_` produced all 13 control presents but exceeded 600 s on process exit. Added ordered swap-chain and SDL teardown to both window paths; retest pending.
