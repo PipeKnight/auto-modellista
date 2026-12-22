@@ -270,6 +270,31 @@ at `005e846` passed 19/19 on Windows and 18/18 on Linux and macOS.
 The synthetic program now places its return instruction at the video
 entry so all three builds compile the PAL hook and test the final GS write.
 
+### Apple Silicon bundle
+
+On arm64 macOS 15 or newer, use `bash scripts/mac/package.sh` from a
+clean checkout and `bash scripts/mac/check.sh "local/mac/Auto Modellista.app"
+"$(mktemp -d)"`. The bundle uses a pinned SDL2 framework and static wgpu.
+The original two-instruction loop in `tests/synthetic_disc.py` is a
+65,536-byte synthetic ISO fixture. Its boot file shares a disc name with
+the PAL edition but must select `generic`. Test the CLI, invalid media,
+local compilation, framework resolution, the exit frame and unchanged
+runner identity on ZIP reuse. Verify the app signature before and after.
+
+On the **private Mac with the game**, run:
+
+```sh
+python3 tests/desktop_boot.py "/path/to/Auto Modellista.iso" --app "/Applications/Auto Modellista.app"
+```
+
+This uses a fresh work directory under `local/boot-*` for the packaged
+app and a disposable card. Check the real Metal device and WebGPU window,
+guest cycles, final frame, exact PPM digest and unchanged app signature.
+The US reference is frame 300 through 310. The PAL route selects English
+and 60 Hz with progressive output, stopping at the card prompt at 675.
+Keep this run and its outputs on the local machine. The same script
+without `--app` checks a source build headlessly.
+
 ## Open checks
 
 Test full race completion, audio timing, persistent career saves

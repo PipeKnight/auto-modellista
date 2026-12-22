@@ -577,7 +577,21 @@ if(NOT EMSCRIPTEN)
 endif()
 
 if(PS2_GENERATED)
-    file(GLOB PS2_UNITS CONFIGURE_DEPENDS "${PS2_GENERATED}/*.cpp")
+    # A user directory like "Local Data [test]" is a pattern to file(GLOB).
+    # Use the exact filenames already validated by am.py instead.
+    set(manifest "${PS2_GENERATED}/complete")
+    if(EXISTS "${manifest}")
+        set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${manifest}")
+        file(STRINGS "${manifest}" entries REGEX "^[A-Za-z0-9_]+[.]cpp:[0-9]+$")
+        set(PS2_UNITS "")
+        foreach(entry IN LISTS entries)
+            string(REGEX REPLACE ":[0-9]+$" "" unit "${entry}")
+            list(APPEND PS2_UNITS "${PS2_GENERATED}/${unit}")
+        endforeach()
+    else()
+        # Direct eerecomp output has no am.py manifest.
+        file(GLOB PS2_UNITS CONFIGURE_DEPENDS "${PS2_GENERATED}/*.cpp")
+    endif()
     add_library(ps2game STATIC ${PS2_UNITS})
     # a unit that crashed the compiler is built with lower optimisation (scripts/build_units.sh); no list, no change
     include("${CMAKE_SOURCE_DIR}/cmake/lowopt.cmake")

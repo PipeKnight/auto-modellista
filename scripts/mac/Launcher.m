@@ -31,7 +31,7 @@ static int launch(NSArray<NSString *> *args, NSString *work, NSFileHandle *log, 
     NSString *root = [NSBundle.mainBundle.resourcePath stringByAppendingPathComponent:@"source"];
     NSTask *task = [NSTask new];
     NSMutableDictionary *env = NSProcessInfo.processInfo.environment.mutableCopy;
-    env[@"PATH"] = [@"/opt/homebrew/bin:/Applications/CMake.app/Contents/bin:/usr/bin:/bin:/usr/sbin:/sbin:"
+    env[@"PATH"] = [@"/opt/homebrew/bin:/Applications/CMake.app/Contents/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin:"
                     stringByAppendingString:env[@"PATH"] ?: @""];
     env[@"AM_WORK_DIR"] = work;
     env[@"CXX"] = @"/usr/bin/clang++";

@@ -16,9 +16,16 @@ PowerShell 7 if your Windows PowerShell installation disables scripts.
 headers, curl, unzip and Vulkan drivers. Use a native Linux filesystem for the
 checkout. Set `CXX=clang++-18` if Clang has a version suffix.
 
-**macOS:** install Xcode Command Line Tools and `brew install cmake ninja sdl2`.
-Use an arm64 terminal. For a keg-only SDL installation, set
-`export CMAKE_PREFIX_PATH="$(brew --prefix sdl2)"`.
+**macOS (Apple Silicon):** install Xcode Command Line Tools and
+`brew install cmake ninja`. On macOS 15 or newer, run
+`bash scripts/mac/package.sh` from an arm64 checkout to build
+`local/mac/Auto Modellista.app` from the current commit. Move the app to
+Applications, open it in Finder and select your ISO or single-ISO ZIP.
+The first build runs locally. The app includes SDL2 and wgpu; the last
+disc path, `launcher.log`, builds and saves live under
+`~/Library/Application Support/Auto Modellista/`. Keep this folder across updates.
+The local signature is ad hoc. For source-only commands below, also run
+`brew install sdl2` and `export CMAKE_PREFIX_PATH="$(brew --prefix sdl2)"`.
 
 ```sh
 python3 am.py inspect "/path/to/Auto Modellista.iso"

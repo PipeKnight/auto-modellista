@@ -38,6 +38,17 @@ for type in iso zip; do
     if [[ $type == iso ]]; then original=$identity; else [[ $original == "$identity" ]]; fi
 done
 cmp "$AM_WORK_DIR/test disc.iso" "$AM_WORK_DIR"/images/*.iso
+# Use Launch Services, the bundled SDL framework and a real Cocoa window.
+# Hosted macOS machines need not expose an accelerated Metal device.
+window="$AM_WORK_DIR/window.log"
+open -n -W --env "AM_WORK_DIR=$AM_WORK_DIR" --env PS2_GS=software --env PS2_SDL_RENDERER=1 \
+    --env SDL_AUDIODRIVER=dummy --env SDL_RENDER_DRIVER=software \
+    --stderr "$window" --stdout "$AM_WORK_DIR/window-build.log" "$app" \
+    --args play "$AM_WORK_DIR/test disc.iso" -- --no-record --frames 3
+grep -F '[window] presenting through SDL' "$window" || {
+    tail -30 "$AM_WORK_DIR/window-build.log" "$window"; exit 1;
+}
+grep 'stopped after 3 frames, .*frame limit reached' "$window"
 codesign --verify --deep --strict "$app"
 test ! -e "$app/Contents/Resources/source/local"
 echo "PASS packaged launcher, invalid disc, local arm64 preparation, SDL, ISO/ZIP boot, runner reuse and bundle integrity"
