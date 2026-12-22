@@ -36,6 +36,8 @@ virtual SDL controllers through the PS2 SIO2 protocol. CI uses this mode.
 
 - Default: classic controller, 4:3, 1×. `--racing` maps RT to pressure-sensitive
   Cross and LT to Square. Face buttons still work; hold R3 to access R2/L2.
+  US Arcade on Suzuka polled mode `0x73` (sticks and digital buttons).
+  RT accelerated and LT braked, but this mode does not request pressure bytes.
   `--progressive` smooths steering; the US player-one curve also uses road speed.
 - W/S accelerate and brake, A/D steer, Space handbrake, C camera, arrows
   navigate, Enter confirms and Esc pauses. `--mouse` uses a separate key file.
@@ -57,7 +59,8 @@ The USA disc (SLUS-20642, 1.02) is the local development target. The Europe
 path (SLES-51191, 692C87AD) needs testing with a PAL disc. Unrecognized boot
 revisions of these serials can build with fixed-address hooks disabled.
 Building the runner alone does not establish gameplay, audio, HUD or save
-compatibility. This is a development checkout, not a packaged release.
+compatibility. See [validation notes](VALIDATION.md) for the actual disc
+checks. This is a development checkout, not a packaged release.
 
 ## Origins
 
