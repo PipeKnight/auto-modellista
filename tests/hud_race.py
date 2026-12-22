@@ -1,6 +1,7 @@
-"""Verify race HUD movement on a private US state. No game files in the tree."""
+"""Verify race HUD movement on a private US or PAL state."""
 import argparse
 from collections import Counter
+from dataclasses import dataclass
 import os
 from pathlib import Path
 import re
@@ -9,9 +10,25 @@ import sys
 import tempfile
 
 
-FRAMES = (4795, 4805, 4820)
 DRAW = re.compile(r"\[2d-draw\] f(\d+) prim (\d+) class (\S+) scene (\S+) corrected (\d).*?"
                   r"tbp (\w+) hud (\w+) edges (\d) margin (\d+) shift ([+-]\d+) outx ([-.\d]+),([-.\d]+)")
+
+
+@dataclass(frozen=True)
+class Replay:
+    start: int
+    camera: int
+    atlas: int
+    triangles: tuple
+
+    @property
+    def frames(self):
+        return tuple(self.start + offset for offset in (5, 15, 30))
+
+
+# The animated tachometer and gear change use different meshes in each run.
+REPLAYS = {"SLUS_206.42": Replay(4790, 0x5403a4, 0x2d00, (43, 43, 41)),
+           "SLES_511.91": Replay(5040, 0x511304, 0x2b00, (100, 64, 64))}
 
 
 def require(ok, message):
@@ -19,44 +36,45 @@ def require(ok, message):
         raise ValueError(message)
 
 
-def capture(work, disc, state, folder, aspect, edges):
+def capture(work, disc, folder, aspect, edges, replay):
     folder.mkdir()
     settings = folder / "graphics.ini"
     settings.write_text(f"hud_edge_anchored = {int(edges)}\nhud_margin = 16\n")
     env = dict(os.environ, PS2_ENHANCED_SETTINGS=str(settings), PS2_2D_LOG="draw",
-               PS2_SCALE="1", PS2_TRACK="5403a4,4", PS2_EE_LIVE=str(work / "ee"),
+               PS2_SCALE="1", PS2_TRACK=f"{replay.camera:x},4", PS2_EE_LIVE=str(work / "ee"),
                PS2_VU_LIVE=str(work / "vu"), AM_METRIC="1", AM_PROFILE_PATH="")
     exe = work / "build" / ("ps2run.exe" if sys.platform == "win32" else "ps2run")
-    cmd = [exe, work / "SLUS_206.42", "--disc", disc, "--game-dir", folder,
+    cmd = [exe, work / work.name.split("-")[0], "--disc", disc, "--game-dir", folder,
            "--quick-dir", folder, "--memcard", folder / "test.ps2", "--aspect", aspect,
-           "--frames-dir", folder, "--frame-every", "0", "--load-state", state,
-           "--press", "4791:cross:50", "--frames", "4821"]
-    for frame in FRAMES:
+           "--frames-dir", folder, "--frame-every", "0", "--load-state", work / "qa/rolling.state",
+           "--press", f"{replay.start+1}:cross:50", "--frames", str(replay.frames[-1]+1)]
+    for frame in replay.frames:
         cmd += ["--frame-at", str(frame)]
     with (folder / "run.log").open("wb") as log:
-        subprocess.run(cmd, check=True, env=env, stdout=log, stderr=log, timeout=180)
+        subprocess.run(cmd, check=True, env=env, stdout=log, stderr=log, timeout=600)
 
 
 def image(folder, frame):
     header = b"P6\n640 448\n255\n"
     raw = (folder / f"frame_{frame:05}.ppm").read_bytes()
     require(raw.startswith(header) and len(raw) == len(header) + 640*448*3,
-            f"{folder}: expected an unscaled NTSC frame")
+            f"{folder}: expected an unscaled 640x448 frame")
     return raw[len(header):]
 
 
-def check_draws(folder, expected, projection):
+def check_draws(folder, expected, projection, replay):
+    start, frames, camera, atlas = replay.start, replay.frames, replay.camera, replay.atlas
     log = (folder / "run.log").read_text(errors="replace")
-    require("[state] loaded frame 4790" in log and "stopped after 4821 frames" in log
+    require(f"[state] loaded frame {start}\n" in log and f"stopped after {frames[-1]+1} frames" in log
             and "frame limit reached" in log, f"{folder}: wrong starting state or early exit")
-    require(f"[track] frame 4791 005403A4 {projection}" in log, f"{folder}: wrong camera")
+    require(f"[track] frame {start+1} {camera:08X} {projection}" in log, f"{folder}: wrong camera")
     if expected is None:
         require("[2d-draw]" not in log, "4:3 used widescreen correction")
         return
     counts = Counter()
     for match in DRAW.finditer(log):
         frame, prim, kind, scene, corrected, page, group, edges, margin, shift, x0, x1 = match.groups()
-        if int(frame) not in FRAMES:
+        if int(frame) not in frames:
             continue
         if group == "none":
             require(int(shift) == 0, "shifted a non-HUD draw")
@@ -65,28 +83,27 @@ def check_draws(folder, expected, projection):
         require(int(margin) == 16 and int(edges) == bool(expected), match[0])
         require(int(shift) == (-expected if group == "left" else expected), match[0])
         require(all(16 <= float(x) <= 624 for x in (x0, x1)), match[0])
-        counts[int(frame), group, prim, page] += 1
-    # Check each component, including the km/h label. The animated dial
-    # has two fewer triangles at frame 4820.
-    for frame in FRAMES:
+        counts[int(frame), group, prim, int(page, 16)] += 1
+    # Check each component, including the km/h label.
+    for frame, triangles in zip(frames, replay.triangles):
         for group, prim, page, expected_count in (
-                ("left", "6", "2D00", 40), ("right", "6", "2D00", 11),
-                ("right", "6", "3000", 1), ("right", "6", "2E00", 1),
-                ("speedometer", "4", "2F00", 41 if frame == 4820 else 43),
-                ("speedometer", "6", "2D00", 5)):
+                ("left", "6", atlas, 40), ("right", "6", atlas, 11),
+                ("right", "6", atlas+0x300, 1), ("right", "6", atlas+0x100, 1),
+                ("speedometer", "4", atlas+0x200, triangles),
+                ("speedometer", "6", atlas, 5)):
             actual = counts[frame, group, prim, page]
             require(actual == expected_count,
-                    f"{folder}: {group} page {page} at {frame}: {actual} draws, expected {expected_count}")
+                    f"{folder}: {group} page {page:X} at {frame}: {actual} draws, expected {expected_count}")
     return counts
 
 
-def compare(base):
+def compare(base, replay):
     center, edge = base / "hud-center", base / "hud-edge"
-    check_draws(base / "hud43", None, "3FAAAAAB")
-    counts = check_draws(center, 0, "3FE38E39")
-    require(counts == check_draws(edge, 64, "3FE38E39"), "inconsistent draw groups")
-    require(counts == check_draws(base / "hud-ultra", 184, "40638E39"), "inconsistent ultrawide groups")
-    for frame in FRAMES:
+    check_draws(base / "hud43", None, "3FAAAAAB", replay)
+    counts = check_draws(center, 0, "3FE38E39", replay)
+    require(counts == check_draws(edge, 64, "3FE38E39", replay), "inconsistent draw groups")
+    require(counts == check_draws(base / "hud-ultra", 184, "40638E39", replay), "inconsistent ultrawide groups")
+    for frame in replay.frames:
         a, b = image(center, frame), image(edge, frame)
         regions = Counter()
         for i in range(0, len(a), 3):
@@ -109,13 +126,14 @@ def compare(base):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("work", type=Path, help="local/<host>/SLUS_206.42-... directory")
-    parser.add_argument("--disc", type=Path, help="US disc for a fresh capture")
+    parser.add_argument("work", type=Path, help="private build directory for the chosen disc")
+    parser.add_argument("--disc", type=Path, help="disc for a fresh capture")
     parser.add_argument("--existing", type=Path, help="verify an existing capture directory")
     args = parser.parse_args()
     work = args.work.resolve()
+    replay = REPLAYS[work.name.split("-")[0]]
     if args.existing:
-        compare(args.existing)
+        compare(args.existing, replay)
     else:
         if not args.disc:
             parser.error("provide --disc or --existing")
@@ -123,5 +141,5 @@ if __name__ == "__main__":
         print(base, flush=True)
         for name, aspect, edges in (("hud43", "4:3", False), ("hud-center", "16:9", False),
                                     ("hud-edge", "16:9", True), ("hud-ultra", "32:9", True)):
-            capture(work, args.disc.resolve(), work / "qa/rolling.state", base / name, aspect, edges)
-        compare(base)
+            capture(work, args.disc.resolve(), base / name, aspect, edges, replay)
+        compare(base, replay)

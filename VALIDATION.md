@@ -59,6 +59,52 @@ and the option enabled, decline card creation at 410, then press Start
 at 1450, 1600 and 1760. Save at 1800. The main menu shows Arcade at 1920.
 Redirected Windows CLI logs now include the runner's output after CTest.
 
+### PAL native memory card
+
+On a **new disposable card** from the same selector state, choose 60 Hz
+with progressive scan, then Left at 410 and Cross at 445 to create data.
+On the format prompt (state 620) use Left at 640 and Cross at 665. Use
+six-frame presses throughout. Captures at 700, 770 and 840 showed format,
+game data creation and success. Through frame 1450 the format run logged
+3,088 page reads, 1,730 writes and 154 block erases. The 8,650,752-byte
+image contains the PS2 superblock, `BESLES-51191SYS` and `icon.sys`.
+
+In another process, boot from disc without loading state, using a copy of
+that card. Select English at 160 and stock 50 Hz at 335. At 4:3 the
+projection was `3FAAAAAB`; at 360 the game was autoloading, and at 405
+it confirmed success. At 780: 487 page reads, no writes or erases. Both
+card files have SHA-256 `a5ed93ce39eb8d81674f19355475754335158149de2050b47245a1c2ad02f3ce`.
+This is the game's initial system data, separate from a career checkpoint.
+
+### PAL race replay
+
+From the 1800 menu state, press Cross for six frames every 160 frames
+from 1940 through 4340. Arcade → Single Race → Suzuka → Mazda RX-7, normal,
+blue, automatic. The run reached 4950; save the grid approach at 4350.
+Reload it, hold Cross from 4351, save `qa/rolling.state` at 5040. A heavily
+loaded diagnostic run timed out at 5094 after writing that state. It is
+not a completed 5160-frame run. The state SHA-256 was
+`43e818cb3fe5dfaa354590a7b07b2f8a8aeb57ae2e00a629b2190c480d6d757d`.
+
+On Windows Vulkan, `AM_PAL_480P=1`, `PS2_VU_LIVE_JOBS=1`,
+`PS2_VU_LIVE_DELAY_MS=600000` for the short replays. Run
+`python tests/hud_race.py WORK --disc ISO` and
+`python tests/quick_card.py WORK --disc ISO --frame 5040`. All four HUD
+processes reached 5071. Checked the 4:3, 16:9 and 32:9 projection at
+`0x511304`, shifts of 64 and 184, and the five gear/speed sprites separately
+from 100, 64 and 64 dial triangles. Visually inspected the centered and
+anchored captures in `hud-aa2aprfc` (129 km/h at 5045, 133 at 5070).
+
+| 16:9 center vs edges | Left | Map and lap | Instruments | Outside all three |
+|---|---:|---:|---:|---:|
+| 5045 | 14137 | 3908 | 27328 | 0 |
+| 5055 | 14208 | 3909 | 27177 | 0 |
+| 5070 | 14160 | 3909 | 27192 | 0 |
+
+`quick [QA] uktoqytq`: the four-process test saved at 5045, loaded
+that state at 5050, reached 5110 with the newer card, matched the full
+synchronous control and recovered the damaged copy.
+
 ## Windows x64
 
 LLVM-MinGW Clang 23.1.1, SDL 2.32.10, wgpu-native v29.0.1.1, GeForce RTX
@@ -219,9 +265,14 @@ from either disc were used in CI.
 at `0530cd9` passed 19/19 on Windows (including `compiler-handles`) and
 18/18 on Linux and macOS. Both video field inputs are covered.
 
+[CI run 51181840804](https://github.com/PipeKnight/auto-modellista/actions/runs/51181840804)
+at `005e846` passed 19/19 on Windows and 18/18 on Linux and macOS.
+The synthetic program now places its return instruction at the video
+entry so all three builds compile the PAL hook and test the final GS write.
+
 ## Open checks
 
-Test a PAL disc, full race completion, audio timing, persistent career saves
+Test full race completion, audio timing, persistent career saves
 and reload, HUD on other courses and mirrors in motion, physical controller behavior
 and long-run performance. A compiled synthetic runner is a build check,
 not evidence of a particular disc working. No release packages or launcher

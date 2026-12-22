@@ -23,7 +23,7 @@ def run(work, disc, base, start, dirty, keys, end):
            "--load-state", work / "qa/rolling.state", "--press", f"{start+1}:cross:100"]
     path = base / f"{dirty}.log"
     with path.open("wb") as log:
-        subprocess.run(cmd, check=True, env=env, stdout=log, stderr=log, timeout=240)
+        subprocess.run(cmd, check=True, env=env, stdout=log, stderr=log, timeout=600)
     text = path.read_text(errors="replace")
     require(f"[state] loaded frame {start}\n" in text and f"stopped after {end} frames" in text
             and "frame limit reached" in text, f"early stop: {path}")
