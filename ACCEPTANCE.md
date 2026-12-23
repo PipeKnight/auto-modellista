@@ -59,6 +59,10 @@ See [validation](VALIDATION.md) for the private US disc route and
   - [ ] Private setup profile, content and build identity, validated completion record, safe recovery and lock.
   - [ ] US and PAL warmup runs and repeat checks with a missing library, an interruption and preserved player files.
 - [ ] 11. Disc coverage: alternate layouts/revisions, custom loader, valid and malformed ZIP, asset source and cache invalidation.
+  - [ ] Both real discs; alternate revisions without address hooks; loader and ELF validation.
+  - [ ] ZIP integrity, ambiguous entries, archive tables and truncated payloads.
+  - [ ] Verify asset bytes at runtime against the selected image, including a change with identical boot code.
+  - [ ] Detect altered translations, regenerate on changed inputs and preserve unchanged outputs.
 
 ## Shared PS2 requirements
 
@@ -127,3 +131,5 @@ See [validation](VALIDATION.md) for the private US disc route and
 - 2026-12-23 — 10: Linux US first pass through the card prompt: 310 frames / 1,525,678,116 cycles. EE upgraded both 10,980- and 10,933-instruction overlays, plus a 195-instruction function. Seven cache files verified. Second preparation reused them. Both runs passed 20/20 tests including the new EE drain check. The card prompt alone did not exercise VU compilation.
 - 2026-12-23 — 09 passed: [CI 1a104ac](https://github.com/PipeKnight/auto-modellista/actions/runs/51211675788) passed all three hosts. Windows 20/20, clean setup through the installer, wrong disc, ZIP, Play, shortcut, steering, hotkeys and 0.1.0 → 0.1.1 self-repair; runner reused and player files identical. Linux and Mac 19/19, container and Finder checks passed. These are synthetic release inputs, not public packages.
 - 2026-12-23 — 10: 5/5 native Linux EE/VU checks passed, including generated VU code execution, late arrival, cancellation during a ten-minute batching delay (0.01 s exit), and a real compiler failure. US Arcade probe encountered 17 vector programs by 2100 / 10,323,886,223 cycles. Extended warmup to the menus and require actual VU output on both known discs.
+- 2026-12-23 — 09: repeated the installed Windows path locally (`op3bckkw`), including setup, wrong disc, ZIP, Play, repair, shortcut and retained state. All three groups passed.
+- 2026-12-23 — 10: US Linux Arcade cold/warm `prepare --test` passed 24/24 twice. Cold run verified 12 files (17 vector programs in five batches plus seven EE files), warm run verified the cache without rerunning the game. Verified that changing the LLVM-MinGW compiler DLL changes the identity even with identical `clang++.exe`.

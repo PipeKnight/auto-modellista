@@ -280,6 +280,8 @@ def container_build(iso, testing, work):
     image = "localhost/auto-modellista-builder:" + hashlib.sha256(recipe.read_bytes()).hexdigest()[:16]
     if subprocess.run(["podman", "image", "exists", image]).returncode:
         run("podman", "build", "-t", image, "-f", recipe, scripts)
+    # The same recipe can resolve to newer packages after an image rebuild.
+    image = subprocess.check_output(["podman", "image", "inspect", "--format", "{{.Id}}", image], text=True).strip()
     run("podman", "run", "--rm", "--pull=never", "--userns=keep-id", "--security-opt", "label=disable",
         "-v", f"{ROOT}:{ROOT}:ro", "-v", f"{LOCAL}:{LOCAL}:rw", "-v", f"{iso}:/input.iso:ro",
         "-w", ROOT, "-e", "AM_CONTAINER_BUILD=1", "-e", f"AM_JOBS={os.getenv('AM_JOBS', '4')}",

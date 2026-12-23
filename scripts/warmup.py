@@ -44,6 +44,17 @@ def sha256(path):
     return digest.hexdigest()
 
 
+def compiler_identity(cxx):
+    # LLVM-MinGW's clang++.exe is only a target selector. Two versions
+    # can ship the same wrapper while changing the compiler behind it.
+    path = Path(cxx)
+    if path.name.lower() not in ("clang.exe", "clang++.exe"):
+        return sha256(path)
+    tools = {path, *(p for p in path.parent.iterdir() if re.fullmatch(
+        r"clang-\d+\.exe|libLLVM(?:-\d+)?\.dll|libclang-cpp(?:-\d+)?\.dll|ld\.lld\.exe", p.name, re.I))}
+    return {p.name: sha256(p) for p in sorted(tools)}
+
+
 def complete(files, variant):
     if variant != "generic" and not any(name.startswith("vu/") for name in files):
         return False
@@ -100,7 +111,7 @@ def prepare(work, runner, boot, iso, variant, cxx, compiler_env):
     record = work / "easy-setup.json"
     print("[setup] Checking disc and build...", flush=True)
     identity = dict(version=2, layout=variant, frames=frames, presses=list(presses), iso=sha256(iso), boot=sha256(boot),
-                    runner=sha256(runner), compiler=sha256(Path(cxx)), builder=compiler_env.get("AM_BUILDER_IMAGE"))
+                    runner=sha256(runner), compiler=compiler_identity(cxx), builder=compiler_env.get("AM_BUILDER_IMAGE"))
     if current(record, identity):
         print("[setup] Verified warm cache", flush=True)
         return

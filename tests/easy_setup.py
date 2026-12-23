@@ -95,7 +95,7 @@ def main():
     shutil.copyfile(log, work / "cold.log")
     state = json.loads(record.read_text())
     print("PASS interrupted, retried and built", sorted(state["files"]), flush=True)
-    for key in ("iso", "runner", "compiler"):
+    for key in ("iso", "boot", "runner", "compiler", "builder", "presses"):
         if warmup.current(record, dict(state["identity"], **{key: "changed"})):
             raise RuntimeError(f"Ignored changed {key}")
     times = (record.stat().st_mtime_ns, log.stat().st_mtime_ns)
@@ -142,16 +142,22 @@ def main():
             raise RuntimeError("Missing library's marker suppressed full translation")
         print("PASS stale marker did not suppress the full EE translation", flush=True)
         prepare()
-        if not library.is_file():
+        if not (marker.parent / marker.read_text().split()[1]).is_file():
             raise RuntimeError("Missing library was not restored")
         print("PASS missing library repaired", flush=True)
+    state = json.loads(record.read_text())
     files = [work / name for name in state["files"] if not name.endswith(".mark")]
     if files:
+        stale = files[-1].with_name("12345678-setup9999" + files[-1].suffix)
+        stale.write_bytes(b"obsolete batch")
         files[-1].write_bytes(b"damaged")
     else:
         record.write_text("{")
     prepare()
-    if "no translated code at" in launch(work / "repaired", work) or snapshot() != before:
+    if files and stale.exists():
+        raise RuntimeError("Retained obsolete setup library")
+    text = launch(work / "repaired", work)
+    if "no translated code at" in text or "new vector programs compiled" in text or snapshot() != before:
         raise RuntimeError("Repair failed")
     print("PASS damaged cache repaired; player files unchanged")
 
