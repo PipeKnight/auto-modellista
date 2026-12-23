@@ -81,6 +81,13 @@ int main(int argc, char **argv) {
     usb::output = usb::sample(t, 127);
     m.drive(t + 1);
     check(!runs);
+    // The guest's idle LGDEV packet is 11 08 81 80 00 00 00 (level +1).
+    // Repeated idle packets must not keep the physical motor energized.
+    for (int idle : {1, -1}) {
+        usb::output = usb::sample(t + 2, idle);
+        m.drive(t + 2);
+        check(!runs && !updates && !m.last);
+    }
     usb::output = usb::sample(t + 5, 127);
     m.drive(t + 5);
     check(runs == 1 && level == 1638);
@@ -91,17 +98,22 @@ int main(int argc, char **argv) {
     usb::output = usb::sample(t + 43, -127);
     m.drive(t + 43);
     check(runs == 3 && level == -1638);
-    m.drive(t + 244);
+    usb::output = usb::sample(t + 44, 1);
+    m.drive(t + 44);
     check(stops == 1 && !m.last);
+    usb::output = usb::sample(t + 45, -127);
+    m.drive(t + 45);
+    m.drive(t + 246);
+    check(stops == 2 && !m.last && runs == 4);
     usb::silence();
-    m.drive(t + 245);
+    m.drive(t + 247);
     check(!m.device && !refs && destroys == 1);
     usb::ready = true;
     m.arm(handle);
     failUpdate = true;
     usb::output = usb::sample(m.started + 2, 80);
     m.drive(m.started + 2);
-    check(!m.device && !refs && destroys == 2 && runs == 3);
+    check(!m.device && !refs && destroys == 2 && runs == 4);
     failUpdate = false;
     wheel::device.handle = handle;
     focus = reinterpret_cast<SDL_Window *>(&runs);
@@ -117,7 +129,7 @@ int main(int argc, char **argv) {
     check(wheel_force::event(e, focus, false) && m.device);
     usb::output = usb::sample(m.started + 1, 60);
     m.drive(m.started + 2);
-    check(runs == 4 && level > 0);
+    check(runs == 5 && level > 0);
     SDL_Event lost{};
     lost.type = SDL_WINDOWEVENT;
     lost.window.event = SDL_WINDOWEVENT_FOCUS_LOST;

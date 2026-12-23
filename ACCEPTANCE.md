@@ -70,7 +70,7 @@ See [validation](VALIDATION.md) for the private US disc route and
 - [ ] 12. Remappable gamepad buttons, keyboard fallback, focus loss and reconnection, simultaneous input and updated control guide. Recheck both pad layouts and physical controller.
   - [x] Persist controller remaps and reload them on return to the window. Keep menu access.
   - [x] SIO2 checks for focus, release, simultaneous controls, keyboard fallback and reconnect on both layouts.
-  - [ ] Verify neutral controls after F8 with recording disabled.
+  - [x] Verify neutral controls after F8 with recording disabled.
   - [x] Update the in-game control guide and README.
   - [ ] Physical device check (only the synthetic Xbox bus enumerated locally).
 - [ ] 13. F6 wheel calibration, split/combined and inverted axes, separate USB pedals, paddles, menus. Virtual matrix, race, reconnect and hardware results.
@@ -83,6 +83,11 @@ See [validation](VALIDATION.md) for the private US disc route and
   - [ ] Trace actual USB requests on both discs. Separate initialization from race output.
   - [ ] Physical steering base, force response and safe stop.
 - [ ] 15. Audit sibling fixes against this backend, including GPU queue, texture cache, reads, sprite batching, vector/field accuracy, audio startup, pause, frame timer, log shutdown and diagnostics. Reproduce relevant defects before porting fixes.
+  - [ ] Queue allocation failure, wrap and spill; upload cache adjacency, in-flight overlap and wrap.
+  - [ ] Audio startup, frame gaps, cadence, menu hold and drain.
+  - [ ] GS reads, sprite batching, readback and presentation; compare race captures and guest state.
+  - [ ] VU0, VIF, field accuracy and sound mixing; check compatibility with existing states.
+  - [ ] Frame timer, shutdown, timing counters and diagnostic capture.
 - [ ] 16. Auto Scale and Low Spec: manual override, transitions, bounds, allocation/shader failure, startup and recovery on relaunch.
 - [ ] 17. Full race to results, save, exit and reload. Record route, timings, visible artifacts, music, engine, speech, effects and movie sync.
 - [ ] 18. Performance and sound: compare cold/warm with VSync on/off and original cap; FPS, 1% lows, worst frame, stalls >100 ms, underruns, stretching and dropped samples. Investigate 105 dummy-device underruns. Include UHD 770 1× and real Linux gameplay.
@@ -156,3 +161,7 @@ See [validation](VALIDATION.md) for the private US disc route and
 - 2026-12-23 — 12–13: Linux rebuilt with refreshed inputs, 6/6 CTest, `ku2jrk8c` passed remapping, keyboard fallback and reconnect. US `wheel-ysrbnw1u` exposed a stale throttle on loading a state with recording disabled. Neutral SDL, but the car still requested 127/127 at +125. Check release separately from the game's 12-unit ramp.
 - 2026-12-23 — 12–13: Reproduced on Windows US `wheel-0cqbwjy4` and PAL `wheel-5qqr3bkc`. Linux US `rjlnefdz` and `wheel-1ehn2ebm` passed after reapplying both live ports on state load. Neutral speed fell to 84.450 km/h. Hotplug, saved calibration, steering and pressure responses passed. [Details](VALIDATION.md#live-controls-and-wheel).
 - 2026-12-23 — 14: Windows LLVM-MinGW: 42 guest USB checks and 44 mock motor checks passed. Both off and trace opened zero devices. The Windows EXE rejected six invalid gain values, Python rejected invalid modes and incompatible layouts.
+- 2026-12-23 — 12: Windows synthetic `window-qa-elat1p7w` and 6/6 CTest passed including focus, reconnection, remapping and keyboard fallback. Old US executable `live-restore-kq6cemzq` reproduced the F8 fault: 127 from +23 through +70.
+- 2026-12-23 — 14: Linux US `usb-s12bdkg2`, 7/7 CTest. Blocked the startup sweep; found 60 non-idle signed commands at speed before the scripted turns. Idle +1 reproduced a continuously refreshed effect in mock check 8. After filtering ±1 at the motor, 49/49 passed.
+- 2026-12-23 — 15 baseline `0ccf00b`: a failed queue allocation escaped on attempt one and the second adjacent GPU cache entry forced submission. The 5.4 s menu test consumed 254,880 frames of silence in each mode. Shared virtual cadence and stall suites reported 22 and 85 failures respectively.
+- 2026-12-23 — 12: Linux US `live-restore-v7ohzoe6` passed on the same recorded state as the failed Windows control. After F8 at +56 restored +22, throttle dropped from 127 at +23 to zero at +34, without another Cross press.

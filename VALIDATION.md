@@ -638,6 +638,17 @@ run. A loaded state from an input-only run has no attached USB device.
 Check the IN reports, guest speed and the time of each output separately;
 blocked calibration commands do not demonstrate racing force feedback.
 
+Linux US `usb-s12bdkg2` (2026-12-23): the game loaded LGDEV 1.08 and
+issued 10,008 commands. The ±118 startup motion was blocked (USB ticks
+812–4044, first unblocked command 10788). Of the 8,757 remaining packets,
+8,697 were idle `11 08 81 80 00 00 00`. The other 60 alternated +74
+and −71 between frames 4768 and 4797 while accelerating. The first scripted
+steering input arrived at 4800. The left, right and braking intervals
+each returned only +1; this demonstrates a race effect, not steering torque.
+Speed at 4790, 4870 and 4950 was 99.485, 122.075 and 50.021 km/h.
+Idle packets originally kept the mock effect running. With the ±1 output
+deadband, 49 motor checks passed, including idle after a strong effect.
+
 ## Open checks
 
 Test full race completion, audio timing, persistent career saves

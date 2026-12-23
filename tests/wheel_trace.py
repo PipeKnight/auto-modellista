@@ -13,6 +13,48 @@ from synthetic_disc import am
 from hud_race import REPLAYS, require
 
 
+def check_effects(text, packets, boot_only, address, start):
+    # Use the USB clock throughout. Direction changes at speed delimit the
+    # racing sample independently of the length of the boot sequence.
+    fx = [(int(t), int(level), bool(blocked)) for t, level, blocked in packets]
+    sweep = [(t, level) for t, level, blocked in fx if blocked and abs(level) > 100]
+    require(sweep and min(level for _, level in sweep) < 0 < max(level for _, level in sweep),
+            "Missing blocked two-direction startup sweep")
+    first = next((t for t, _, blocked in fx if not blocked), None)
+    require(first is None or first >= 10000 and sweep[-1][0] < first, "Calibration escaped guard")
+    print("Blocked sweep:", sweep[0][0], "to", sweep[-1][0], "first unblocked:", first)
+    if boot_only:
+        return
+    changes = [(int(t), int(x), int(gas), int(brake)) for t, x, gas, brake in
+               re.findall(r"\[wheel-usb\] (\d+) IN x=(\d+) gas=(\d+) brake=(\d+)", text)]
+    turns = [(t, x) for t, x, gas, brake in changes if x in (0, 1023) and gas == 255 and not brake]
+    require([x for _, x in turns] == [0, 1023], "Missing left/right steering under power")
+    left, right = (t for t, _ in turns)
+    braking = next((t for t, _, _, b in changes if t > right and b == 255), None)
+    require(braking and any(t > braking and (x, g, b) == (511, 0, 0) for t, x, g, b in changes),
+            "Brake or final neutral report missing")
+    speed = frame = 0
+    active = []
+    for line in text.splitlines():
+        if line.startswith("[track] frame "):
+            _, _, tick, addr, word = line.split()
+            if int(addr, 16) == address:
+                frame = int(tick)
+                speed = struct.unpack("<f", struct.pack("<I", int(word, 16)))[0]
+        elif " FX " in line and " blocked" not in line and frame > start - 300 and 10 < speed < 400:
+            value = int(line.partition("level=")[2])
+            if abs(value) > 1:
+                active.append((frame, value))
+    if active:
+        print("Moving car: non-idle commands at frames", active[0][0], "to", active[-1][0],
+              Counter(v for _, v in active))
+    print("Signed racing output beyond idle:", any(v > 1 for _, v in active) and any(v < -1 for _, v in active))
+    for label, lo, hi in (("left", left, right), ("right", right, braking), ("brake", braking, fx[-1][0] + 1)):
+        segment = [value for t, value, blocked in fx if lo <= t < hi and not blocked]
+        require(segment, f"No post-calibration commands during {label}")
+        print(label, "USB ticks", lo, hi, "packets", len(segment), "range", min(segment), max(segment))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("work", type=Path)
@@ -65,6 +107,7 @@ def main():
         if " IN x=" in line or "lgdev.irx" in line.lower():
             print(line[:180])
     require("Driving Force connected" in text, "No USB connection observed")
+    check_effects(text, packets, args.boot_only, address, start)
     if args.boot_only:
         return
     changes = {int(f): struct.unpack("<f", struct.pack("<I", int(word, 16)))[0] for f, word in
@@ -72,9 +115,7 @@ def main():
     speeds = [changes[max(i for i in changes if i <= frame)] for frame in (start, start + 80, start + 160)]
     print("speed (km/h):", speeds)
     require(10 < speeds[0] < speeds[1] and speeds[2] < speeds[1], "Did not drive and brake")
-    require(all(marker in text for marker in ("IN x=0 ", "IN x=1023 ", "gas=255", "brake=255")),
-            "The guest did not read every USB input")
-    print("PASS guest USB input; inspect post-calibration FX separately")
+    print("PASS guest USB input and startup guard")
 
 
 if __name__ == "__main__":

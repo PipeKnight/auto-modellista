@@ -94,7 +94,11 @@ constexpr std::uint64_t sample(std::uint64_t now, int force) {
 constexpr int demand(std::uint64_t event, std::uint64_t now, int percent, bool invert) {
     if (!event || percent <= 0 || percent > 20 || now - (event >> 8) > 200)
         return 0;
-    int v = int(event & 255) - 127;
+    const int v = int(event & 255) - 127;
+    // LGDEV sends a steady +1 while idle. Keep that bias in the trace,
+    // but do not continuously refresh a constant effect at rest.
+    if (v >= -1 && v <= 1)
+        return 0;
     return v * percent * 32767 / (12700) * (invert ? -1 : 1);
 }
 } // namespace ps2::wheel_usb
