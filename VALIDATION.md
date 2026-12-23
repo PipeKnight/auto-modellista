@@ -1706,6 +1706,30 @@ four menu button releases occurred one frame later on Linux (1968, 2128,
 2448 and 4048). The RTC values also differed. These live launches test
 each host's restore consistency; compare systems with a single recording.
 
+**Windows → Linux, same recording.** In `cross-rClE0oD5`, the Linux
+`5f7b53d` package runner replayed the actual `installed-voovmK` inputs
+with software GS, `--rtc 1798007119`, the original card copied into
+scratch storage, and the same trigger layout and aspect. Replay the
+power-on `.inputs` first. Then start two separate processes with
+`--load-state` pointing to the Windows frame-4920 v11 state and
+`--replay` pointing to its `.prev.inputs` and `.inputs` respectively.
+Use `PS2_TRACK=@53f170+128,58` and separate `PS2_DUMP_AUDIO` WAVs.
+
+| Segment | Checkpoints matched | Telemetry changes | SPU2 stereo frames |
+|---|---:|---:|---:|
+| Power-on to F5, 0–4920 | 328 | 1,765 | 3,934,944 |
+| Before F8, 4920–4950 | 2 | 120 | 24,000 |
+| After F8, 4920–5010 | 6 | 361 | 72,000 |
+
+Each restarted tracker initially printed the pointer and all 22 words.
+Compared with frame 4920, 19 entries were unchanged and four changed.
+After accounting for these two initial snapshots, all 2,246 updates
+matched the Windows log. All 336 checkpoints passed, the card stayed
+identical and the last process reached 24,627,122,150 cycles. Joining
+the three PCM streams in order reproduced all 4,030,944 Windows stereo
+frames byte for byte (raw PCM SHA-256
+`44de9499cb3e5a5c245111d4308b10a87335be03c5a2f4e6283b2f78de16827a`).
+
 Local `5f7b53d` Linux `upgrade-rwm8v53D` and `test-CZSTcnY4`:
 preparation of the US disc finished at 5010 / 24,627,122,176 cycles,
 drained EE and VU and verified 26 cache files. The AppImage, tarball
