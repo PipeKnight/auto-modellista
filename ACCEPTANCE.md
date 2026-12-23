@@ -18,17 +18,16 @@ the following observations. Keep the hardware logs, states and disc data local.
 | 12 | Physical gamepad | [Two layout logs](VALIDATION.md#live-controls-and-wheel), model and driver, steering, pedal response, neutral after reconnect. |
 | 13 | Wheel base and pedals | F6 calibration, both paddles, partial and full strokes, reconnect while held, release and resume; record device models and driver. |
 | 14 | Force-capable wheel | [Host F7 procedure](README.md#controls-and-settings): no startup force, observable response in a race, stop on F7 and on focus loss. Record gain and direction. |
-| 21 | RecompLauncher Developer Hub | Verify the listed repository and version, date, Launcher Features score ≥5/6 and any missing features. The private draft has no verified card. |
+| 21 | RecompLauncher Developer Hub | Verify the listed repository and version, date, Launcher Features score ≥5/6 and any missing features. The draft has no verified card. |
 
-**Release status:** item 20 records the signed `a475df0` draft. The
-last locally tested game code is `5f7b53d`. The `5e8159f` packaging update adds
-the macOS launcher ZIP. Its [native](https://github.com/PipeKnight/auto-modellista/actions/runs/51277622857)
-and [package](https://github.com/PipeKnight/auto-modellista/actions/runs/51277657737)
-jobs were blocked by GitHub billing before the first step on all three
-platforms. Rerun both jobs once billing is restored.
+**Release status:** the repository is public. The unpublished `a475df0`
+draft predates the audio, state reader and shutdown fixes. The public
+`57d3e5a` candidate includes the macOS launcher ZIP in both the
+[native test revision](https://github.com/PipeKnight/auto-modellista/actions/runs/51278870907)
+and [package revision](https://github.com/PipeKnight/auto-modellista/actions/runs/51278870176).
 Verify all seven downloads and the detached attestation,
 compare the ZIP to the DMG, retest Metal and repeat
-the signed launcher tests before refreshing the private draft.
+the signed launcher tests before refreshing the draft.
 
 ## Baseline
 
@@ -336,3 +335,5 @@ the signed launcher tests before refreshing the private draft.
 - 2026-12-23 — 21: authenticated as PipeKnight. No Auto Modellista entry among 11 games or 11 submissions. `v0.1.3` has no card, so score and missing features are unknown. The [submission form](https://recomplauncher.com/submit) requires public Git sources and reads release assets. GitHub reports a private repository and one unpublished draft.
 - 2026-12-23 — 21: the form specifies a ZIP of the macOS app. Added it alongside the DMG to the release inventory, signing and verification steps. [Local archive checks](VALIDATION.md#desktop-release-checks) preserved 329 files and four symlinks and rejected seven invalid variants.
 - 2026-12-23 — 20/21: synthetic seven-package combination passed all seven checksum checks. Release run `51277657737` on `5e8159f` executed zero steps on Windows, Linux and macOS. GitHub reported a payment or spending-limit block on each job. Native ZIP validation, signatures and submission remain pending.
+- 2026-12-23 — 20/21: checked all 67 commits and 725 file versions before making the repository public. No Gitleaks findings or binary blobs. All eight draft assets matched their local hashes. Anonymous GitHub API access confirmed public sources and zero published releases. Started both public workflows at `57d3e5a`.
+- 2026-12-23 — 21: added an Apple Silicon RecompLauncher beta.70 handoff check to the Metal retest. The synthetic ISO is byte-identical to the Windows fixture. Backed up and verified 38 Windows save/state files and checked the previous runner and 26 cache hashes before the package upgrade.

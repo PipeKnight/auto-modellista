@@ -54,3 +54,18 @@ jobs:
           codesign --verify --deep --strict "$RUNNER_TEMP/launcher/Auto Modellista.app"
           bash scripts/mac/check.sh "$mount/Auto Modellista.app" "$RUNNER_TEMP" | tee "$RUNNER_TEMP/check.log"
           grep '^PASS synthetic Metal launch' "$RUNNER_TEMP/check.log"
+      - name: Play the extracted ZIP via RecompLauncher on Apple Silicon
+        env:
+          AM_JOBS: "3"
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -fsSL --retry 3 -o launcher.dmg \
+            https://github.com/elripalda/RecompLauncher/releases/download/v0.90.0-beta.70/RecompLauncher_0.90.0-beta.70_aarch64.dmg
+          echo '987754c3db0db1d427abfbfc3129168edf00f8b9145fde289c3f835be0a42784  launcher.dmg' | shasum -a 256 -c -
+          mkdir rcl-mount
+          hdiutil attach -readonly -nobrowse -mountpoint "$RUNNER_TEMP/rcl-mount" launcher.dmg
+          trap 'hdiutil detach "$RUNNER_TEMP/rcl-mount"' EXIT
+          ditto rcl-mount/RecompLauncher.app RecompLauncher.app
+          python3 -B "$GITHUB_WORKSPACE/tests/mac_launcher.py" "$RUNNER_TEMP/launcher" \
+            "$RUNNER_TEMP/RecompLauncher.app/Contents/MacOS/recomplauncher"
+          codesign --verify --deep --strict "launcher/Auto Modellista.app"

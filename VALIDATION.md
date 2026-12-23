@@ -1549,8 +1549,9 @@ three build-host receipts. The output of `sha256sum --strict -c SHA256SUMS`
 must list exactly seven successful checks. Check provenance separately with
 `gh attestation verify FILE --bundle provenance.jsonl --repo PipeKnight/auto-modellista --signer-workflow
 PipeKnight/auto-modellista/.github/workflows/release-packages.yml --source-digest COMMIT`.
-The private workflow uses GitHub's Sigstore instance and ships the detached
-bundle because the hosted attestations API excludes personal private repositories.
+Public builds publish a GitHub attestation and include the verification
+bundle with the downloads. Earlier private builds used a detached bundle
+because the hosted attestations API excludes personal private repositories.
 
 `tests/package_entry.py` reads the profile from each package. It runs the
 declared commands with a private test data folder and a synthetic PS2 disc:
@@ -1568,6 +1569,13 @@ and `recomplauncher.json`. Package the app before adding the DMG's
 to the staging directory and verify the signature before and after the
 packaged CLI test. The separate Metal job verifies both attestations
 and compares the downloaded ZIP's extracted app against the mounted DMG.
+It then runs `tests/mac_launcher.py` on a disposable Apple Silicon runner.
+The test prepares a synthetic disc with the app, checks warm reuse and
+starts the extracted ZIP via a separate RecompLauncher beta.70 library
+using `--play` and `--handoff`. Require Metal, the selected settings,
+trigger events, F5/F8, 60 frames / 353,894,520 cycles, separate logs
+and saves, and an unchanged app signature. This checks launching an
+installed package, not the catalog download or a player's disc.
 
 Local archive check `zip-GswULbpA` used the hash-verified `b68eb83`
 DMG as a fixture. Linux Info-ZIP preserved all 329 files and four
