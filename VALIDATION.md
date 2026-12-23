@@ -107,6 +107,26 @@ synchronous control and recovered the damaged copy.
 
 ## Windows x64
 
+### Installed Windows entry point
+
+In a disposable Windows checkout, build with `py -B scripts/windows/package.py
+--out local/old --version 0.1.0`, repeat with `local/new` and `0.1.1`, then
+`py -B tests/windows_entry.py local/old/AutoModellista.exe --update local/new/AutoModellista.exe`.
+The installer and shortcut target are compared to the portable EXE. The
+test rejects a different serial, imports a nested ISO, reads the saved path
+and invokes Play on the installed form. It checks SDL controller input,
+driving keys, mouse movement, fullscreen switching, quick save/load and menu
+handling. During the update, only this test's private `am.py` and `env.ps1`
+are damaged. Relaunch must restore them without relinking the game or
+changing the disc selection, quick state, graphics or mouse configuration.
+
+The [Windows clean installation test](https://github.com/PipeKnight/auto-modellista/actions/runs/51211675788)
+passed at `1a104ac` after the CMake path fix. The direct runner check
+`drive-_gsz6alo` also showed a virtual controller's Y as `1000 triangle`
+at 76, following the menu pause and return to 46 via F8.
+
+### Game checks
+
 LLVM-MinGW Clang 23.1.1, SDL 2.32.10, wgpu-native v29.0.1.1, GeForce RTX
 4070, Direct3D 12 (DXC). Tests use offscreen output and separate QA data.
 

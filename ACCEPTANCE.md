@@ -50,12 +50,12 @@ See [validation](VALIDATION.md) for the private US disc route and
 
 ## Windows native and common setup
 
-- [ ] 09. Standalone graphical Windows launcher, ISO import, build, launch, fullscreen, mouse, driving keys, F1/F5/F8/F11 and desktop shortcut. Test clean installation, repair and update in a path with spaces and brackets.
-  - [ ] Clean install, shortcut target, embedded support files, tool setup, rejection and ZIP import.
-  - [ ] GUI launch, controller and keyboard/mouse checks, saved settings and remembered ISO.
-  - [ ] Repair, relaunch and update without changing player data.
+- [x] 09. Standalone graphical Windows launcher, ISO import, build, launch, fullscreen, mouse, driving keys, F1/F5/F8/F11 and desktop shortcut. Test clean installation, repair and update in a path with spaces and brackets.
+  - [x] Clean install, shortcut target, embedded support files, tool setup, rejection and ZIP import.
+  - [x] GUI launch, controller and keyboard/mouse checks, saved settings and remembered ISO.
+  - [x] Repair, relaunch and update without changing player data.
 - [ ] 10. Easy Setup: warm and drain EE/VU work, compatible cache identity, cold/warm runs, file locks, interrupted setup, missing cache entry, safe retry. Never touch the player card in setup.
-  - [ ] Wait for pending EE and VU compilation, including late arrivals. Cancel cleanly on normal exit.
+  - [x] Wait for pending EE and VU compilation, including late arrivals. Cancel cleanly on normal exit.
   - [ ] Private setup profile, content and build identity, validated completion record, safe recovery and lock.
   - [ ] US and PAL warmup runs and repeat checks with a missing library, an interruption and preserved player files.
 - [ ] 11. Disc coverage: alternate layouts/revisions, custom loader, valid and malformed ZIP, asset source and cache invalidation.
@@ -123,3 +123,7 @@ See [validation](VALIDATION.md) for the private US disc route and
 - 2026-12-23 — 09: separate Windows installer `f8_p_fvj` installed and reinstalled the same byte-identical portable executable with a local shortcut.
 - 2026-12-23 — 05 passed: FXC `7rvah6qw` and DXC `bvbvirmo` passed both automatic recoveries, forced and frame-5 negative controls, and four dummy software window sessions each. The driver fault can still occur; recovery is limited to automatic D3D12 startup.
 - 2026-12-23 — 09: MinGit downloaded and checked all dependencies; CMake itself used a glob to identify Clang and generated a broken `CMakeCXXCompilerId.cpp` under `[QA]`. A junction without brackets correctly detected Clang 23.1.1. Added a per-install build alias for bracketed and long paths.
+- 2026-12-23 — 09: [CI 0624568](https://github.com/PipeKnight/auto-modellista/actions/runs/51211314154) reproduced the compiler identification failure in the installed copy. Separately, `drive-_gsz6alo` verified W+A, S+D, Space, C, mouse deflection, F11, F5, F8 (returned to 46), F1 at 65 and virtual Y at 76 through the synthetic runner, ending at 100 / 589,824,200 cycles.
+- 2026-12-23 — 10: Linux US first pass through the card prompt: 310 frames / 1,525,678,116 cycles. EE upgraded both 10,980- and 10,933-instruction overlays, plus a 195-instruction function. Seven cache files verified. Second preparation reused them. Both runs passed 20/20 tests including the new EE drain check. The card prompt alone did not exercise VU compilation.
+- 2026-12-23 — 09 passed: [CI 1a104ac](https://github.com/PipeKnight/auto-modellista/actions/runs/51211675788) passed all three hosts. Windows 20/20, clean setup through the installer, wrong disc, ZIP, Play, shortcut, steering, hotkeys and 0.1.0 → 0.1.1 self-repair; runner reused and player files identical. Linux and Mac 19/19, container and Finder checks passed. These are synthetic release inputs, not public packages.
+- 2026-12-23 — 10: 5/5 native Linux EE/VU checks passed, including generated VU code execution, late arrival, cancellation during a ten-minute batching delay (0.01 s exit), and a real compiler failure. US Arcade probe encountered 17 vector programs by 2100 / 10,323,886,223 cycles. Extended warmup to the menus and require actual VU output on both known discs.
