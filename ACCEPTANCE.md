@@ -25,9 +25,9 @@ draft predates the audio, state reader and shutdown fixes. The public
 `57d3e5a` candidate includes the macOS launcher ZIP in both the
 [native test revision](https://github.com/PipeKnight/auto-modellista/actions/runs/51278870907)
 and [package revision](https://github.com/PipeKnight/auto-modellista/actions/runs/51278870176).
-Verify all seven downloads and the detached attestation,
-compare the ZIP to the DMG, retest Metal and repeat
-the signed launcher tests before refreshing the draft.
+All seven platform packages match the signed set. The
+[downloaded Mac retest](https://github.com/PipeKnight/auto-modellista/actions/runs/51284037287)
+checks both bundles, Metal and launch through an isolated library.
 
 ## Baseline
 
@@ -161,7 +161,7 @@ the signed launcher tests before refreshing the draft.
   - [x] Check the three platform receipts, build-host Metal results and all six downloads for the F8 audio candidate.
   - [x] Add a macOS launcher ZIP with the signed app and setup profile at the root; test archive layout and framework links.
   - [ ] Verify the new ZIP in Actions and through RecompLauncher on Apple Silicon.
-  - [ ] Verify replacement packages and repeat the in-launcher race on the signed Windows download.
+  - [x] Verify replacement packages and repeat the in-launcher race on the signed Windows download.
   - [x] Verify save backup/restore and log discovery through RecompLauncher.
   - [ ] Verify the actual Developer Hub card, published version, date, score and missing features.
 
@@ -344,3 +344,4 @@ the signed launcher tests before refreshing the draft.
 - 2026-12-23 — 20: GitHub cancelled Mac job `158401348569` after 15 minutes without assigning a runner. Requested a rerun of only that job and its dependent verification in `51278870176`, retaining the tested Windows/Linux artifacts.
 - 2026-12-23 — 20/21: Linux `test-XSvEzBko` and `race-azj0T7VZ` passed from the extracted GitHub AppImage with the US disc. Suzuka reached 5010 frames with no drops or underruns. F8 matched 120 telemetry updates and 24,000 stereo frames. Restored and verified the test library.
 - 2026-12-23 — 20/21: rerun `158410352263` passed on Apple Silicon. Both Mac packages passed setup, play and restore. Independent extraction matched 329 files and four links. Verified [all seven platform receipt hashes](VALIDATION.md#public-candidate-57d3e5a).
+- 2026-12-23 — 20/21: GitHub job `158417195719` passed. Verified 7/7 attestations locally against `57d3e5a` and the release workflow, and 9/9 files against Actions artifact `17641302186`. All seven packages matched the tested platform files byte for byte, including the Windows race executable. Matched 252 Windows, 250 Linux and 247 Mac source files to Git.

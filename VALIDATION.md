@@ -1646,6 +1646,15 @@ artifact `17641373150` matched its GitHub digest. Independent extraction
 in `public-9UFoqn34` confirmed the same 329 files and four framework
 links in both packages, excluding the DMG's Applications shortcut.
 
+The combined Actions artifact `17641302186` was 35,404,309 bytes,
+SHA-256 `54020713126910b37e5cc35717acd3d9168d4ef10d4cd73de59fd15919e3f7fa`.
+All nine extracted files matched the local download. GitHub's SLSA v1
+attestation for attempt 2 covers all seven packages. Each passed local
+`gh attestation verify` against the pinned workflow and commit
+`57d3e5a6d573c2e604b6e1ab102267a38238acdb`. All seven were byte-identical
+to the platform artifacts tested above. The macOS ZIP also contained
+exactly the expected 247 tracked files in `Contents/Resources/source`.
+
 | Platform receipt file | Bytes | SHA-256 |
 |---|---:|---|
 | AutoModellista-Setup.exe | 1,218,048 | `c5088cacccc83f159270e753b3e21fb718d01abd5306e0928162106d22247b70` |
