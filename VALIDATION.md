@@ -179,6 +179,13 @@ four runs (cold, warm, rebuild and repaired); both replay runs loaded all
 12 vector programs with no new translation. The normal game uses its
 own clock settings.
 
+Windows US `kjziqnb9` also matched 10,323,886,223 cycles through
+interruption, repair and relaunch. A failed compiler was rejected,
+the orphan marker did not prevent full translation, and the missing
+library was rebuilt. The number of files may vary with worker batching
+(12 cold, 11 after the final repair). Both regional tests preserved the
+bytes and timestamps of the four player files.
+
 US on Linux `2heaflmh` passed the recovery test. A failed compiler
 stopped at the first missing translation without publishing success.
 After deleting the library named by a whole-window marker, the runner
@@ -773,6 +780,17 @@ At rest, all five checked driving voices were absent or silent. Cross
 produced the variable-pitch pair at 63068/331B0 even before launch,
 then increasing pitch and gain at E0000/E5C70 and a transient at F4988.
 This tests the chip mix; device output and pacing are separate checks.
+
+For the US opening use the same dump options and a cold boot with
+`--press 150:cross:6 --frames 4810 --frames-dir DIR --frame-every 30`.
+Use `tests/disc_sound.py --disc ISO --film DIR`. In `sound-film-c27z6d0g`,
+102 pictures at 1770–4800 matched MPEG entry 241 (minimum normalized
+luma correlation 0.9913). For 93 distinctive pictures, independent global
+search found `frame = 1738 + 2 * picture`. Stereo ADX entry 240 matched
+the chip output with correlations 0.9995–0.9999 at 1, 6, 12, 25, 40 and
+47 s. Accounting for the 3,846,944-sample dump ending at 4810, all six
+audio matches place the start at 1738.48, 8 ms after video. This is
+emulated time, separate from speaker and monitor latency.
 
 ## Open checks
 

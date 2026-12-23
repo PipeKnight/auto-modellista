@@ -54,11 +54,11 @@ See [validation](VALIDATION.md) for the private US disc route and
   - [x] Clean install, shortcut target, embedded support files, tool setup, rejection and ZIP import.
   - [x] GUI launch, controller and keyboard/mouse checks, saved settings and remembered ISO.
   - [x] Repair, relaunch and update without changing player data.
-- [ ] 10. Easy Setup: warm and drain EE/VU work, compatible cache identity, cold/warm runs, file locks, interrupted setup, missing cache entry, safe retry. Never touch the player card in setup.
+- [x] 10. Easy Setup: warm and drain EE/VU work, compatible cache identity, cold/warm runs, file locks, interrupted setup, missing cache entry, safe retry. Never touch the player card in setup.
   - [x] Wait for pending EE and VU compilation, including late arrivals. Cancel cleanly on normal exit.
   - [x] Private setup profile, content and build identity, validated completion record, safe recovery and lock.
   - [x] Cold US and PAL warmup. Linux US recovery with interruption, missing library, marker and damaged batch.
-  - [ ] Repeat repair and player-file checks on both real Windows builds.
+  - [x] Repeat repair and player-file checks on both real Windows builds.
 - [x] 11. Disc coverage: alternate layouts/revisions, custom loader, valid and malformed ZIP, asset source and cache invalidation.
   - [x] Both real discs; alternate revisions without address hooks; loader and ELF validation.
   - [x] ZIP integrity, ambiguous entries, archive tables and truncated payloads.
@@ -201,3 +201,6 @@ See [validation](VALIDATION.md) for the private US disc route and
 - 2026-12-23 — 10: fixed-clock PAL `q4imp0e5` matched 2250 frames / 11,392,460,989 cycles including repaired run, four verified cache files.
 - 2026-12-23 — 17: [quick audio](VALIDATION.md#race-audio-and-quick-saves) failed at stereo sample 0 on both prior builds. Retained both reverb histories in state v11. Windows US/PAL and Linux US now match every sample, RGB and cycles. Windows raw recordings are identical to the earlier uninterrupted runs. Linux 7/7 audio tests passed.
 - 2026-12-23 — 17: grid vs idle, two 920-frame US runs: four countdown clips, six seconds of music, common start effect and five throttle-dependent voices checked against the chip output and disc.
+- 2026-12-23 — 10 passed: `q4imp0e5` and US `kjziqnb9` passed interrupted setup, lock, verified reuse, damaged cache recovery and profile preservation with fixed RTC. US also rejected failed compilation, retranslated 10,980 instructions despite an orphan marker, and repaired a missing library. Exact 2100 / 10,323,886,223 on replay.
+- 2026-12-23 — 16: Windows PAL `8cbalguq` also passed all eight WebGPU cases, including threaded F5/F8. The manual change took 12,262 ms under competing load vs 147 ms threaded; these are correctness runs, not clean timings.
+- 2026-12-23 — 17: US opening `sound-film-c27z6d0g` matched 102 pictures against ISO MPEG; 93 unambiguous. ADX offsets at 1/6/12/25/40/47 s all matched +0.48 vblank relative to video. Private pad run `pilot-_k2mk52b` completed three laps, standings and automatic replay. Stock verification pending.
