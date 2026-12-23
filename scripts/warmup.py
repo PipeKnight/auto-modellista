@@ -32,7 +32,9 @@ def preparation_route(variant):
     us = variant == "us"
     start, end = (4401, 5010) if us else (4351, 5260)
     select = tuple(f"{i}:cross:6" for i in range(2120 if us else 2260, start, 160))
-    return end, (*presses, *select, f"{start}:cross:{end-start}")
+    # The US straight alone misses a VU program used on the first brake.
+    drive = ("4401:cross:349", "4750:square:13", "4763:cross:247") if us else (f"{start}:cross:{end-start}",)
+    return end, (*presses, *select, *drive)
 
 
 def reached_race(text, end):

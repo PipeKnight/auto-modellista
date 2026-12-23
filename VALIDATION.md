@@ -164,8 +164,10 @@ the exact stop frame and cycle. It also checks the bytes and timestamps
 of a test card, garage profile, graphics settings and quick state.
 
 Identity v4 continues past the old Arcade menu route on both verified
-discs. It selects the default car and automatic transmission, then holds
-Cross through frame 5010 (US) or 5260 (PAL). A successful setup requires
+discs. It selects the default car and automatic transmission and accelerates
+to frame 5010 (US) or 5260 (PAL). On US, Square replaces Cross for 13
+frames from 4750. The button sequence is part of the cache identity.
+A successful setup requires
 at least 60 speed changes in the 30–400 km/h range in the last 240
 intervals, using the relocated player object, plus completed EE and VU
 translation. Unknown revisions still run 15 frames without scripted input.
@@ -184,6 +186,30 @@ same targets individually. `vu-indirect` reproduces this with a small
 JALR/JR pair, checking both delay-slot writes and the interpreter
 counter on the second invocation. During setup, `run_fast` now queues
 the actual targets while interpreting, without writing microcode dumps.
+
+Isolated US reproduction: start with a fresh VU directory, prebuilt EE
+libraries, `qa/race.state` at 4400 and a scratch card. Use headless Vulkan
+1×, `--press 4401:cross:609 --rtc 1797984000 --frames 5010`, capture
+5000 and track `@53f170+17c,4`. Set `AM_DRAIN_LIVE=1`,
+`PS2_VU_LIVE_DELAY_MS=600000` and `PS2_VU_LIVE_JOBS=2` so the first
+run interprets the entire sequence before compiling at shutdown. Repeat
+with the resulting cache and a fresh card. The old runner `9fp0jkur`
+compiled 34 programs and then four more. The corrected `4a94v9yp` built
+114 then **zero**. Its cold key set covered all 38 old keys and the five
+additional keys observed on the full software route, all present in the
+long driving cache. All four processes matched 391 track records, frame
+5000 (`d1c886ee8a7f1b60`) and 24,627,122,176 cycles.
+
+The corrected Windows routes used software GS for preparation, then a
+fresh process, scratch card and Vulkan 1× for verification. Both returned
+`Verified warm cache` on the second preparation and drained both queues
+without translating again on playback. The speed records matched exactly
+between backends. No unlisted cache files appeared.
+
+| Disc / run | Setup s | Stop frame / cycles | VU loaded | Verified files | Speed records | Peak in last 240 intervals |
+|---|---:|---|---:|---:|---:|---:|
+| US `b4sqdn0o` | 602.39 | 5010 / 24,627,122,176 | 129 | 25 | 392 | 165.090 km/h |
+| PAL `2ikwy53i` | 494.79 | 5260 / 26,187,215,585 | 124 | 13 | 466 | 181.711 km/h |
 
 Windows cold runs, 2026-12-23, software renderer and scratch cards:
 
@@ -903,6 +929,9 @@ at the 5× stretch limit for 33.24 s, the queue ran dry 105 times with
 32.36 s of silence and zero dropped samples. `--frames-dir` forced that
 test onto the one-thread window path. This is a stress case; do not use
 its 610/610 **guest** pictures as a measure of real-time performance.
+Add `--backend dx12` for the same graphics API and place DXC beside
+the runner. The historical dry count reached 84 by frame 4687 and
+101 by 4823. The last compile finished after the EE frame limit.
 
 The second command uses the recorded race on a hidden WebGPU window
 with asynchronous presentation, original 60 Hz cap and SDL dummy audio.
@@ -918,6 +947,10 @@ run measures throughput; audio is intentionally allowed to fall behind.
 The `setup` case instead copies **only** the manifest-listed EE and VU
 files after rechecking the disc, runner and every listed file. No later
 gameplay translations are included.
+The benchmark checks the chip output on every frame: 25 consecutive
+32-frame batches per NTSC interval, timestamps in order, and exactly
+one pacing marker per capped vblank (none uncapped). `--device` requires
+SDL to identify a playback backend and logs its rate and channel count.
 
 ### December 23 measurements
 
@@ -986,6 +1019,43 @@ producer timing alone suffices to reproduce the symptom.
 replays matched all 41 checkpoints. Neither completed another compilation
 before the window closed, but both still interpreted 208 VU calls.
 The longer headless replay above caught the missing targets after drain.
+
+### First drive and Linux
+
+The recording turns and brakes from 4750. `bi_f3vjx` copied the 25 US
+setup files from `b4sqdn0o`. It needed 56 interpreter calls over 17
+frames (4752–4768), versus 208 over 161 frames with the earlier setup.
+The straight-line preparation replay itself had no additional compilation.
+
+To isolate the difference, `brake-qjd0webp` began with the 129-program
+cache and the same state. `--press 4401:cross:349 --press 4750:square:13
+--press 4763:cross:247` without steering reduced speed from 83.411 at
+4752 to 78.284 km/h at 4763, then reached 158.397 at 5010. Draining
+added one program, also found in the complete driving cache. Replaying
+the original steering and braking recording then needed zero additional
+translations. The updated US route invalidates the straight-only
+manifest by its button sequence; the PAL manifest remains valid.
+
+| Device / presentation | Cache | FPS | 1% low | Worst ms @ frame | >100 ms | Dry / silent s | Stretched / at cap s | Dropped |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| RTX FIFO | setup, 129 | 57.02 | 27.07 | 44.21 @ 4647 | 0 | 0 / 0 | 1.75 / 0 | 0 |
+| RTX Immediate | setup, 129 | 59.30 | 41.67 | 28.02 @ 4713 | 0 | 0 / 0 | 0 / 0 | 0 |
+| llvmpipe FIFO | partial, 105 | 16.29 | 1.72 | 3525.64 @ 4403 | 2 | 0 / 0 | 33.37 / 0.53 | 0 |
+| llvmpipe FIFO | cold | 18.29 | 12.99 | 124.65 @ 4403 | 1 | 0 / 0 | 32.51 / 0.06 | 0 |
+| llvmpipe Immediate | partial, 105 | 18.51 | 13.38 | 85.06 @ 4403 | 0 | 0 / 0 | 32.43 / 0.06 | 0 |
+| llvmpipe Immediate | cold | 17.91 | 12.30 | 123.94 @ 4403 | 1 | 0 / 0 | 33.32 / 0.06 | 0 |
+
+Linux `nhak5eek`: native Ubuntu 24.04 under WSL2, Xvfb 1280×960,
+Mesa 25.2.8 llvmpipe Vulkan, LLVM 20.1.2, `LP_NUM_THREADS=4`. The first
+FIFO handover spent 3538.5 ms in present, then a later submit took
+115.4 ms. Neither stall overlapped interpreter work. A cache built
+on the straight rather than the recording loaded 105 programs and
+built eight more. Both modes spent about 50 ms per interval waiting
+for the window even with that cache. The device played 10.17 s of
+chip output over 32.68–33.72 s. Sustained time stretching kept the
+callback supplied despite the low frame rate.
+All six runs above matched 41 checkpoints, 24,627,122,176 cycles and
+488,000 stereo frames. This CPU renderer does not measure a Linux GPU.
 
 ## Open checks
 
