@@ -173,6 +173,18 @@ An interrupted run must leave no valid completion record. The launcher
 reports each compiled batch and the final compiler drain; only the private
 log contains the tracked speed words.
 
+The initial US racing setup (`2u93y962`, runner `558ec56b416213b7`)
+took 591.58 s using software GS. It produced eight EE libraries,
+three corresponding whole-window markers and 116 VU programs in
+34 libraries. A second software run matched all 395 track lines and
+24,627,122,176 cycles, but built **five additional VU programs**.
+The host interpreter had followed register jumps without ever reporting
+the targets to the compiler. A compiled caller then dispatched the
+same targets individually. `vu-indirect` reproduces this with a small
+JALR/JR pair, checking both delay-slot writes and the interpreter
+counter on the second invocation. During setup, `run_fast` now queues
+the actual targets while interpreting, without writing microcode dumps.
+
 Windows cold runs, 2026-12-23, software renderer and scratch cards:
 
 | Disc | Frames | EE cycles | New VU programs | Cache files |
@@ -930,6 +942,8 @@ Both new trigger runs matched the complete speed trace (`35e61b4ae8d69695`).
 | UHD 770 FIFO | warm | 58.03 | 17.51 | 228.01 @ 4403 | 1 | 0 / 0 | 0 / 0 | 0 |
 | UHD 770 Immediate | cold | 18.06 | 3.06 | 469.05 @ 4586 | 136 | 21 / 7.41 | 23.90 / 16.07 | 0 |
 | UHD 770 Immediate | warm | 57.65 | 26.91 | 59.07 @ 4958 | 0 | 0 / 0 | 1.22 / 0.06 | 0 |
+| RTX FIFO | setup, 116 programs | 59.50 | 51.01 | 26.82 @ 4603 | 0 | 0 / 0 | 0 / 0 | 0 |
+| RTX Immediate | setup, 116 programs | 59.37 | 39.45 | 28.25 @ 4638 | 0 | 0 / 0 | 0.13 / 0 | 0 |
 
 `52s4pcmn`: 109 of 116 SDL stalls occurred in the first 200 intervals.
 The first 24 VU programs took 22.4 s to compile. Total interpreted calls
@@ -967,6 +981,11 @@ does not recreate device wake-up jitter or the six-picture startup gate.
 Cold FIFO/Immediate reproduced 12/13 starvation events on the RTX traces
 and 13/22 on the UHD traces; all four warm traces had zero. Thus the
 producer timing alone suffices to reproduce the symptom.
+
+`3bk1d204` copied the initial `2u93y962` inventory only. Both capped
+replays matched all 41 checkpoints. Neither completed another compilation
+before the window closed, but both still interpreted 208 VU calls.
+The longer headless replay above caught the missing targets after drain.
 
 ## Open checks
 

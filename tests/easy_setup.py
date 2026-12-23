@@ -114,7 +114,7 @@ def main():
             cmd.extend(["--press", key])
         output = folder / "play.log"
         with output.open("xb") as stream:
-            subprocess.run(cmd, env=env, cwd=folder, stdout=stream, stderr=stream, timeout=600, check=True)
+            subprocess.run(cmd, env=env, cwd=folder, stdout=stream, stderr=stream, timeout=1800, check=True)
         text = output.read_text(errors="replace")
         stop = f"[ee] stopped after {frames} frames,"
         if not marker_only:

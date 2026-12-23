@@ -1415,7 +1415,11 @@ void run_fast(int n, std::uint32_t address) {
     UpperOut out;
     static std::uint64_t total = 0, calls = 0;
     static const bool count = std::getenv("PS2_VU_COUNT") != nullptr;
-    static const bool record_jumps = !ps2::os::env("PS2_VU_RECORD").empty() || static_cast<bool>(g_options.on_vu_program);
+    // A cold interpreter follows JR/JALR inside the same call. Once compiled,
+    // the caller dispatches those targets separately. Queue them during setup
+    // too, without writing any VU code dumps to the player directory.
+    static const bool record_jumps = ps2::os::env("AM_DRAIN_LIVE") == "1" ||
+                                     !ps2::os::env("PS2_VU_RECORD").empty() || static_cast<bool>(g_options.on_vu_program);
     if (count && ++calls % 20000 == 0) std::fprintf(stderr, "[vu1] %llu calls, %llu instructions\n", (unsigned long long)calls, (unsigned long long)total);
     BranchView view;
     for (std::uint32_t steps = 0; steps < 1'000'000; ++steps, ++total) {
