@@ -30,9 +30,11 @@ jobs:
           gh run download "$RUN_ID" --name "desktop-$sha" --dir release
           cd release
           shasum -a 256 -c SHA256SUMS
-          gh attestation verify *.dmg --bundle provenance.jsonl --repo "$GITHUB_REPOSITORY" \
-            --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/release-packages.yml" \
-            --source-digest "$sha"
+          for file in *.dmg *-macOS-arm64.zip; do
+            gh attestation verify "$file" --bundle provenance.jsonl --repo "$GITHUB_REPOSITORY" \
+              --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/release-packages.yml" \
+              --source-digest "$sha"
+          done
       - name: Require Metal and exercise the mounted app
         shell: bash
         env:
@@ -46,5 +48,9 @@ jobs:
           hdiutil verify release/*.dmg
           hdiutil attach -readonly -nobrowse -mountpoint "$mount" release/*.dmg
           trap 'hdiutil detach "$mount"' EXIT
+          ditto -x -k release/*-macOS-arm64.zip "$RUNNER_TEMP/launcher"
+          cmp "$mount/recomplauncher.json" "$RUNNER_TEMP/launcher/recomplauncher.json"
+          diff -qr "$mount/Auto Modellista.app" "$RUNNER_TEMP/launcher/Auto Modellista.app"
+          codesign --verify --deep --strict "$RUNNER_TEMP/launcher/Auto Modellista.app"
           bash scripts/mac/check.sh "$mount/Auto Modellista.app" "$RUNNER_TEMP" | tee "$RUNNER_TEMP/check.log"
           grep '^PASS synthetic Metal launch' "$RUNNER_TEMP/check.log"

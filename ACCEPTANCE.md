@@ -21,11 +21,12 @@ the following observations. Keep the hardware logs, states and disc data local.
 | 21 | RecompLauncher Developer Hub | Verify the listed repository and version, date, Launcher Features score ≥5/6 and any missing features. The private draft has no verified card. |
 
 **Release status:** item 20 records the signed `a475df0` draft. The
-current code candidate is `5f7b53d`. Its [native](https://github.com/PipeKnight/auto-modellista/actions/runs/51263715088)
+last locally tested game code is `5f7b53d`. Its [native](https://github.com/PipeKnight/auto-modellista/actions/runs/51263715088)
 and [package](https://github.com/PipeKnight/auto-modellista/actions/runs/51263768993)
 jobs were blocked by GitHub billing before the first step on all three
-platforms. Rerun these two IDs when Actions is available. Verify the six
-downloads and detached attestation, retest the DMG on Metal and repeat
+platforms. The next release needs a fresh build including the macOS
+launcher ZIP. Verify all seven downloads and the detached attestation,
+compare the ZIP to the DMG, retest Metal and repeat
 the signed launcher tests before refreshing the private draft.
 
 ## Baseline
@@ -158,6 +159,8 @@ the signed launcher tests before refreshing the private draft.
   - [x] Drive from boot to Suzuka via Windows RecompLauncher, checking pressure and in-race F5/F8.
   - [x] Resolve the F8 device gap reproduced on the launcher race. Compare the same input with and without loading, including the chip and device taps.
   - [x] Check the three platform receipts, build-host Metal results and all six downloads for the F8 audio candidate.
+  - [x] Add a macOS launcher ZIP with the signed app and setup profile at the root; test archive layout and framework links.
+  - [ ] Verify the new ZIP in Actions and through RecompLauncher on Apple Silicon.
   - [ ] Verify replacement packages and repeat the in-launcher race on the signed Windows download.
   - [x] Verify save backup/restore and log discovery through RecompLauncher.
   - [ ] Verify the actual Developer Hub card, published version, date, score and missing features.
@@ -328,3 +331,6 @@ the signed launcher tests before refreshing the private draft.
 - 2026-12-23 — 21: local Linux `5f7b53d` `upgrade-rwm8v53D` and `test-CZSTcnY4` passed US disc preparation, AppImage, tarball, RecompLauncher beta.70, F5/F8, triggers, logs and retained settings. All three launches reached 310 / 1,525,678,116 cycles.
 - 2026-12-23 — 21: both local `5f7b53d` packages passed [RecompLauncher Suzuka runs](VALIDATION.md#recomplauncher-integration) to 5010. Windows `installed-voovmK` and Linux `race-JL9QMkFw` each matched 120 telemetry changes and 24,000 stereo frames across F8 without audio gaps. Windows preserved 31 files and passed the post-Play developer check.
 - 2026-12-23 — 02/21: Linux `cross-rClE0oD5` replayed the Windows launcher recording and both branches of its frame-4920 quick state. All 336 checkpoints, 2,246 telemetry changes and 4,030,944 SPU2 stereo frames matched, ending at 5010 / 24,627,122,150 cycles.
+- 2026-12-23 — 21: the [Developer Hub games page](https://recomplauncher.com/dev?view=games) now loads in the in-app browser. It shows “Developer Sign In” and “Sign in with GitHub”. Owner sign-in is required to inspect `PipeKnight/auto-modellista` v0.1.3. Score and missing features remain unverified.
+- 2026-12-23 — 21: authenticated as PipeKnight. No Auto Modellista entry among 11 games or 11 submissions. `v0.1.3` has no card, so score and missing features are unknown. The [submission form](https://recomplauncher.com/submit) requires public Git sources and reads release assets. GitHub reports a private repository and one unpublished draft.
+- 2026-12-23 — 21: the form specifies a ZIP of the macOS app. Added it alongside the DMG to the release inventory, signing and verification steps. [Local archive checks](VALIDATION.md#desktop-release-checks) preserved 329 files and four symlinks and rejected seven invalid variants.

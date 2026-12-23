@@ -18,7 +18,8 @@ connection for dependencies.
   installing the compiler and build tools on the host.
 - **Apple Silicon, macOS 15+:** install Xcode Command Line Tools, CMake
   and Ninja. Drag the app from the DMG to Applications. The app is ad hoc
-  signed, not notarized.
+  signed, not notarized. RecompLauncher uses the macOS arm64 ZIP, which
+  contains the same app alongside `recomplauncher.json`.
 
 Use the included `SHA256SUMS` to check your download. When updating,
 keep your data folder, including native memory cards and settings.

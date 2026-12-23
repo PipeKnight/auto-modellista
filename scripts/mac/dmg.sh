@@ -13,8 +13,17 @@ cleanup() {
 }
 trap cleanup EXIT
 bash scripts/mac/package.sh "$version" "$stage/image"
-ln -s /Applications "$stage/image/Applications"
 cp recomplauncher.json "$stage/image/"
+archive="$out/AutoModellista-v$version-macOS-arm64.zip"
+bash scripts/mac/launcher-zip.sh "$stage/image" "$archive"
+ditto -x -k "$archive" "$stage/unpacked"
+diff -qr "$stage/image" "$stage/unpacked"
+unpacked="$stage/unpacked/Auto Modellista.app"
+codesign --verify --deep --strict "$unpacked"
+python3 -B tests/package_entry.py "$unpacked" --version "$version" --parent "$stage"
+codesign --verify --deep --strict "$unpacked"
+
+ln -s /Applications "$stage/image/Applications"
 image="$out/AutoModellista-v$version-macOS-arm64.dmg"
 hdiutil create -volname 'Auto Modellista' -format UDZO -fs HFS+ -srcfolder "$stage/image" "$image"
 hdiutil verify "$image"

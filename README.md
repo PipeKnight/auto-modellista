@@ -14,7 +14,7 @@ access for build dependencies and can take several minutes.
 |---|---|
 | Windows x64 | Run `AutoModellista.exe` in a writable folder, or install it with `AutoModellista-Setup.exe`. Choose the disc and **Prepare / repair**, then **Play**. The Windows ZIP contains the portable executable and Easy Setup profile. |
 | Linux x64 | Install the dependencies below. Make the AppImage executable or extract the tarball and run `AutoModellista/AppRun`. Pass `--disc "/path/to/game.iso"` or select a disc with Zenity or KDialog. |
-| macOS 15+ arm64 | Install Xcode Command Line Tools, CMake and Ninja. Open the DMG, drag **Auto Modellista** to Applications and open it. The app is ad hoc signed. |
+| macOS 15+ arm64 | Install Xcode Command Line Tools, CMake and Ninja. Open the DMG, drag **Auto Modellista** to Applications and open it. For RecompLauncher use the macOS ZIP containing the same ad hoc signed app and its setup profile. |
 
 For automated setup use `--prepare --disc PATH` and for play use
 `--direct --disc PATH`. The optional `--data-dir PATH` selects a writable
@@ -27,7 +27,7 @@ under `{data}/saves/<serial>-<id>/` and game logs go to `{data}/logs/`.
 Quick states, recordings and compiled code stay outside the backup folder.
 
 Build candidates in **Actions → Release packages** using a three-part
-version. The workflow tests all six packages on their target hosts, checks
+version. The workflow tests all seven packages on their target hosts, checks
 the recorded commit and file hashes, then collects them with `SHA256SUMS`.
 See the [acceptance checklist](ACCEPTANCE.md) for publication and testing status.
 

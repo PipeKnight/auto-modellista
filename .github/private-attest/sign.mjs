@@ -8,7 +8,7 @@ const subjects = readFileSync('release/SHA256SUMS', 'utf8').trimEnd().split('\n'
     if (!match) throw new Error('Unexpected release checksum entry');
     return { name: match[2], digest: { sha256: match[1] } };
 });
-if (subjects.length !== 6) throw new Error('Expected six checked desktop packages');
+if (subjects.length !== 7) throw new Error('Expected seven checked desktop packages');
 const result = await attestProvenance({
     subjects, token: process.env.GH_TOKEN, sigstore: 'github', skipWrite: true,
 });

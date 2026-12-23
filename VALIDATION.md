@@ -1543,10 +1543,10 @@ generation and preparation add first-run cost compared with PCSX2.
 
 The `Release packages` workflow builds the Windows portable and installer
 EXEs, Windows Easy Setup ZIP, Linux x64 AppImage and tarball, and macOS
-arm64 DMG from the selected commit. `scripts/release.py` rejects unexpected
+arm64 DMG and launcher ZIP from the selected commit. `scripts/release.py` rejects unexpected
 files and mismatched versions, revisions or hashes before combining the
 three build-host receipts. The output of `sha256sum --strict -c SHA256SUMS`
-must list exactly six successful checks. Check provenance separately with
+must list exactly seven successful checks. Check provenance separately with
 `gh attestation verify FILE --bundle provenance.jsonl --repo PipeKnight/auto-modellista --signer-workflow
 PipeKnight/auto-modellista/.github/workflows/release-packages.yml --source-digest COMMIT`.
 The private workflow uses GitHub's Sigstore instance and ships the detached
@@ -1561,6 +1561,22 @@ sidecar. This tests the profile commands independently of the launcher UI.
 `tests/windows_entry.py` also exercises installation, WinForms, shortcuts,
 updates and repair. `scripts/mac/check.sh` exercises Launch Services and
 verifies the signature before and after the run on the mounted disk image.
+
+The macOS ZIP must have exactly two top-level entries: `Auto Modellista.app`
+and `recomplauncher.json`. Package the app before adding the DMG's
+`Applications` shortcut. Extract the ZIP with `ditto -x -k`, compare it
+to the staging directory and verify the signature before and after the
+packaged CLI test. The separate Metal job verifies both attestations
+and compares the downloaded ZIP's extracted app against the mounted DMG.
+
+Local archive check `zip-GswULbpA` used the hash-verified `b68eb83`
+DMG as a fixture. Linux Info-ZIP preserved all 329 files and four
+framework symlinks. The validator rejected mismatched outer and inner
+profiles, lost executable permission, a flattened framework link,
+duplicate names, an extra root entry and a wrong app version. The
+five existing Windows and Linux receipt entries still verified. This
+checks the packaging format only. The new signed seven-package set and
+native macOS ZIP launch still require Actions.
 
 ### Alpha 0.1.3 package evidence
 
