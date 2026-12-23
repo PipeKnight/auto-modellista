@@ -1,0 +1,49 @@
+param([Parameter(Mandatory=$true)][string]$Exe, [Parameter(Mandatory=$true)][string]$Shortcut)
+# Exercise the installed WinForms controls on a private STA message loop.
+$ErrorActionPreference = 'Stop'
+Add-Type -AssemblyName System.Windows.Forms
+$link = (New-Object -ComObject WScript.Shell).CreateShortcut($Shortcut)
+if ($link.TargetPath -ne $Exe -or $link.WorkingDirectory -ne [IO.Path]::GetDirectoryName($Exe) -or $link.Arguments) {
+    throw 'The shortcut does not point at the installed launcher'
+}
+$assembly = [Reflection.Assembly]::LoadFrom($link.TargetPath)
+$type = $assembly.GetType('Launcher', $true)
+$flags = [Reflection.BindingFlags]'NonPublic,Instance'
+$options = [System.Collections.Generic.List[string]]::new()
+$options.Add('-FrameLimit 100')
+[Windows.Forms.Application]::EnableVisualStyles()
+$form = $type.GetConstructors($flags)[0].Invoke([object[]]@($null, $options.PSObject.BaseObject))
+$panel = $type.GetField('actions', $flags).GetValue($form)
+$message = $type.GetField('message', $flags).GetValue($form)
+$form.StartPosition = 'Manual'
+$form.Location = [Drawing.Point]::new(-20000, -20000)
+$form.ShowInTaskbar = $false
+$form.Add_Shown({
+    try {
+        $bitmap = [Drawing.Bitmap]::new($form.Width, $form.Height)
+        $form.DrawToBitmap($bitmap, [Drawing.Rectangle]::new(0,0,$form.Width,$form.Height))
+        $bitmap.Save($Shortcut + '.png', [Drawing.Imaging.ImageFormat]::Png)
+        $bitmap.Dispose()
+        foreach ($name in 'Mouse steering','Fullscreen') {
+            $control = $panel.Controls | Where-Object Text -eq $name
+            $control.Checked = $true
+        }
+        $play = $panel.Controls | Where-Object Text -eq 'Play'
+        $play.PerformClick()
+        if ($panel.Enabled) { throw 'Play did not start a session' }
+        $timer.Start()
+    } catch { $script:problem = $_.Exception.Message; $form.Close() }
+})
+$timer = New-Object Windows.Forms.Timer
+$timer.Interval = 200
+$timer.Add_Tick({
+    if ($panel.Enabled) {
+        $timer.Stop()
+        if ($message.Text -ne 'Game closed.') { $script:problem = $message.Text }
+        $form.Close()
+    }
+})
+[Windows.Forms.Application]::Run($form)
+$timer.Dispose()
+if ($script:problem) { throw $script:problem }
+Write-Output 'PASS shortcut and WinForms Play'

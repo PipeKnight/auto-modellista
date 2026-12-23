@@ -187,12 +187,20 @@ void refresh_title() {
 }
 
 bool create_renderer() {
-    g_renderer = SDL_CreateRenderer(g_window, -1, SDL_RENDERER_ACCELERATED);
+    // A dummy SDL window has no native swap chain. Probing accelerated
+    // renderers can still load a vendor driver during software-only runs.
+    const char *video = SDL_GetCurrentVideoDriver();
+    const bool dummy = video && std::string(video) == "dummy";
+    if (dummy) SDL_SetHint(SDL_HINT_FRAMEBUFFER_ACCELERATION, "0");
+    else g_renderer = SDL_CreateRenderer(g_window, -1, SDL_RENDERER_ACCELERATED);
     if (!g_renderer) g_renderer = SDL_CreateRenderer(g_window, -1, SDL_RENDERER_SOFTWARE);
     if (!g_renderer) {
         std::fprintf(stderr, "SDL: %s\n", SDL_GetError());
         return false;
     }
+    SDL_RendererInfo info{};
+    if (SDL_GetRendererInfo(g_renderer, &info) == 0)
+        std::fprintf(stderr, "[window] SDL renderer %s on %s\n", info.name, video ? video : "unknown");
     return true;
 }
 
@@ -332,10 +340,12 @@ void close_pad(SDL_JoystickID id) {
 //                                             rightshoulder dpup dpdown dpleft dpright
 //   <frame> axis <n> <name> <value> <frames>  holds a stick or a trigger: leftx lefty rightx righty from -32768 to 32767 (0 is
 //                                             the middle, negative is left or up), lefttrigger righttrigger from 0 to 32767
+//   <frame> key 0 <scancode> <frames>          holds a keyboard key (SDL name without spaces)
+//   <frame> motion 0 <dx> <dy>                sends a relative mouse event
 // Lines starting with # are comments. Controller input then counts while the window is in the background too, so a test
 // does not depend on which window has the focus.
 struct Step {
-    enum Kind { kPlug, kUnplug, kButton, kAxis };
+    enum Kind { kPlug, kUnplug, kButton, kAxis, kKey, kMotion };
     std::uint64_t frame = 0, frames = 0;
     Kind kind = kPlug;
     int pad = 0, control = 0, value = 0;
@@ -344,7 +354,7 @@ struct Step {
 struct Hold {
     std::uint64_t until = 0;
     int pad = 0, control = 0;
-    bool axis = false;
+    Step::Kind kind = Step::kButton;
 };
 
 struct VirtualPad {
@@ -356,6 +366,7 @@ std::vector<Step> g_script;
 std::size_t g_next_step = 0;
 std::vector<Hold> g_holds;
 VirtualPad g_virtual[4];
+bool g_script_keys[SDL_NUM_SCANCODES] = {};
 
 int SDLCALL virtual_rumble(void *user, Uint16 low, Uint16 high) {
     const int n = static_cast<int>(reinterpret_cast<std::intptr_t>(user));
@@ -405,6 +416,12 @@ void load_pad_script(const std::string &path) {
             step.control = SDL_GameControllerGetAxisFromString(name);
             step.value = value;
             ok = step.control != SDL_CONTROLLER_AXIS_INVALID;
+        } else if (ok && pad == 0 && w == "key" && std::sscanf(line, "%*u %*s %*d %*s %llu", &frames) == 1) {
+            step.kind = Step::kKey;
+            step.control = SDL_GetScancodeFromName(name);
+            ok = step.control != SDL_SCANCODE_UNKNOWN && frames > 0;
+        } else if (ok && pad == 0 && w == "motion" && std::sscanf(line, "%*u %*s %*d %d %d", &step.control, &step.value) == 2) {
+            step.kind = Step::kMotion;
         } else ok = false;
         if (!ok) {
             std::fprintf(stderr, "[pad] %s line %d is not a step: %s", path.c_str(), number, line);
@@ -455,6 +472,15 @@ void plug_virtual(int n, bool on) {
 
 // runs before SDL reads its events, which apply the values set here (and bring the plug and unplug events)
 void play_pad_script() {
+    // SDL_PushEvent dispatches shortcuts, but does not change SDL_GetKeyboardState.
+    const auto key = [](int scancode, bool down) {
+        g_script_keys[scancode] = down;
+        SDL_Event event{};
+        event.type = down ? SDL_KEYDOWN : SDL_KEYUP;
+        event.key.state = down ? SDL_PRESSED : SDL_RELEASED;
+        event.key.keysym.scancode = static_cast<SDL_Scancode>(scancode);
+        SDL_PushEvent(&event);
+    };
     static Uint32 last_ticks = SDL_GetTicks(), menu_ms = 0;
     const Uint32 ticks = SDL_GetTicks();
     if (g_menu.is_open()) {
@@ -469,14 +495,28 @@ void play_pad_script() {
             ++h;
             continue;
         }
-        if (SDL_Joystick *j = g_virtual[h->pad].joystick) {
-            if (h->axis) SDL_JoystickSetVirtualAxis(j, h->control, raw_axis(h->control, 0));
+        if (h->kind == Step::kKey) key(h->control, false);
+        else if (SDL_Joystick *j = g_virtual[h->pad].joystick) {
+            if (h->kind == Step::kAxis) SDL_JoystickSetVirtualAxis(j, h->control, raw_axis(h->control, 0));
             else SDL_JoystickSetVirtualButton(j, h->control, SDL_RELEASED);
         }
         h = g_holds.erase(h);
     }
     for (; g_next_step < g_script.size() && g_script[g_next_step].frame <= now; ++g_next_step) {
         const Step &s = g_script[g_next_step];
+        if (s.kind == Step::kKey) {
+            key(s.control, true);
+            g_holds.push_back(Hold{now + s.frames, s.pad, s.control, s.kind});
+            continue;
+        }
+        if (s.kind == Step::kMotion) {
+            SDL_Event event{};
+            event.type = SDL_MOUSEMOTION;
+            event.motion.xrel = s.control;
+            event.motion.yrel = s.value;
+            SDL_PushEvent(&event);
+            continue;
+        }
         if (s.kind == Step::kPlug || s.kind == Step::kUnplug) {
             plug_virtual(s.pad, s.kind == Step::kPlug);
             continue;
@@ -488,7 +528,7 @@ void play_pad_script() {
         }
         if (s.kind == Step::kAxis) SDL_JoystickSetVirtualAxis(j, s.control, raw_axis(s.control, s.value));
         else SDL_JoystickSetVirtualButton(j, s.control, SDL_PRESSED);
-        g_holds.push_back(Hold{now + s.frames, s.pad, s.control, s.kind == Step::kAxis});
+        g_holds.push_back(Hold{now + s.frames, s.pad, s.control, s.kind});
     }
 }
 
@@ -727,7 +767,7 @@ void read_keyboard(std::uint16_t &pressed, std::uint8_t &lx, std::uint8_t &ly, s
         case keymap::kMouseX2: return (mouse & SDL_BUTTON_X2MASK) != 0;
         case keymap::kWheelUp: return static_cast<Sint32>(g_wheel_up_until - now) > 0;
         case keymap::kWheelDown: return static_cast<Sint32>(g_wheel_down_until - now) > 0;
-        default: return input > 0 && input < SDL_NUM_SCANCODES && keys[input] != 0;
+        default: return input > 0 && input < SDL_NUM_SCANCODES && (keys[input] != 0 || g_script_keys[input]);
         }
     };
     const auto any = [&](int action) {
@@ -934,6 +974,7 @@ void toggle_fullscreen() {
     }
     enhanced::settings().fullscreen = !full;
     enhanced::save();
+    std::fprintf(stderr, "[window] switched to %s\n", full ? "windowed" : "fullscreen");
 }
 
 void window_pixels(int &w, int &h) {

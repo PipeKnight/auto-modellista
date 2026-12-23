@@ -17,7 +17,7 @@
 # functions and runs nothing.
 
 param(
-    [string]$Dir = (Join-Path (Split-Path -Parent $PSScriptRoot) 'local\portable'),
+    [string]$Dir,
     [switch]$Check,
     [switch]$Force,
     [switch]$KeepArchives,
@@ -65,6 +65,7 @@ function Say([string]$text) { Write-Host $text }
 function Fail([string]$text) { throw $text }
 function Mb([double]$bytes) { '{0:0.#}' -f ($bytes / 1MB) }
 
+if (!$Dir) { $Dir = Join-Path (Split-Path -Parent $PSScriptRoot) 'local\portable' }
 $Dir = [IO.Path]::GetFullPath($Dir)
 $archives = Join-Path $Dir 'downloads'
 $scratch = Join-Path $Dir '.unpack'
@@ -73,6 +74,7 @@ $repo = Split-Path -Parent $PSScriptRoot
 function Marker($tool) { Join-Path (Join-Path $Dir $tool.Name) '.installed' }
 function Is-Installed($tool) {
     $marker = Marker $tool
+    if ($tool.Name -eq 'mingit' -and !(Test-Path -LiteralPath "$Dir\mingit\usr\bin\bash.exe")) { return $false }
     (Test-Path -LiteralPath $marker) -and
         ((Get-Content -LiteralPath $marker -Raw).Trim() -eq $tool.Sha256) -and
         (Test-Path -LiteralPath (Join-Path (Join-Path $Dir $tool.Name) $tool.Probe))
@@ -170,7 +172,11 @@ function Get-Verified($tool) {
             }
             else { Download-File $tool $zip }
         }
-        $actual = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLower()
+        # Windows PowerShell may not autoload Get-FileHash in a fresh process.
+        $algorithm = [Security.Cryptography.SHA256]::Create()
+        $stream = [IO.File]::OpenRead($zip)
+        try { $actual = [BitConverter]::ToString($algorithm.ComputeHash($stream)).Replace('-', '').ToLowerInvariant() }
+        finally { $stream.Dispose(); $algorithm.Dispose() }
         if ($actual -eq $tool.Sha256) { Say '  checksum ok'; return $zip }
         Remove-Item -LiteralPath $zip -Force
         if (Test-Path -LiteralPath "$zip.part") { Remove-Item -LiteralPath "$zip.part" -Force }

@@ -12,6 +12,19 @@ valid ISO. `.\Start.ps1 -Iso 'D:\Games\Auto Modellista.iso' -Racing -Fullscreen`
 selects a different image, trigger controls and progressive steering. Use
 PowerShell 7 if your Windows PowerShell installation disables scripts.
 
+To build the graphical launcher from a Windows checkout, run
+`py -B scripts/windows/package.py`. In `local/windows-package`, run
+`AutoModellista.exe` from a writable folder or use `AutoModellista-Setup.exe`
+to install it and optionally create a desktop shortcut. Browse for an ISO,
+drop it or a single-disc ZIP onto the window, then select **Play**.
+The launcher keeps its tools, imported discs, logs, settings and saves in
+`AutoModellistaData` beside the executable. Install updates in the same
+folder. **Prepare / repair** checks the bundled files and builds the game.
+For automated launches use `--direct --disc "D:\Games\Auto Modellista.iso"`
+and optionally `--data-dir PATH`, `--controller-layout racing-triggers`,
+`--mouse`, `--fullscreen`, `--aspect 16:9` or `--render-scale 3`.
+Use `--inspect-disc` to check a disc or `--prepare` to build without playing.
+
 **Linux:** install Clang 18 or newer, CMake, Ninja, Python 3, SDL2 development
 headers, curl, unzip and Vulkan drivers. Use a native Linux filesystem for the
 checkout. Set `CXX=clang++-18` if Clang has a version suffix.

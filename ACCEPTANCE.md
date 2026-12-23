@@ -44,7 +44,7 @@ See [validation](VALIDATION.md) for the private US disc route and
   - [x] Garage name, vehicle, play time and settings retained after a cold start.
   - [x] Native fallback, preservation of rejected files and Ally upgrade.
 - [ ] 08. Steam/Bazzite entry point, single-session lock, controller behavior, container build and live compiler. Check actual launch/relaunch, 3× preset, quick menu and save location.
-  - [ ] Linux host build, launch and remembered disc, preset, quick menu and live translation.
+  - [x] Linux host build, launch and remembered disc, preset, quick menu and live translation.
   - [x] Podman synthetic disc build, offline compilation and host loading, second launch lock.
   - [ ] Physical handheld and Steam client launch.
 
@@ -114,3 +114,5 @@ See [validation](VALIDATION.md) for the private US disc route and
 - 2026-12-23 — 07: US Windows build with garage fixes passed 20/20 CTest. 09: first standalone EXE installed and created a shortcut; clean launch reproduced an empty `PSScriptRoot` in Windows PowerShell parameter defaults. Moved path resolution into the script body.
 - 2026-12-23 — 08: [CI 51208745306](https://github.com/PipeKnight/auto-modellista/actions/runs/51208745306) `72d9256` passed container setup, exclusive launch, fullscreen 3×, Select + Start, save path, relaunch without relinking, and offline EE/VU compiler probes loaded on Ubuntu. Also passed Windows 20/20, Ubuntu 19/19 and macOS 19/19 in source and bundle.
 - 2026-12-23 — 07 passed: `garage [QA] b0c66zbm` on US Vulkan. Eight cold processes; time 8441 → 11063, Ally 8764 → 11386. Frames 2480 and 2620 identical between restart and migration, including `ad`, red Viper and `AAAAA`. Both native fallback identities, settings and four exact backups verified. [Details](VALIDATION.md#us-garage-checkpoints).
+- 2026-12-23 — 08: real US WSL Ubuntu 24.04, Clang 18, 19/19 tests. Both `play.sh` runs reached 85 frames / 419,758,116 cycles, racing-triggers 3× fullscreen 16:9, Select + Start menu at 3 and Circle to resume, `player/memorycard.ps2`. First run translated the missing code at frame 60; second reused two libraries without rebuilding. Recorded cancelled EE optimization on exit for 10.
+- 2026-12-23 — 09: clean Windows PowerShell failed to autoload Get-FileHash. The .NET SHA-256 check restored the interrupted 282.9 MB tool setup and verified all five programs. MinGit then passed `/c/...` directly to Windows Python during wgpu verification; switched to binary stdin. Offscreen WinForms launch and missing-disc handling checked.

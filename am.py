@@ -292,6 +292,7 @@ def main():
     parser.add_argument("--ally", action="store_true", help="Ally US preset (3x, wide, racing, metric, garage checkpoints)")
     parser.add_argument("--mouse", action="store_true", help="separate mouse steering key file")
     parser.add_argument("--test", action="store_true", help="run tests against this build")
+    parser.add_argument("--remember", action="store_true", help="remember the verified image for the desktop launcher")
     parser.add_argument("--steam", action="store_true", help="remember the Linux disc and use the Ally preset on supported US discs")
     parser.add_argument("--classic", action="store_true", help="skip the Steam Ally preset")
     builder = parser.add_mutually_exclusive_group()
@@ -339,6 +340,12 @@ def main():
     print(f"{serial}: layout={variant}, ELF SHA256={digest}", flush=True)
     if args.pal_480p and variant != "pal":
         parser.error("--pal-480p requires the supported PAL layout (SLES-51191)")
+    if args.remember and args.action != "check":
+        LOCAL.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=LOCAL) as tmp:
+            path = Path(tmp) / "disc.txt"
+            path.write_text(str(iso), encoding="utf-8")
+            path.replace(LOCAL / "disc.txt")
     if args.action == "inspect":
         return
     if args.steam and variant == "us" and not args.classic:

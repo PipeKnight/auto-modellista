@@ -1,0 +1,63 @@
+"""Build the portable Windows launcher from tracked, game-free inputs."""
+import argparse
+import os
+from pathlib import Path
+import re
+import subprocess
+import tempfile
+import zipfile
+
+
+ROOT = Path(__file__).resolve().parents[2]
+PRODUCT = "AutoModellista.exe"
+SETUP = "AutoModellista-Setup.exe"
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--version", default="0.1.0")
+    parser.add_argument("--out", type=Path, default=ROOT / "local/windows-package")
+    args = parser.parse_args()
+    if not re.fullmatch(r"\d+\.\d+\.\d+", args.version):
+        parser.error("Use a three-part numeric version")
+    out = args.out.resolve()
+    out.mkdir(parents=True, exist_ok=True)
+    compiler = Path(os.environ["SystemRoot"]) / "Microsoft.NET/Framework64/v4.0.30319/csc.exe"
+    files = subprocess.check_output(["git", "ls-files", "-z", "--", "CMakeLists.txt", "LICENSE",
+        "Start.ps1", "am.py", "ally", "cmake", "host", "recomp", "runtime", "scripts/disc.py",
+        "scripts/fetch_*.sh", "scripts/portable.ps1", "tests/*.cpp"], cwd=ROOT).decode().split("\0")
+    with tempfile.TemporaryDirectory(dir=out) as stage:
+        folder = Path(stage)
+        with zipfile.ZipFile(folder / "support.zip", "w", zipfile.ZIP_DEFLATED) as archive:
+            for name in filter(None, files):
+                if Path(name).suffix.lower() not in ("", ".py", ".sh", ".ps1", ".cpp", ".hpp", ".h",
+                                                      ".inc", ".wgsl", ".cmake", ".txt", ".in", ".md"):
+                    raise ValueError(f"Unexpected support file: {name}")
+                archive.write(ROOT / name, name)
+        (folder / "Version.cs").write_text(
+            f'[assembly: System.Reflection.AssemblyVersion("{args.version}.0")]\n'
+            f'internal static class Release {{ public const string Version = "{args.version}"; }}\n')
+        subprocess.run([compiler, "/nologo", "/target:winexe", "/platform:x64", "/optimize+",
+                        "/reference:System.IO.Compression.dll", "/reference:System.Windows.Forms.dll",
+                        "/reference:System.Drawing.dll", "/resource:support.zip,support.zip,private",
+                        f"/out:{PRODUCT}", "Version.cs", ROOT / "scripts/windows/Launcher.cs"],
+                       check=True, cwd=folder)
+        built = folder / PRODUCT
+        info = subprocess.check_output([built, "--version"], text=True).strip()
+        if info != f"Auto Modellista {args.version}":
+            raise RuntimeError(f"Unexpected version: {info!r}")
+        subprocess.run([compiler, "/nologo", "/target:winexe", "/platform:x64", "/optimize+",
+                        "/reference:System.Windows.Forms.dll", "/reference:System.Drawing.dll",
+                        f"/resource:{PRODUCT},{PRODUCT},private", f"/out:{SETUP}", "Version.cs",
+                        ROOT / "scripts/windows/Installer.cs"], check=True, cwd=folder)
+        installer = folder / SETUP
+        if subprocess.check_output([installer, "--version"], text=True).strip() != f"Auto Modellista Setup {args.version}":
+            raise RuntimeError("Installer version mismatch")
+        installer.replace(out / SETUP)
+        built.replace(out / PRODUCT)
+    print(out / PRODUCT)
+    print(out / SETUP)
+
+
+if __name__ == "__main__":
+    main()

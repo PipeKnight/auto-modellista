@@ -249,6 +249,18 @@ was byte-identical on both hosts (PPM SHA-256
 `782c79defb849d2b574aa3d96bed702cf46b748584c67c7ba8d4214e9a6dff82`).
 This checks one boot screen, not Linux race performance.
 
+`play.sh` on native WSL2 ext4, Ubuntu 24.04 with Clang 18, real US
+disc, 19/19 CTest: `./play.sh game.iso -- --no-record --frames 85`
+then `./play.sh -- --no-record --frames 85`. SDL dummy video/audio with
+software rendering and virtual controller: Back at 2, Start at 3,
+Circle at script tick 30. Both sessions opened the quick menu on frame
+3, resumed, and ended at 85 / 419,758,116 cycles. Verified 16:9,
+fullscreen, 3×, racing-triggers and player card path. At frame 60 the
+first start translated 10,980 instructions plus 195 in the called main
+function. The next launch loaded both libraries without a stop. A
+background optimization was interrupted when the first session exited
+(`compiler stopped with code -1`); this was not a completed warmup.
+
 On Ubuntu, `python3 -B tests/linux_entry.py --container` in a clean checkout
 builds the image and a synthetic disc. [Run 51208745306](https://github.com/PipeKnight/auto-modellista/actions/runs/51208745306)
 blocked a concurrent launch, opened the menu at frame 3 and closed normally
@@ -414,6 +426,16 @@ The third process faulted in `nvwgf2umx.dll+0x80EC56` before reporting
 the adapter, before the simulated Outdated event could fire. Automatic
 recovery must cover adapter selection too. DXC and FXC separately reached
 15 frames / 88,473,630 cycles on the synthetic disc `compiler-mnckl8pp`.
+
+US Vulkan `ica67g40`: 13/12/12/12/12 presents through 4803 and
+23,609,675,776 cycles. Only 4798 was skipped with each injection.
+FXC `s9tzftfp` passed the pre-probe recovery tests, but a separate
+software GS run in the same suite reported `nvwgf2umx.dll+0x80EC56`
+at frame 3. DXC `_b9ntdn7` passed probe, startup, forced and frame-5
+checks. The next software run `hozmei2y` ended with `0xc0000005` despite
+the `[window] closed` line; there is no faulting module in its log.
+Dummy SDL windows now skip the accelerated renderer probe, and the
+test checks the software renderer and rejects crash reports too.
 
 ### Proportional pedals
 

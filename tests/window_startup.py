@@ -50,8 +50,9 @@ def main():
         text = log.read_text(errors="replace")
         if not fail and ("stopped after 15 frames" not in text or "frame limit reached" not in text):
             raise ValueError(f"{name}: unexpected stop; check {log}")
-        if "--window" in flags and text.count("[window] closed") != 1:
-            raise ValueError(f"{name}: window shutdown incomplete; check {log}")
+        if "--window" in flags and (text.count("[window] closed") != 1 or "[crash]" in text or
+                                    "SDL renderer software on dummy" not in text):
+            raise ValueError(f"{name}: expected a clean software-only window session; check {log}")
         return text
 
     ini.write_text("fullscreen = on\n")

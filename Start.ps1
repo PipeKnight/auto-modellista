@@ -7,10 +7,21 @@ param(
     [switch]$Mouse,
     [switch]$Fullscreen,
     [switch]$Windowed,
-    [string]$Tools = (Join-Path $PSScriptRoot 'local\portable')
+    [switch]$Prepare,
+    [switch]$Inspect,
+    [switch]$Headless,
+    [int]$FrameLimit = 0,
+    [int]$Scale = 0,
+    [string]$Aspect,
+    [string]$Tools
 )
 $ErrorActionPreference = 'Stop'
+# Windows PowerShell 5.1 can evaluate parameter defaults before setting PSScriptRoot.
+if (!$Tools) { $Tools = Join-Path $PSScriptRoot 'local\portable' }
 if ($Fullscreen -and $Windowed) { throw 'Choose either -Fullscreen or -Windowed' }
+if ($Headless -and ($Fullscreen -or $Windowed)) { throw 'Choose headless or a window mode' }
+if ($Prepare -and $Inspect) { throw 'Choose preparation or inspection' }
+if ($FrameLimit -lt 0 -or $Scale -lt 0 -or $Scale -gt 4) { throw 'Invalid frame limit or render scale' }
 $local = Join-Path $PSScriptRoot 'local\windows'
 $last = Join-Path $local 'disc.txt'
 if (!$Check -and !$Iso) {
@@ -19,12 +30,13 @@ if (!$Check -and !$Iso) {
         Add-Type -AssemblyName System.Windows.Forms
         $picker = New-Object System.Windows.Forms.OpenFileDialog
         $picker.Title = 'Select your Auto Modellista PS2 disc'
-        $picker.Filter = 'PS2 disc image (*.iso)|*.iso'
+        $picker.Filter = 'PS2 disc image (*.iso;*.zip)|*.iso;*.zip'
         if ($picker.ShowDialog() -ne 'OK') { return }
         $Iso = $picker.FileName
     }
 }
-if (!(Test-Path -LiteralPath "$Tools\env.ps1")) {
+if (@('env.ps1', 'python\python.exe', 'llvm-mingw\bin\clang++.exe', 'cmake\bin\cmake.exe',
+      'ninja\ninja.exe','mingit\usr\bin\bash.exe') | Where-Object { !(Test-Path -LiteralPath (Join-Path $Tools $_)) }) {
     & "$PSScriptRoot\scripts\portable.ps1" -Dir $Tools
     if (!(Test-Path -LiteralPath "$Tools\env.ps1")) { throw 'Portable setup failed' }
 }
@@ -36,18 +48,19 @@ try {
         & python $script check
     } else {
         $Iso = (Get-Item -LiteralPath $Iso).FullName
-        & python $script inspect $Iso
-        if ($LASTEXITCODE) { throw 'Disc inspection failed' }
-        [IO.Directory]::CreateDirectory($local) | Out-Null
-        [IO.File]::WriteAllText($last, $Iso)
-        $options = @()
+        $action = if ($Inspect) { 'inspect' } elseif ($Prepare) { 'build' } else { 'play' }
+        $options = @('--remember')
         if ($Racing) { $options += '--racing', '--progressive' }
         if ($Pal480p) { $options += '--pal-480p' }
         if ($Ally) { $options += '--ally' }
         if ($Mouse) { $options += '--mouse' }
         if ($Fullscreen) { $options += '--fullscreen' }
         if ($Windowed) { $options += '--windowed' }
-        & python $script play $Iso @options
+        if ($Headless) { $options += '--headless' }
+        if ($Scale) { $options += '--scale', "$Scale" }
+        if ($Aspect) { $options += '--aspect', $Aspect }
+        if ($FrameLimit) { $options += '--', '--frames', "$FrameLimit" }
+        & python $script $action $Iso @options
     }
     if ($LASTEXITCODE) { throw "Auto Modellista exited with code $LASTEXITCODE" }
 } finally {

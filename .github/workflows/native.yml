@@ -48,6 +48,14 @@ jobs:
           if ($LASTEXITCODE) { exit 1 }
           $work = Get-Item local/windows/SLES_511.91-* -ErrorAction Stop
           python -B tests/window_startup.py $work.FullName --disc "local/Window [QA]/test disc.iso"
+      - name: Windows clean installation, Play, repair and update
+        if: runner.os == 'Windows'
+        run: |
+          python -B scripts/windows/package.py --version 0.1.0 --out local/old
+          if ($LASTEXITCODE) { exit 1 }
+          python -B scripts/windows/package.py --version 0.1.1 --out local/new
+          if ($LASTEXITCODE) { exit 1 }
+          python -B tests/windows_entry.py local/old/AutoModellista.exe --update local/new/AutoModellista.exe --parent "$env:RUNNER_TEMP"
       - name: Build and verify the Finder app on Apple Silicon
         if: runner.os == 'macOS'
         run: |
