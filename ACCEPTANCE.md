@@ -56,7 +56,7 @@ See [validation](VALIDATION.md) for the private US disc route and
   - [x] Repair, relaunch and update without changing player data.
 - [ ] 10. Easy Setup: warm and drain EE/VU work, compatible cache identity, cold/warm runs, file locks, interrupted setup, missing cache entry, safe retry. Never touch the player card in setup.
   - [x] Wait for pending EE and VU compilation, including late arrivals. Cancel cleanly on normal exit.
-  - [ ] Private setup profile, content and build identity, validated completion record, safe recovery and lock.
+  - [x] Private setup profile, content and build identity, validated completion record, safe recovery and lock.
   - [ ] US and PAL warmup runs and repeat checks with a missing library, an interruption and preserved player files.
 - [ ] 11. Disc coverage: alternate layouts/revisions, custom loader, valid and malformed ZIP, asset source and cache invalidation.
   - [x] Both real discs; alternate revisions without address hooks; loader and ELF validation.
@@ -69,8 +69,13 @@ See [validation](VALIDATION.md) for the private US disc route and
 - [ ] 12. Remappable gamepad buttons, keyboard fallback, focus loss and reconnection, simultaneous input and updated control guide. Recheck both pad layouts and physical controller.
   - [ ] Persist controller remaps and reload them on return to the window. Keep menu access.
   - [ ] SIO2 checks for focus, release, simultaneous controls, keyboard fallback and reconnect on both layouts.
-  - [ ] Control guide and physical device check.
+  - [x] Update the in-game control guide and README.
+  - [ ] Physical device check (only the synthetic Xbox bus enumerated locally).
 - [ ] 13. F6 wheel calibration, split/combined and inverted axes, separate USB pedals, paddles, menus. Virtual matrix, race, reconnect and hardware results.
+  - [ ] Wire the common wheel input into the launcher, F6 wizard and guest pad protocol.
+  - [ ] Check the eight virtual layouts, saved calibration and hotplug behavior.
+  - [ ] Match steering, partial/full pedals, release and reconnect in both races.
+  - [ ] Record physical base, pedals and driver separately.
 - [ ] 14. Force feedback: trace USB, distinguish startup sweep, default off, mock motor limits/neutral/turn/pause/disconnect/exit. Verify physical output separately.
 - [ ] 15. Audit sibling fixes against this backend, including GPU queue, texture cache, reads, sprite batching, vector/field accuracy, audio startup, pause, frame timer, log shutdown and diagnostics. Reproduce relevant defects before porting fixes.
 - [ ] 16. Auto Scale and Low Spec: manual override, transitions, bounds, allocation/shader failure, startup and recovery on relaunch.
@@ -138,3 +143,4 @@ See [validation](VALIDATION.md) for the private US disc route and
 - 2026-12-23 — 10: US Linux Arcade cold/warm `prepare --test` passed 24/24 twice. Cold run verified 12 files (17 vector programs in five batches plus seven EE files), warm run verified the cache without rerunning the game. Verified that changing the LLVM-MinGW compiler DLL changes the identity even with identical `clang++.exe`.
 - 2026-12-23 — 10: Windows US, PAL and synthetic runners passed EE drain, classic/racing SIO2 and graphics controls (4/4 each). On the rebuilt synthetic runner, `3yj35l6_` passed lock, interruption, retry, warm reuse, matching stop, invalid completion record and unchanged player profile.
 - 2026-12-23 — 11: Windows portable Python, 10/10 disc parser checks, `disc_selection.py` passed with both private ISOs and the translator. Validated 1,094 US and 896 PAL AFS entries. Checked changed ELF, missing and malformed AFS, custom/ambiguous loaders, hook restrictions, CRC errors, truncated ZIP, asset-only changes, import repair, and regenerated a damaged same-size translation.
+- 2026-12-23 — 10: [Actions 4b9d540](https://github.com/PipeKnight/auto-modellista/actions/runs/51213543028): Windows 25/25, Linux 24/24 and arm64 24/24 including the Finder bundle. All three synthetic entry points passed first preparation and reuse. Also passed locally through the installed Windows form in `m6_qtgh5`.

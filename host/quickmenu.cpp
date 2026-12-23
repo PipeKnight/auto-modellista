@@ -342,8 +342,8 @@ bool Menu::select_at(int x, int y) {
 }
 
 void Menu::draw_keys(int window_width, int window_height, const Values &values, Picture &out) {
-    static const std::string kTitleText = "Change keys - the game waits", kHint = "Enter / click: change a key     Esc / Circle: back",
-                             kFixed = "Not usable: F1 F2 F3 F5 F8 F9 F10 F11 (program keys)", kCapture = "Press a key or mouse button... (Esc: cancel)";
+    static const std::string kTitleText = "Change keys - [gamepad] keyboard / mouse", kHint = "Enter / A / click: change     Esc / B: back",
+                             kFixed = "Menu controls stay fixed. Pad buttons swap places.", kCapture = "Press a key, mouse or pad button. Esc / Guide: cancel";
     key_rows_ = static_cast<int>(values.key_rows.size());
     fit();
     const int n = key_rows_, shown = std::min(n, kVisibleRows);
@@ -453,7 +453,7 @@ void Menu::draw_enhanced(int window_width, int window_height, const Values &v, P
                    "Presented FPS counts actual swap-chain presentations, not simulation steps."};
         break;
     case Section::controls:
-        lines = {"Show current keyboard mappings", "Change keyboard mappings"};
+        lines = {"Show current controls", "Change keyboard and gamepad buttons"};
         details = {"D-pad / left stick navigates; Cross accepts; Circle goes back.", "Game input is suppressed until menu buttons are released."};
         break;
     case Section::saves:

@@ -29,6 +29,7 @@ constexpr int kWheelUp = 1010, kWheelDown = 1011;
 
 struct Config {
     std::vector<int> inputs[ActionCount];
+    int pad[ActionCount];  // SDL digital button, -1 for no binding; independent of analog triggers
     int mouse_stick = 0;       // 0 the mouse moves no stick, 1 it pushes the left stick, 2 the right stick
     double mouse_speed = 1.0;  // 0.1 to 10
     int mouse_invert = 0;      // 0 none, 1 left-right, 2 up-down, 3 both
@@ -65,6 +66,8 @@ std::string with_inputs(const std::string &file_text, int action, const std::vec
 // `action` had. Returns false and a reason in `message` when the input belongs to the program. Otherwise `message` says what happened and
 // `changed` holds every action whose keys are different now (the one asked for first).
 bool assign_input(Config &config, int action, int input, std::vector<int> &changed, std::string &message);
+bool assign_pad(Config &config, int action, int button, std::vector<int> &changed, std::string &message);
+std::string with_pad(const std::string &text, const Config &config, int action);
 // The keys of the controller's buttons, roll and rage back to the defaults (the mouse and picture lines are not touched). `changed` as above.
 void restore_default_inputs(Config &config, std::vector<int> &changed);
 Config defaults();

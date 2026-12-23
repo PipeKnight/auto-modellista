@@ -25,11 +25,11 @@ constexpr Info kInfo[ActionCount] = {
     {"dpad_down", ""},
     {"dpad_left", ""},
     {"dpad_right", ""},
-    {"left_up", "left stick (walking): all the way in one direction; two keys make a diagonal"},
+    {"left_up", "left stick: steer with left and right"},
     {"left_down", ""},
     {"left_left", ""},
     {"left_right", ""},
-    {"right_up", "right stick (God of War II: the evade roll; most games: the camera)"},
+    {"right_up", "right stick"},
     {"right_down", ""},
     {"right_left", ""},
     {"right_right", ""},
@@ -45,8 +45,8 @@ constexpr Info kInfo[ActionCount] = {
     {"r3", ""},
     {"start", "Start and Select"},
     {"select", ""},
-    {"roll", "roll: while it is held, the walk keys push the right stick as well, which is God of War's evade roll"},
-    {"rage", "one key that presses L3 and R3 together (God of War's rage)"},
+    {"roll", "copy the left stick keys to the right stick"},
+    {"rage", "press L3 and R3 together"},
     {"help", "a key that shows the key card at once (none by default: F1 opens the quick menu, whose Keys entry shows the card)"},
     {"menu", "another key for the quick menu (none by default: F1 opens it; on a controller: hold Select, then press Start, or press the Guide button)"},
 };
@@ -175,6 +175,21 @@ bool is_reserved(int input) {
 
 Config defaults() {
     Config c;
+    std::fill_n(c.pad, ActionCount, -1);
+    c.pad[Cross] = SDL_CONTROLLER_BUTTON_A;
+    c.pad[Circle] = SDL_CONTROLLER_BUTTON_B;
+    c.pad[Square] = SDL_CONTROLLER_BUTTON_X;
+    c.pad[Triangle] = SDL_CONTROLLER_BUTTON_Y;
+    c.pad[L1] = SDL_CONTROLLER_BUTTON_LEFTSHOULDER;
+    c.pad[R1] = SDL_CONTROLLER_BUTTON_RIGHTSHOULDER;
+    c.pad[L3] = SDL_CONTROLLER_BUTTON_LEFTSTICK;
+    c.pad[R3] = SDL_CONTROLLER_BUTTON_RIGHTSTICK;
+    c.pad[Select] = SDL_CONTROLLER_BUTTON_BACK;
+    c.pad[Start] = SDL_CONTROLLER_BUTTON_START;
+    c.pad[DpadUp] = SDL_CONTROLLER_BUTTON_DPAD_UP;
+    c.pad[DpadDown] = SDL_CONTROLLER_BUTTON_DPAD_DOWN;
+    c.pad[DpadLeft] = SDL_CONTROLLER_BUTTON_DPAD_LEFT;
+    c.pad[DpadRight] = SDL_CONTROLLER_BUTTON_DPAD_RIGHT;
     const auto set = [&](Action a, std::vector<int> inputs) { c.inputs[a] = std::move(inputs); };
     set(DpadUp, {SDL_SCANCODE_UP}), set(DpadDown, {SDL_SCANCODE_DOWN}), set(DpadLeft, {SDL_SCANCODE_LEFT}), set(DpadRight, {SDL_SCANCODE_RIGHT});
     set(LeftUp, {}), set(LeftDown, {}), set(LeftLeft, {SDL_SCANCODE_A}), set(LeftRight, {SDL_SCANCODE_D});
@@ -219,6 +234,15 @@ std::string input_name(int input) {
     return "key " + std::to_string(input);
 }
 
+static bool digital(int a) {
+    return (a >= DpadUp && a <= DpadRight) || (a >= Cross && a <= Select);
+}
+
+static std::string pad_name(int button) {
+    if (button < 0) return "none";
+    return SDL_GameControllerGetStringForButton(static_cast<SDL_GameControllerButton>(button));
+}
+
 void parse(const std::string &text, Config &config, std::vector<std::string> &problems) {
     std::map<std::string, int> actions;
     for (int a = 0; a < ActionCount; ++a) actions[kInfo[a].name] = a;
@@ -245,6 +269,15 @@ void parse(const std::string &text, Config &config, std::vector<std::string> &pr
         std::string name_with_underscore;
         for (char c : trim(line.substr(0, eq))) name_with_underscore += c == ' ' || c == '-' ? '_' : static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
         const std::string value = trim(line.substr(eq + 1));
+        if (name_with_underscore.starts_with("pad_")) {
+            const auto row = actions.find(name_with_underscore.substr(4));
+            const std::string word = squash(value);
+            const int button = SDL_GameControllerGetButtonFromString(word.c_str());
+            if (row == actions.end() || !digital(row->second) || button == SDL_CONTROLLER_BUTTON_GUIDE ||
+                (button < 0 && word != "none")) bad("invalid controller binding, ignored");
+            else config.pad[row->second] = button;
+            continue;
+        }
         if (name == "mousestick") {
             const std::string v = squash(value);
             if (v == "off" || v == "no" || v == "none" || v == "0") config.mouse_stick = 0;
@@ -371,6 +404,10 @@ std::string default_file_text() {
         if (kInfo[a].comment[0]) t += std::string(a ? "\n" : "") + "# " + kInfo[a].comment + "\n";
         t += std::string(kInfo[a].name) + std::string(12 - std::min<std::size_t>(11, std::strlen(kInfo[a].name)), ' ') + "= " + list(c, a) + "\n";
     }
+    t += "\n# Gamepad buttons (SDL names, or none). F1 > Change keys swaps buttons.\n"
+         "# Back + Start and Back + left stick always use the physical buttons.\n";
+    for (int a = 0; a < ActionCount; ++a)
+        if (digital(a)) t += "pad_" + std::string(action_name(a)) + " = " + pad_name(c.pad[a]) + "\n";
     t +=
         "\n# The mouse can also push a stick (off, left or right). Off: the mouse only clicks. On: the pointer is locked in the window\n"
         "# and moving the mouse pushes that stick; mouse_speed is how far (1 is a good start). mouse_invert turns a direction\n"
@@ -406,9 +443,9 @@ std::string card_text(const Config &c, bool auto_modellista_pal) {
     if (auto_modellista_pal) {
         std::string t =
             "RACING CONTROLS\n"
-            "Action | PS2 control | Keyboard\n";
+            "Action | PS2 control | Keyboard | Gamepad button\n";
         const auto line = [&](const char *action, const char *button, int binding) {
-            t += std::string(action) + " | " + button + " | " + list(c, binding) + "\n";
+            t += std::string(action) + " | " + button + " | " + list(c, binding) + " | " + pad_name(c.pad[binding]) + "\n";
         };
         t += "Steering | Left stick / D-pad\n";
         t += "  Stick U/L/D/R | " + list(c, LeftUp) + " / " + list(c, LeftLeft) + " / " + list(c, LeftDown) + " / " + list(c, LeftRight) + "\n";
@@ -424,6 +461,9 @@ std::string card_text(const Config &c, bool auto_modellista_pal) {
         line("Horn", "L3", L3);
         line("Pause", "Start", Start);
         t +=
+            "LT / RT: L2 / R2. Racing layout: brake / gas.\n"
+            "Hold R3 before a racing trigger for L2 / R2.\n"
+            "Back + Start: menu. Back + left stick: settings.\n"
             "\nENHANCED SHORTCUTS\n"
             "F1  Quick menu\n"
             "F3  Performance statistics\n"
@@ -468,11 +508,39 @@ const char *action_label(int action) {
     static const char *const labels[kChangeableCount] = {
         "D-pad Up", "D-pad Down", "D-pad Left", "D-pad Right", "Left stick Up", "Left stick Down", "Left stick Left", "Left stick Right",
         "Right stick Up", "Right stick Down", "Right stick Left", "Right stick Right", "Cross", "Circle", "Square", "Triangle",
-        "L1", "R1", "L2", "R2", "L3", "R3", "Start", "Select", "Roll", "Rage (L3 + R3)"};
+        "L1", "R1", "L2", "R2", "L3", "R3", "Start", "Select", "Copy stick", "L3 + R3"};
     return action >= 0 && action < kChangeableCount ? labels[action] : action_name(action);
 }
 
-std::string keys_text(const Config &config, int action) { return list(config, action); }
+std::string keys_text(const Config &config, int action) {
+    return (digital(action) ? "[" + pad_name(config.pad[action]) + "] " : "") + list(config, action);
+}
+
+std::string with_pad(const std::string &text, const Config &config, int action) {
+    if (!digital(action)) return text;
+    const std::string name = "pad_" + std::string(action_name(action));
+    return with_line(text, squash(name), name + " = " + pad_name(config.pad[action]));
+}
+
+bool assign_pad(Config &config, int action, int button, std::vector<int> &changed, std::string &message) {
+    changed.clear();
+    if (!digital(action) || button < 0 || button >= SDL_CONTROLLER_BUTTON_MAX || button == SDL_CONTROLLER_BUTTON_GUIDE) {
+        message = "Select a PS2 button to remap the controller.";
+        return false;
+    }
+    const int old = config.pad[action];
+    if (old != button) {
+        for (int a = 0; a < ActionCount; ++a) {
+            if (config.pad[a] != button) continue;
+            config.pad[a] = old;
+            changed.push_back(a);
+        }
+        config.pad[action] = button;
+        changed.push_back(action);
+    }
+    message = std::string(action_label(action)) + " now has pad " + pad_name(button) + ".";
+    return true;
+}
 
 namespace {
 
@@ -535,8 +603,9 @@ void restore_default_inputs(Config &config, std::vector<int> &changed) {
     changed.clear();
     const Config d = defaults();
     for (int a = 0; a < kChangeableCount; ++a) {
-        if (config.inputs[a] == d.inputs[a]) continue;
+        if (config.inputs[a] == d.inputs[a] && config.pad[a] == d.pad[a]) continue;
         config.inputs[a] = d.inputs[a];
+        config.pad[a] = d.pad[a];
         changed.push_back(a);
     }
 }

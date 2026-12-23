@@ -75,18 +75,15 @@ enum Button : std::uint16_t {
 };
 
 struct PadBinding {
-    SDL_GameControllerButton button;
+    keymap::Action action;
     std::uint16_t mask;
 };
 
 constexpr PadBinding kPadButtons[] = {
-    {SDL_CONTROLLER_BUTTON_A, kCross},          {SDL_CONTROLLER_BUTTON_B, kCircle},
-    {SDL_CONTROLLER_BUTTON_X, kSquare},         {SDL_CONTROLLER_BUTTON_Y, kTriangle},
-    {SDL_CONTROLLER_BUTTON_LEFTSHOULDER, kL1},  {SDL_CONTROLLER_BUTTON_RIGHTSHOULDER, kR1},
-    {SDL_CONTROLLER_BUTTON_LEFTSTICK, kL3},     {SDL_CONTROLLER_BUTTON_RIGHTSTICK, kR3},
-    {SDL_CONTROLLER_BUTTON_BACK, kSelect},      {SDL_CONTROLLER_BUTTON_START, kStart},
-    {SDL_CONTROLLER_BUTTON_DPAD_UP, kUp},       {SDL_CONTROLLER_BUTTON_DPAD_DOWN, kDown},
-    {SDL_CONTROLLER_BUTTON_DPAD_LEFT, kLeft},   {SDL_CONTROLLER_BUTTON_DPAD_RIGHT, kRight},
+    {keymap::Cross, kCross}, {keymap::Circle, kCircle}, {keymap::Square, kSquare}, {keymap::Triangle, kTriangle},
+    {keymap::L1, kL1}, {keymap::R1, kR1}, {keymap::L2, kL2}, {keymap::R2, kR2},
+    {keymap::L3, kL3}, {keymap::R3, kR3}, {keymap::Start, kStart}, {keymap::Select, kSelect},
+    {keymap::DpadUp, kUp}, {keymap::DpadDown, kDown}, {keymap::DpadLeft, kLeft}, {keymap::DpadRight, kRight},
 };
 
 SDL_Window *g_window = nullptr;
@@ -160,6 +157,7 @@ SDL_Texture *g_menu_texture = nullptr;  // the panel for the SDL renderer (PS2_S
 int g_menu_texture_w = 0, g_menu_texture_h = 0;
 Uint32 g_menu_opened_ticks = 0;
 bool g_block_input[2] = {};
+bool g_focus_lost = false;
 int g_stick_step[2] = {};  // the left stick moving the highlight: -1 up, 1 down, 0 near the middle
 // The inner resolution (PS2_SCALE): the one of this run, and the one keys.ini holds for the next start (the menu changes that one).
 int g_scale_now = 1, g_scale_next = 1;
@@ -754,7 +752,6 @@ void mouse_stick_value(std::uint8_t &x, std::uint8_t &y) {
 
 // the keyboard and the mouse as the first controller
 void read_keyboard(std::uint16_t &pressed, std::uint8_t &lx, std::uint8_t &ly, std::uint8_t &rx, std::uint8_t &ry) {
-    static const std::uint16_t kDpad[] = {kUp, kDown, kLeft, kRight};
     const Uint8 *keys = SDL_GetKeyboardState(nullptr);
     // mouse buttons only count while the window is the one in front (a click on another window is not for the game)
     const bool focus = !g_window || (SDL_GetWindowFlags(g_window) & SDL_WINDOW_INPUT_FOCUS);
@@ -777,17 +774,7 @@ void read_keyboard(std::uint16_t &pressed, std::uint8_t &lx, std::uint8_t &ly, s
             if (down(input)) return true;
         return false;
     };
-    for (int i = 0; i < 4; ++i)
-        if (any(keymap::DpadUp + i)) pressed |= kDpad[i];
-    static const struct {
-        int action;
-        std::uint16_t mask;
-    } kButtons[] = {
-        {keymap::Cross, kCross}, {keymap::Circle, kCircle}, {keymap::Square, kSquare}, {keymap::Triangle, kTriangle},
-        {keymap::L1, kL1},       {keymap::R1, kR1},         {keymap::L2, kL2},         {keymap::R2, kR2},
-        {keymap::L3, kL3},       {keymap::R3, kR3},         {keymap::Start, kStart},   {keymap::Select, kSelect},
-    };
-    for (const auto &b : kButtons)
+    for (const auto &b : kPadButtons)
         if (any(b.action)) pressed |= b.mask;
     if (any(keymap::Rage)) pressed |= kL3 | kR3;
     // two opposite keys together cancel each other
@@ -834,29 +821,32 @@ void poll_port(int port) {
     std::uint16_t pressed = 0;
     std::uint8_t l2 = 0xFF, r2 = 0xFF;
     std::uint8_t lx = 0x80, ly = 0x80, rx = 0x80, ry = 0x80;
-    if (port == 0) read_keyboard(pressed, lx, ly, rx, ry);
-    if (pad) {
-        for (const PadBinding &b : kPadButtons)
-            if (b.button != SDL_CONTROLLER_BUTTON_BACK && SDL_GameControllerGetButton(pad, b.button)) pressed |= b.mask;
+    static Uint32 select_since[2] = {}, select_tap_until[2] = {};
+    static bool select_combo[2] = {};
+    if (port == 0 && !g_focus_lost) read_keyboard(pressed, lx, ly, rx, ry);
+    if (pad && !g_focus_lost) {
         // Select, then Start opens the quick menu, and the game must get neither. So the game gets this Select late: once it has been
         // held for 300 ms without Start, or as a short press when it is let go without Start. (Start first and then Select would
         // already have reached the game: the way is Select first.) A Select of the keyboard (Tab) is not held back.
-        static Uint32 select_since[2] = {}, select_tap_until[2] = {};
-        static bool select_combo[2] = {};
         const bool sel = SDL_GameControllerGetButton(pad, SDL_CONTROLLER_BUTTON_BACK), st = SDL_GameControllerGetButton(pad, SDL_CONTROLLER_BUTTON_START);
         const Uint32 now = SDL_GetTicks();
         bool select_to_game = false;
         if (sel) {
             if (!select_since[port]) select_since[port] = now ? now : 1;
-            if (st) select_combo[port] = true;
+            if (st || SDL_GameControllerGetButton(pad, SDL_CONTROLLER_BUTTON_LEFTSTICK) || g_menu.is_open() || g_block_input[port])
+                select_combo[port] = true;
             select_to_game = !select_combo[port] && now - select_since[port] >= 300;
         } else {
             if (select_since[port] && !select_combo[port]) select_tap_until[port] = now + 80;
             select_since[port] = 0;
             select_combo[port] = false;
         }
-        if (select_to_game || static_cast<Sint32>(select_tap_until[port] - now) > 0) pressed |= kSelect;
-        if (sel && st) pressed &= ~kStart;
+        const bool back = select_to_game || static_cast<Sint32>(select_tap_until[port] - now) > 0;
+        for (const PadBinding &b : kPadButtons) {
+            const auto button = static_cast<SDL_GameControllerButton>(g_keys.pad[b.action]);
+            if (button == SDL_CONTROLLER_BUTTON_INVALID || (sel && button == SDL_CONTROLLER_BUTTON_START)) continue;
+            if (button == SDL_CONTROLLER_BUTTON_BACK ? back : SDL_GameControllerGetButton(pad, button)) pressed |= b.mask;
+        }
         // Hold R3 for the original L2/R2 actions. Releasing R3 first must
         // never turn a camera change into an accelerator press.
         const auto trigger = [&](SDL_GameControllerAxis a, std::uint16_t &bit, std::uint8_t &pressure) {
@@ -888,14 +878,18 @@ void poll_port(int port) {
         }
         stick(pad, SDL_CONTROLLER_AXIS_RIGHTX, SDL_CONTROLLER_AXIS_RIGHTY, rx, ry);
     }
-    if (!pad || g_menu.is_open()) {
+    if (!pad || g_focus_lost || g_menu.is_open()) {
         steering[port] = {};
         previous[port] = 0;
-        if (!pad) alternate[port][0] = alternate[port][1] = false;
+        if (!pad || g_focus_lost) {
+            alternate[port][0] = alternate[port][1] = false;
+            select_since[port] = select_tap_until[port] = 0;
+            select_combo[port] = false;
+        }
     }
-    if (g_menu.is_open()) g_block_input[port] = true;
+    if (g_menu.is_open() || g_focus_lost) g_block_input[port] = true;
     if (g_block_input[port]) {
-        if (!pressed) g_block_input[port] = false;  // all let go: from the next pass on the game gets this port again
+        if (!pressed && !g_focus_lost && !g_menu.is_open()) g_block_input[port] = false;
         pressed = 0;
         lx = ly = rx = ry = 0x80;
         l2 = r2 = 0xFF;
@@ -1133,12 +1127,15 @@ void set_notice(const std::string &text) {
 }
 
 // the lines of keys.ini for these buttons, written with the keys now in force (comments and every other line stay as they are)
-void write_key_lines(const std::vector<int> &actions) {
+void write_key_lines(const std::vector<int> &actions, bool pad = false, bool reset = false) {
     if (actions.empty()) return;
     rewrite_keys_file(
         [&](const std::string &text) {
             std::string out = text;
-            for (int a : actions) out = keymap::with_inputs(out, a, g_keys.inputs[a]);
+            for (int a : actions) {
+                if (!pad || reset) out = keymap::with_inputs(out, a, g_keys.inputs[a]);
+                if (pad || reset) out = keymap::with_pad(out, g_keys, a);
+            }
             return out;
         },
         "new keys");
@@ -1156,8 +1153,7 @@ int mouse_input(Uint8 button) {
     }
 }
 
-// The keys page waits for a key: the next key or mouse button (wheel too) is the highlighted button's new key. Esc or a controller button
-// cancels. Always true for the events that belong to input (nothing reaches the game).
+// Keyboard/mouse and controller capture change independent bindings.
 bool capture_event(const SDL_Event &e) {
     int input = 0;
     switch (e.type) {
@@ -1173,11 +1169,19 @@ bool capture_event(const SDL_Event &e) {
         break;
     case SDL_MOUSEBUTTONDOWN: input = mouse_input(e.button.button); break;
     case SDL_MOUSEWHEEL: input = e.wheel.y > 0 ? keymap::kWheelUp : e.wheel.y < 0 ? keymap::kWheelDown : 0; break;
-    case SDL_CONTROLLERBUTTONDOWN:
-        g_menu.stop_capture();
-        g_key_note = "Nothing changed.";
+    case SDL_CONTROLLERBUTTONDOWN: {
+        std::vector<int> changed;
+        if (e.cbutton.button == SDL_CONTROLLER_BUTTON_GUIDE) {
+            g_menu.stop_capture();
+            g_key_note = "Nothing changed.";
+        } else if (keymap::assign_pad(g_keys, g_menu.key_row(), e.cbutton.button, changed, g_key_note)) {
+            g_menu.stop_capture();
+            write_key_lines(changed, true);
+            std::fprintf(stderr, "[menu] controls: %s\n", g_key_note.c_str());
+        }
         menu_paint();
         return true;
+    }
     case SDL_KEYUP: case SDL_MOUSEBUTTONUP: case SDL_MOUSEMOTION: case SDL_CONTROLLERBUTTONUP: case SDL_CONTROLLERAXISMOTION: return true;
     default: return false;
     }
@@ -1399,7 +1403,7 @@ void menu_command(quickmenu::Command c, int step) {
     case Command::key_defaults: {
         std::vector<int> changed;
         keymap::restore_default_inputs(g_keys, changed);
-        write_key_lines(changed);
+        write_key_lines(changed, false, true);
         g_key_note = changed.empty() ? "These are the default keys already." : "The default keys are back.";
         std::fprintf(stderr, "[menu] the default keys are back (%zu button%s changed)\n", changed.size(), changed.size() == 1 ? "" : "s");
         break;
@@ -1624,6 +1628,9 @@ void poll() {
             ps2::halt("window closed");
             close_menu("the window was closed");  // a game that waits for the menu must go on to see the halt
         }
+        if (g_focus_lost && (e.type == SDL_KEYDOWN || e.type == SDL_CONTROLLERBUTTONDOWN ||
+            e.type == SDL_CONTROLLERAXISMOTION || e.type == SDL_MOUSEMOTION || e.type == SDL_MOUSEWHEEL ||
+            e.type == SDL_MOUSEBUTTONDOWN)) continue;
         if (menu_event(e)) continue;
         if (e.type == SDL_KEYDOWN && e.key.keysym.scancode == SDL_SCANCODE_F11 && !e.key.repeat) toggle_fullscreen();
         // F1 the quick menu (menu_event), F5 quick save, F8 quick load, F9 "something is wrong here" (the game's own buttons: keys.ini,
@@ -1650,7 +1657,13 @@ void poll() {
         if (e.type == SDL_WINDOWEVENT && (e.window.event == SDL_WINDOWEVENT_SIZE_CHANGED || e.window.event == SDL_WINDOWEVENT_EXPOSED) && g_overlay_on)
             menu_paint();  // the panel for the new size
         if (e.type == SDL_WINDOWEVENT && (e.window.event == SDL_WINDOWEVENT_FOCUS_GAINED || e.window.event == SDL_WINDOWEVENT_FOCUS_LOST)) {
-            if (e.window.event == SDL_WINDOWEVENT_FOCUS_GAINED) {
+            g_focus_lost = e.window.event == SDL_WINDOWEVENT_FOCUS_LOST;
+            if (g_focus_lost) {
+                g_wheel_up_until = g_wheel_down_until = 0;
+                g_block_input[0] = g_block_input[1] = true;
+                for (auto *pad : g_pads)
+                    if (pad) SDL_GameControllerRumble(pad, 0, 0, 0);
+            } else {
                 g_focus_gained_ticks = SDL_GetTicks();
                 reload_keys_if_changed();
             }

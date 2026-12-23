@@ -84,6 +84,16 @@ while you play.
   `--progressive` smooths steering; the US player-one curve also uses road speed.
 - W/S accelerate and brake, A/D steer, Space handbrake, C camera, arrows
   navigate, Enter confirms and Esc pauses. `--mouse` uses a separate key file.
+- Press **F1 → Change keys**, highlight a PS2 button, press Enter or the
+  lower face button, then press the desired gamepad button. The two gamepad
+  assignments swap; keyboard and mouse controls stay available. Esc or Guide
+  cancels capture. **Put back the default keys** restores both sets. Menu
+  controls always use the physical buttons: Back + Start opens the menu,
+  Back + left stick opens graphics, A accepts and B goes back.
+- The game saves bindings to `keys.ini` (`keys-mouse.ini` with `--mouse`).
+  To edit by hand, use SDL button names, e.g. `pad_cross = x` and
+  `pad_square = a`. Use `none` to remove a digital binding. Return to the
+  window to reload. Analog triggers still follow the selected layout.
 - F1 quick menu, F3 performance, F5/F8 quick save/load, F10 graphics, F11
   fullscreen. F2 cycles picture styles. On a controller hold Select and press
   L3 to open graphics; use the shoulder buttons for tabs and the D-pad to

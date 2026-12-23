@@ -11,6 +11,7 @@
 #include "ps2/am_pedals.hpp"
 #include "ps2/system.hpp"
 #include "window.hpp"
+#include "keymap.hpp"
 #include "enhanced_settings.hpp"
 
 #include <SDL.h>
@@ -141,6 +142,62 @@ void axis(int n, SDL_GameControllerAxis a, int value) {
 
 // a trigger value as the game controller layer gives it (0..32767) set on the virtual joystick's whole range
 void trigger(int n, SDL_GameControllerAxis a, int value) { axis(n, a, std::min(value * 2 - 32768, 32767)); }
+
+void remap_controls(bool racing) {
+    const auto tap = [](SDL_GameControllerButton control) {
+        button(0, control, true);
+        button(0, control, false);
+    };
+    const auto focus = [](bool on) {
+        SDL_Event e{};
+        e.type = SDL_WINDOWEVENT;
+        e.window.event = on ? SDL_WINDOWEVENT_FOCUS_GAINED : SDL_WINDOWEVENT_FOCUS_LOST;
+        SDL_PushEvent(&e);
+        pump();
+    };
+    tap(SDL_CONTROLLER_BUTTON_GUIDE);
+    tap(SDL_CONTROLLER_BUTTON_DPAD_UP);
+    tap(SDL_CONTROLLER_BUTTON_DPAD_UP);
+    tap(SDL_CONTROLLER_BUTTON_A);  // Change keys
+    for (int i = 0; i < keymap::Cross; ++i) tap(SDL_CONTROLLER_BUTTON_DPAD_DOWN);
+    tap(SDL_CONTROLLER_BUTTON_A);
+    tap(SDL_CONTROLLER_BUTTON_X);
+    tap(SDL_CONTROLLER_BUTTON_B);  // main page
+    tap(SDL_CONTROLLER_BUTTON_START);
+    button(0, SDL_CONTROLLER_BUTTON_X, true);
+    check(buttons(poll_state(0)) == 0x4000 && poll_state(0)[15] == 255, "F1 gamepad capture: X now accelerates");
+    button(0, SDL_CONTROLLER_BUTTON_A, true);
+    check(buttons(poll_state(0)) == 0xc000 && poll_state(0)[16] == 255, "A swaps to brake; both buttons held");
+    trigger(0, SDL_CONTROLLER_AXIS_TRIGGERRIGHT, 8192);
+    axis(0, SDL_CONTROLLER_AXIS_LEFTX, -32768);
+    focus(false);
+    const auto lost = poll_state(0);
+    check(!buttons(lost) && !lost[15] && !lost[16] && !lost[20] && lost[7] == 128, "focus loss releases buttons, pressures and steering");
+    tap(SDL_CONTROLLER_BUTTON_GUIDE);
+    focus(true);
+    check(!buttons(poll_state(0)), "controls held on return stay blocked");
+    trigger(0, SDL_CONTROLLER_AXIS_TRIGGERRIGHT, 0);
+    axis(0, SDL_CONTROLLER_AXIS_LEFTX, 0);
+    button(0, SDL_CONTROLLER_BUTTON_A, false);
+    button(0, SDL_CONTROLLER_BUTTON_X, false);
+    trigger(0, SDL_CONTROLLER_AXIS_TRIGGERRIGHT, 8192);
+    check(std::abs(poll_state(0)[racing ? 15 : 20] - 64) <= 1, "analog trigger pressure survives remap and refocus");
+    button(0, SDL_CONTROLLER_BUTTON_X, true);
+    check(poll_state(0)[15] == 255, "remapped digital override with partial trigger");
+    unplug(0);
+    pump();
+    check(!buttons(poll_state(0)), "disconnect clears held remapped controls");
+    plug(0);
+    pump();
+    button(0, SDL_CONTROLLER_BUTTON_A, true);
+    check(buttons(poll_state(0)) == 0x8000, "button swap survives reconnect");
+    button(0, SDL_CONTROLLER_BUTTON_A, false);
+    button(0, SDL_CONTROLLER_BUTTON_BACK, true);
+    tap(SDL_CONTROLLER_BUTTON_START);
+    button(0, SDL_CONTROLLER_BUTTON_BACK, false);
+    tap(SDL_CONTROLLER_BUTTON_A);
+    check(!buttons(poll_state(0)), "physical menu chord and resume do not leak a remapped button");
+}
 
 void graphics_controls() {
     const auto key = [](SDL_Scancode code) {
@@ -494,6 +551,7 @@ int main(int argc, char **argv) {
         check(buttons(poll_state(0)) == 0 && poll_state(0)[1] == 0x79, "port 1 is not disturbed");
     }
 
+    remap_controls(racing);
     unplug(0);
     pump();
     std::printf("pad test: %d checks, %d failed\n", g_checks, g_failed);

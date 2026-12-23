@@ -67,6 +67,27 @@ def main():
     if "fullscreen = on" not in ini.read_text():
         raise ValueError("A command-line override changed the saved preference")
     print("PASS saved fullscreen on/off, controller toggles and overrides", flush=True)
+    keys = root / "keys.ini"
+    keys.write_text("# preserve this line\ncross = W\n")
+    # Open Change keys and assign X to Cross. The script clock keeps
+    # advancing while the emulation is held in the quick menu.
+    steps = ["0 plug 0", "2 key 0 F1 1", "9 key 0 Up 1", "15 key 0 Up 1", "21 button 0 a 2"]
+    steps.extend(f"{30 + 5*i} key 0 Down 1" for i in range(12))
+    steps.extend(["95 button 0 a 3", "107 button 0 x 3", "125 key 0 F1 2"])
+    script.write_text("\n".join(steps) + "\n")
+    log = launch("remap", "--window", PS2_KEYS=str(keys), PS2_PAD_SCRIPT=str(script))
+    saved = keys.read_text()
+    if "Cross now has pad x" not in log or any(line not in saved for line in
+            ("# preserve this line", "cross = W", "pad_cross = x", "pad_square = a")):
+        raise ValueError(f"Remap did not persist: {root}")
+    script.write_text("0 plug 0\n2 button 0 a 5\n2 key 0 W 8\n5 unplug 0\n11 plug 0\n12 button 0 x 2\n")
+    log = launch("reconnect", "--window", PS2_KEYS=str(keys), PS2_PAD_SCRIPT=str(script), PS2_PAD_LOG="1")
+    for marker in ("buttons C000 cross square", "unplugged from port 1", "buttons 4000 cross",
+                   "buttons 0000 none", "buttons 4000 cross"):
+        if marker not in log:
+            raise ValueError(f"Missing {marker} in {root}/reconnect.log")
+        log = log.split(marker, 1)[1]
+    print("PASS gamepad capture, file preservation, keyboard fallback and reconnect", flush=True)
     if not args.dx12:
         return
     if am.HOST != "windows":

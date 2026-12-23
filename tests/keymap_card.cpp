@@ -38,5 +38,25 @@ int main() {
     const std::string generic = keymap::card_text(config);
     check(has(generic, "Roll (evade)"), "generic card remains unchanged");
 
+    std::string text = keymap::default_file_text() + "# user note\n";
+    std::vector<std::string> problems;
+    std::vector<int> changed;
+    std::string message;
+    check(keymap::assign_pad(config, keymap::Cross, SDL_CONTROLLER_BUTTON_X, changed, message) && changed.size() == 2,
+          "pad X assigned to Cross swaps the displaced action");
+    for (int a : changed) text = keymap::with_pad(text, config, a);
+    auto loaded = keymap::defaults();
+    keymap::parse(text, loaded, problems);
+    check(problems.empty() && loaded.pad[keymap::Cross] == SDL_CONTROLLER_BUTTON_X &&
+          loaded.pad[keymap::Square] == SDL_CONTROLLER_BUTTON_A && has(text, "# user note"),
+          "controller remap round trips without replacing other lines");
+    check(loaded.inputs[keymap::Cross] == keymap::defaults().inputs[keymap::Cross] &&
+          has(keymap::card_text(loaded, true), "Keypad Enter | x"), "changed pad leaves keyboard bindings intact and updates the card");
+    keymap::parse("pad_cross = guide\npad_start = bogus\npad_left_up = x\n", loaded, problems);
+    check(problems.size() == 3 && loaded.pad[keymap::Cross] == SDL_CONTROLLER_BUTTON_X,
+          "invalid or reserved bindings do not displace a valid mapping");
+    keymap::restore_default_inputs(loaded, changed);
+    check(loaded.pad[keymap::Cross] == SDL_CONTROLLER_BUTTON_A && loaded.pad[keymap::Square] == SDL_CONTROLLER_BUTTON_X,
+          "reset restores default pad buttons");
     return failures ? 1 : 0;
 }
