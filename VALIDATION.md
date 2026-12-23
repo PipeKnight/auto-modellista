@@ -1583,8 +1583,8 @@ framework symlinks. The validator rejected mismatched outer and inner
 profiles, lost executable permission, a flattened framework link,
 duplicate names, an extra root entry and a wrong app version. The
 five existing Windows and Linux receipt entries still verified. This
-checks the packaging format only. The new signed seven-package set and
-native macOS ZIP launch still require Actions.
+checks the packaging format only. See the [public candidate](#public-candidate-57d3e5a)
+for the subsequent native macOS ZIP and DMG checks.
 
 ### Alpha 0.1.3 package evidence
 
@@ -1627,6 +1627,34 @@ All 38 existing saves and state files matched the pre-upgrade snapshot.
 Compared with `installed-42aOYy`, the clock differed and two releases
 shifted by one frame (1287 → 1288 and 4841 → 4840); the exact F8
 comparison is within the new run.
+
+Linux `test-XSvEzBko` and `race-azj0T7VZ` used the extracted AppImage
+from the same GitHub artifact, with the local US disc in the isolated
+RecompLauncher beta.70 library. The short run matched 310 / 1,525,678,116.
+Suzuka reached 5010 / 24,627,121,560 cycles and 110.807 km/h. F5/F8
+took 180/227 ms. Both checkpoints, 120 telemetry updates and 24,000
+stereo frames repeated exactly. All 7,317,504 device frames matched
+the recorded output. No underruns, dropped samples or dropped pictures.
+Vulkan llvmpipe took 159.13 seconds for 83.98 seconds of game sound.
+The runner, settings, receipt and all 26 cache digests matched, and
+the original test library configuration was restored byte for byte.
+
+Mac job `158410352263` passed 49/49 tests, synthetic Metal launch and
+all five scale/rollback tests. Both the extracted ZIP and mounted DMG
+passed packaged setup, reuse, F5/F8 and backup restore. Downloaded Mac
+artifact `17641373150` matched its GitHub digest. Independent extraction
+in `public-9UFoqn34` confirmed the same 329 files and four framework
+links in both packages, excluding the DMG's Applications shortcut.
+
+| Platform receipt file | Bytes | SHA-256 |
+|---|---:|---|
+| AutoModellista-Setup.exe | 1,218,048 | `c5088cacccc83f159270e753b3e21fb718d01abd5306e0928162106d22247b70` |
+| AutoModellista-v0.1.3-Linux-x64.AppImage | 2,025,976 | `fda4624cc296d04c0676c79313be89dde5b1bcc4b2aa60bff83e0050d4ea7fe1` |
+| AutoModellista-v0.1.3-Linux-x64.tar.gz | 1,082,341 | `69bd27c0f2757631d1daaa552f90c0a5d41f82cbeb003f81bb77accfa75cbdf9` |
+| AutoModellista-v0.1.3-Windows-x64.zip | 1,180,491 | `7987d36ae15bf237c958c1736d1831b1a933621076d1f6b1d55d7043641ca712` |
+| AutoModellista-v0.1.3-macOS-arm64.dmg | 16,620,086 | `43588e2597743c392e177e3a4f6933165fd670e087b46ca761ed5120893370fc` |
+| AutoModellista-v0.1.3-macOS-arm64.zip | 14,052,542 | `1ccc138c2907922ceb1e7e736f40686deb2c84c0d42ac684bd652e0a8c0d7e11` |
+| AutoModellista.exe | 1,209,344 | `c6d3d390f87fa81a444ec0080eef050bc1d9e2ca4ed848da44472256927dafc3` |
 
 #### Earlier private draft `a475df0`
 
