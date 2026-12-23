@@ -51,6 +51,23 @@ grep -F '[window] presenting through SDL' "$window" || {
     tail -30 "$AM_WORK_DIR/window-build.log" "$window"; exit 1;
 }
 grep 'stopped after 3 frames, .*frame limit reached' "$window"
+# A software Cocoa window does not verify the Metal layer. Test it when
+# the host exposes a device; a failed probe is not a reason to skip.
+devices=$(xcrun swift -e 'import Metal; print(MTLCopyAllDevices().count)')
+if [[ $devices == 0 ]]; then
+    echo "SKIP Metal: MTLCopyAllDevices returned no devices"
+else
+    [[ $devices =~ ^[1-9][0-9]*$ ]]
+    metal="$AM_WORK_DIR/metal.log"
+    open -n -W --env "AM_WORK_DIR=$AM_WORK_DIR" --env PS2_GS=gpu \
+        --env SDL_AUDIODRIVER=dummy --stderr "$metal" --stdout "$AM_WORK_DIR/metal-build.log" "$app" \
+        --args play "$AM_WORK_DIR/test disc.iso" --windowed --scale 1 -- --no-record --frames 3
+    grep -E '^\[gpu\] .* on Metal$' "$metal"
+    grep -F '[window] presenting through WebGPU' "$metal"
+    grep -F 'stopped after 3 frames, 17694726 cycles: frame limit reached' "$metal"
+    grep -F '[window] closed' "$metal"
+    echo "PASS synthetic Metal launch ($devices devices)"
+fi
 codesign --verify --deep --strict "$app"
 test ! -e "$app/Contents/Resources/source/local"
 echo "PASS packaged launcher, invalid disc, local arm64 preparation, SDL, ISO/ZIP boot, runner reuse and bundle integrity"

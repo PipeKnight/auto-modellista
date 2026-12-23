@@ -22,6 +22,7 @@ See [validation](VALIDATION.md) for the private US disc route and
 - [x] 03. PAL: optional 480p/60 Hz patch with exact revision guards. Selector, 50/60 Hz, camera, [race HUD](VALIDATION.md#pal-race-replay), native card and F5/F8 checked on SLES-51191.
 - [ ] 04. Apple Silicon: Finder `.app` with SDL dependencies and user-local preparation. Verify on a Mac with a disc; keep compiled game code private.
   - [x] Ad hoc signed bundle, pinned SDL2, local build, synthetic ISO and ZIP, Launch Services window and signature check on arm64.
+  - [ ] Check the packaged synthetic boot on Metal when `MTLCopyAllDevices` reports a device.
   - [ ] Private game ISO on a local Apple Silicon Mac with Metal; [test command](VALIDATION.md#apple-silicon-bundle).
 - [x] 05. Graphics: F10 controller navigation, F3, F2, CRT-Lottes Fast/Lottes/Hyllian, CAS, persistence, filter reset. Check 1–4×, aspect switching 4:3/16:9/16:10/21:9/32:9, 1440p/4K, fullscreen/windowed, movies, mirrors, shadows, glass, distant geometry and backend recovery.
   - [x] Virtual controls, persisted settings and fullscreen overrides, eight offscreen shader profiles at both output sizes.
@@ -82,6 +83,7 @@ See [validation](VALIDATION.md) for the private US disc route and
   - [x] Guest protocol tests and mock motor, including neutral, positive/negative force, pause, disconnect, driver errors, timeout and shutdown.
   - [x] Trace actual USB requests on both discs. Separate initialization from race output.
   - [x] Check the in-game Driving Force / GT Force switch on both discs.
+  - [x] Compare matched on/off race traces and guest speed for both regions.
   - [ ] Physical steering base, force response and safe stop.
 - [x] 15. Audit sibling fixes against this backend, including GPU queue, texture cache, reads, sprite batching, vector/field accuracy, audio startup, pause, frame timer, log shutdown and diagnostics. Reproduce relevant defects before porting fixes.
   - [x] Queue allocation failure, wrap and spill; upload cache adjacency, in-flight overlap and wrap.
@@ -120,6 +122,8 @@ See [validation](VALIDATION.md) for the private US disc route and
   - [x] Check the packaged profile's disc selection, preparation and controls on each host.
   - [x] Prepare a 1024 px icon and three 1920×1080 racing screenshots for review outside the packages.
   - [x] Check the actual launcher Developer tab report, US/PAL image picks and unrelated disc rejection.
+  - [x] Launch the extracted AppImage through native Linux RecompLauncher with settings and F5/F8.
+  - [ ] Verify the real US ISO with the downloaded Windows ZIP and Linux launcher.
   - [ ] Verify save backup/restore and log discovery through RecompLauncher.
   - [ ] Verify the actual Developer Hub card, published version, date, score and missing features.
 
@@ -249,3 +253,6 @@ See [validation](VALIDATION.md) for the private US disc route and
 - 2026-12-23 — 21: private `local/alpha-013/store-art/` contains the Linux gauge icon and three views captured at 3× from US Suzuka frames 4825, 4958 and 4915 with the packaged runner. RecompLauncher 0.90.0-beta.70 in an isolated portable test library: Developer report identified `prepare`, settings and saves; only pre-play warning was the missing saves folder. Both actual disc picks accepted, SLPM-66212 rejected by the picker, unrecognized synthetic disc rejected by the packaged setup. The first launcher's test timeout during recompilation was too short. No Hub score inferred.
 - 2026-12-23 — 04, 08, 12–14: no self-hosted Mac runner. Windows Steam is installed and running; no native Linux Steam in the test environment. SDL2 enumerated zero joysticks and zero haptic devices; the Fanatec virtual mouse is not a wheel base. US and PAL both expose Driving Force and showed force feedback on → off → on with the trace-only device. See [USB evidence](VALIDATION.md#driving-force-options).
 - 2026-12-23 — 21: local RecompLauncher catalog snapshot (3,226 apps) has no entry for `PipeKnight/auto-modellista`. The similarly named `dalves408/automodellista-recomp` is a different project. No published version, verified Hub card, score or missing feature list for this build. The public developer page alone does not provide a card.
+- 2026-12-23 — 14: `pair-on`/`pair-off` from cold boot reached Suzuka in both regions. The option visibly differed, but every unblocked command, sampled speed and race capture matched within each pair. The guest switch cannot be relied on to stop host effects. Use F7 to disarm or leave host feedback off.
+- 2026-12-23 — 20: earlier local Windows package `inspect` warmed 130 VU programs, verified 26 files and reused them. RTX 4070 / 621.47 Vulkan lost the parent device at frame 93 during a hidden-window launch. Windows logged the application crash. `vulkan-recheck-smjkaksx`: three independent launches of that same runner reached frame 310 / 1,525,678,116 cycles and closed normally. Device loss differs from the simulated recoverable surface faults; cause unresolved.
+- 2026-12-23 — 21: Windows `installed-mJLLuR` reached `done` on a synthetic ISO. RecompLauncher declined Play while another QA copy of AutoModellista.exe was running. Linux RecompLauncher 0.90.0-beta.70 `--play` with the extracted Actions AppImage, isolated installed record and synthetic disc passed 60 frames / 353,894,520 cycles, WebGPU/Vulkan, 16:9 windowed 1×, racing triggers, F5/F8, log and separate save directory.

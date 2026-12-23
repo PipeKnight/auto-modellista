@@ -752,6 +752,25 @@ These are menu observations from private checkpoints with USB connected.
 The in-game default **on** does not arm a motor on the PC. The host
 defaults to **off** and a trace never opens an effect on a physical device.
 
+Cold-boot on/off comparison (`pair-on` and `pair-off`, Windows Vulkan):
+use the sequence above, but use Right at 3070 only in the on run. Check
+the differing menu text at 3140. Press Circle at 3200, 3360, 3520, Up at
+3690 and 3730 (plus 3770 on US). Select Arcade with Cross every 160
+frames from 3900 through 6460 US / 6300 PAL. Hold Cross from 6501 US /
+6311 PAL until `T+80`, steer left at `T+10`, right at `T+32`, then hold
+Square for 65 frames from `T+95`. Stop at `T+180`.
+
+| Disc | T | Matched unblocked FX | Non-idle levels (count) | Speed samples / peak km/h |
+|---|---:|---:|---|---:|
+| US | 6890 | 13,078 | +74 (47), −71 (43), +25 (16) | 349 / 124.355 |
+| PAL | 7000 | 13,139 | +25 (8) | 381 / 158.210 |
+
+Within each pair, the entire `[wheel-usb]` trace, sampled speeds and
+three race images at `T`, `T+80` and `T+180` matched exactly. The switch
+had no measurable effect on **these** packets. This does not establish
+which other effects the game disables. Use the independent host control
+to stop force output.
+
 ## Shared desktop regressions
 
 Use the CMake tests `queue-memory`, `queue-exhausted`, `upload-ring`,
