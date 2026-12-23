@@ -578,12 +578,16 @@ bool looks_like_state(const std::vector<std::uint8_t> &data) {
 // A state does not hold the memory card, so a quick save has a copy of the card beside it (<state>.ps2). Loading a state never
 // changes the card: a player who goes back to an older state must keep the saves made since. This says so in the log when the
 // card in use differs from the copy, and returns a short text for the window (empty when they are the same or there is no copy).
-std::string card_note(const fs::path &state_file) {
+std::string card_note(const fs::path &state_file, bool *same_card) {
+    if (same_card) *same_card = false;
     if (g_options.memcard_path.empty()) return {};
     const fs::path copy = with_suffix(state_file, ".ps2");
     std::vector<std::uint8_t> saved, current;
     if (!read_whole(copy, saved) || !memory_card_image(current, true)) return {};
-    if (saved == current) return {};
+    if (saved == current) {
+        if (same_card) *same_card = true;
+        return {};
+    }
     std::fprintf(stderr, "[state] note: the memory card is not the one that was in use when %s was saved.\n", os::utf8(state_file.filename()).c_str());
     std::fprintf(stderr, "[state]       The card was not changed, so saves made since then stay on it. To go back to the card of that\n");
     std::fprintf(stderr, "[state]       moment, close the game and copy %s over %s.\n", os::utf8(copy).c_str(), g_options.memcard_path.c_str());
@@ -671,7 +675,13 @@ void load() {
     g_resumed = true;
     record_for_state(file, CardAt::own);  // a new recording from this state; the card is the one in use now, not the copy beside the state
     std::fprintf(stderr, "[state] quick load %s (frame %llu)\n", os::utf8(file).c_str(), static_cast<unsigned long long>(g_frames));
-    const std::string note = card_note(file);
+    bool same_card = false;
+    const std::string note = card_note(file, &same_card);
+#ifdef AM_US
+    // The guest reuses its native save buffer for graphics between saves.
+    // Only the F5 sidecar reliably identifies the card at this point.
+    ally_game::state_loaded(same_card);
+#endif
     notice(2, note.empty() ? "Loaded (F8)" : "Loaded (F8) - " + note);
 }
 

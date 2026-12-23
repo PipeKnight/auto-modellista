@@ -315,9 +315,10 @@ above byte for byte, including the cold PAL run without a selector state.
   loop, reads the pad protocol and reloads a test settings file.
 - `python tests/window_startup.py WORK --disc ISO` uses a disposable
   profile, SDL dummy display and virtual Select+L3 input. Use `--dx12`
-  on Windows with both APIs available to exercise two intentional test
-  faults: automatic D3D12 startup before boot, then frame 5 in the guest.
-  Only the former should cause a relaunch.
+  on Windows with both APIs available. Automatic D3D12 adapter probe and
+  pipeline startup faults should each retry once on Vulkan. Forced D3D12
+  and a fault in the game at frame 5 should propagate. Select the compiler
+  with `--compiler dxc` or `--compiler fxc`.
 - `python tests/hud_race.py WORK --disc ISO --scales` checks projection,
   internal pixel dimensions and live HUD coordinates at five fixed aspects.
   `BUILD/ps2blitshadertest FRAME.ppm` takes a private 640×448 capture,
@@ -391,6 +392,56 @@ restarted on Vulkan and opened the card once. The second test also hit
 `nvwgf2umx.dll+0x80EC56` before boot, recovered, then propagated the
 requested access violation at frame 5. This did not pass the requirement
 for an uninterrupted D3D12 start in the second test.
+
+PAL Vulkan `2tr6p63c` after ordered window shutdown: five normal exits at
+5053 / 25,169,769,080 cycles. The control presented 5041–5053; Timeout,
+Outdated, Lost and Error each omitted 5048 only. All other window hashes
+matched, with zero differing pixels against the reference shader in each
+1280×720 readback. The last three cases reconfigured the swap chain. All
+five final source captures were identical. `--existing DIR` can recheck
+these files without relaunching the runner; it cannot establish exit status.
+
+US `hj3ryfdx` reached 4803 on D3D12 with and without a single timeout.
+The third process faulted in `nvwgf2umx.dll+0x80EC56` before reporting
+the adapter, before the simulated Outdated event could fire. Automatic
+recovery must cover adapter selection too. DXC and FXC separately reached
+15 frames / 88,473,630 cycles on the synthetic disc `compiler-mnckl8pp`.
+
+### US garage checkpoints
+
+Private QA `garage-1rmv4j88`: use a fresh card at 4:3 and enable
+`--autosave`. Press Left at 150, Cross at 185, Left at 370 and Cross at
+405 for six frames each. Formatting and creation completed by 545.
+At 1050 the 8,650,752-byte card (SHA-256
+`084d751bb9c8103dc94cb9c46edb5aeb98963b280dd8b594a77ae8218e644a9d`)
+contained `BASLUS-20642SYS`. The 142,504-byte PROFILE1 checkpoint matched
+the native payload at 900 except the advancing play counter. The native
+payload ID was `5c48514c4bde5e7d`. A second boot restored the profile
+and showed completed autoload at 120; 483 reads and zero card writes.
+
+Delaying those presses to 230/260/460/490 produced a different native
+payload (`eae7764987aadd1a`). Pairing it with the original checkpoint
+fell back to that second card but lost the rejected file by 250 before
+the preservation fix. Do not compare the live save buffer after leaving
+the loader: at 4620 it had been reused and differed at 48,038 bytes.
+
+The original Ally `3cc031d` writer produced a PROFILE1 file from the
+native card payload at 900 and the live garage blocks at 8500. SHA-256:
+`65bce195492347bd5b96bbe41e40741869e8442035a2939d10b1a0d6536a5219`.
+Before migration, cold boot `legacy-cold` showed garage `ad` with its red
+Viper and plate at 2410–2690. At 2650 the game had 2936 ticks in Sys+0x58
+and 8764 at Garage_Work+0x650. The old writer recorded 3036 at exit at
+2750. The game stores and loads the live time at 0x4dd7e0, i.e. +0x670.
+PROFILE2 writes there; importing PROFILE1 restores the displaced word from
+the matching card and migrates the greater of the two counters.
+
+`python tests/garage_profile.py WORK --disc ISO [--legacy PAIR]` drives
+the US game through separate cold boots. PAIR is a private directory with
+`memorycard.ps2` and Ally's `garage-progress.bin` for this same scripted
+route. The test names the garage `ad`, selects Type 1 and Dodge Viper GTS,
+names the car `a` and confirms the default plate. It checks the checksum,
+unchanged native image, advancing time, all other profile bytes, settings
+and preserved files after a changed card, a bit flip and a truncated file.
 
 ## Open checks
 

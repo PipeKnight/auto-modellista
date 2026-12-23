@@ -62,6 +62,12 @@ virtual SDL controllers through the PS2 SIO2 protocol. CI uses this mode.
 - On the known US layout, `--metric` requests km/h. `--autosave` enables
   supplementary garage checkpoints after a native profile is loaded or packed.
   Back up `memorycard.ps2` and `garage-progress.bin` together.
+  To import an Ally save, copy that pair to an empty US `player/` folder
+  and start with `--autosave`. A matching PROFILE1 checkpoint is upgraded
+  to PROFILE2. The original is kept as `garage-progress.bin.previous`
+  (numbered if needed). A damaged or mismatched checkpoint falls back to
+  the card. After loading a quick state without a matching card copy,
+  use the game's own save or load to resume automatic checkpoints.
 - `--ally` (`-Ally` in PowerShell) selects the US companion's full-screen
   16:9, 3×, sharp HUD, progressive steering, racing triggers, metric HUD
   and garage checkpoints together. `--scale` and `--aspect` override the preset.

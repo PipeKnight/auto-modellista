@@ -4072,12 +4072,36 @@ bool init(Mode m) {
     // First round: real graphics chips only; second round (when there is more than one API to try): software adapters too.
     const Try *chosen = nullptr;
     const std::string dxc = find_dxc();
+#ifdef _WIN32
+    // The NVIDIA worker can fault before wgpu even reports an adapter.
+    // Mark only automatic D3D attempts, from probing through compilation.
+    struct Startup {
+        std::filesystem::path marker;
+        void begin() {
+            if (const auto dir = os::env("AM_GPU_STARTUP"); !dir.empty()) {
+                std::error_code ec;
+                const auto path = os::path(dir) / "dx12";
+                if (std::filesystem::create_directory(path, ec)) marker = path;
+            }
+        }
+        void clear() {
+            std::error_code ec;
+            if (!marker.empty()) std::filesystem::remove(marker, ec);
+            marker.clear();
+        }
+        ~Startup() { clear(); }
+    } startup;
+#endif
     for (int round = 0; round < 2 && !chosen; ++round) {
         for (const Try &t : order) {
 #ifdef __EMSCRIPTEN__
             const bool dx12 = false;  // the browser picks the graphics API; the web build has no WGPUInstanceBackend flags
 #else
             const bool dx12 = (t.backends & WGPUInstanceBackend_DX12) != 0;
+#endif
+#ifdef _WIN32
+            if (dx12 && !forced) startup.begin();
+            if (dx12) ps2::crash::test_here("dx12-probe");
 #endif
             // DXC where Direct3D 12 may run; if that cannot start with it, the same API is tried again with FXC before the next API.
             bool opened = dx12 && !dxc.empty() && open_backend(t.backends, t.name, round == 1 || order.size() == 1, dxc);
@@ -4089,28 +4113,15 @@ bool init(Mode m) {
                 chosen = &t;
                 break;
             }
+#ifdef _WIN32
+            startup.clear();
+#endif
         }
         if (order.size() == 1) break;
     }
     if (!chosen) return false;
 #ifdef _WIN32
-    // Let the parent distinguish an unrecoverable driver fault during D3D
-    // pipeline creation from a later crash. A normal return clears the marker.
-    struct Startup {
-        std::filesystem::path marker;
-        ~Startup() {
-            std::error_code ec;
-            if (!marker.empty()) std::filesystem::remove(marker, ec);
-        }
-    } startup;
-    if (g_dx12_compiler && !forced) {
-        if (const auto dir = os::env("AM_GPU_STARTUP"); !dir.empty()) {
-            std::error_code ec;
-            const auto marker = os::path(dir) / "dx12";
-            if (std::filesystem::create_directory(marker, ec)) startup.marker = marker;
-        }
-        ps2::crash::test_here("dx12-startup");
-    }
+    if (g_dx12_compiler) ps2::crash::test_here("dx12-startup");
 #endif
     if (forced) std::fprintf(stderr, "[gpu] graphics API: %s (asked for by PS2_GPU_BACKEND)\n", chosen->name);
     else if (chosen == &order[0] && order.size() > 1) std::fprintf(stderr, "[gpu] graphics API: %s (the default on Windows%s; PS2_GPU_BACKEND=vulkan or dx12 picks)\n", chosen->name,

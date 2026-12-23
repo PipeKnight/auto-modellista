@@ -29,11 +29,19 @@ See [validation](VALIDATION.md) for the private US disc route and
   - [x] PAL movie framing, matched moving frames and unchanged cycle count.
   - [x] Five-aspect scale replay and US movie framing.
   - [ ] Startup fault and swap-chain recovery on Windows.
+    - [x] PAL Vulkan: all five processes closed; recovered window pixels and final capture matched the control.
+    - [ ] US Vulkan and Direct3D 12: control and four acquisition faults on each backend.
+    - [ ] Windows: recover once during automatic adapter probe and shader setup; propagate forced backend and post-boot faults.
 
 ## Ally
 
 - [ ] 06. Resolve proportional throttle/brake: US Arcade polls `0x73`, 32/128/255 give the same speed. Find a supported analog path, preserve classic controls, verify distinct intermediate responses in a race.
+  - [x] Guarded US/PAL digital ramp hooks, pressure polling, digital override and release tests.
+  - [ ] Matched coasting, three throttle and brake levels, stock controls and virtual SDL in both races.
 - [ ] 07. Career: create profile, change progress, exit, reload matched checkpoint in a new process. Verify changed-card and damaged-file fallback, upgrade and settings retention.
+  - [x] Native US card creation, autoload and checkpoint contents checked on a fresh game.
+  - [ ] Garage name, vehicle, play time and settings retained after a cold start.
+  - [ ] Native fallback, preservation of rejected files and Ally upgrade.
 - [ ] 08. Steam/Bazzite entry point, single-session lock, controller behavior, container build and live compiler. Check actual launch/relaunch, 3× preset, quick menu and save location.
 
 ## Windows native and common setup
@@ -89,3 +97,8 @@ See [validation](VALIDATION.md) for the private US disc route and
 - 2026-12-23 — 05: startup injection `window-qa-yajk_pzq` recovered once, but the separate frame-5 test hit another real NVIDIA startup fault first. Testing sequential D3D12 raster compilation. US `rf1_i0bl` and PAL `nkyalne_` produced all 13 control presents but exceeded 600 s on process exit. Added ordered swap-chain and SDL teardown to both window paths; retest pending.
 - 2026-12-23 — 05: US `scales-4o53rhmu` passed 15 captures across all five projections, 1×–4×. `movie-us-e6cln9n0` reached 2431 frames / 11,950,817,323 cycles. US `film-qc7gepxe` passed the 4:3 vs 16:9 / 32:9 comparisons on 1800 and 1890. [CI 51202775784](https://github.com/PipeKnight/auto-modellista/actions/runs/51202775784) at `863f6d9` passed all desktop tests and the macOS app. The separate NVIDIA startup fault recurred with sequential DXC compilation in `window-qa-h4e3a4ud`; compare FXC.
 - 2026-12-23 — 06 investigation: mapped the two human pedal demands at car+0x12a/0x12b, Cross/Square action masks 0x10/0x100, and the 12/8 step digital ramps on both verified layouts. Added 0x73 poll sampling and a private matched-race check for each disc.
+- 2026-12-23 — 05: PAL `2tr6p63c` passed five Vulkan runs through frame 5053 including normal process exit. US `hj3ryfdx` passed D3D12 control and timeout, then a driver fault struck before the adapter log on Outdated. Extended automatic recovery to the adapter probe. Both single-process DXC and FXC controls `compiler-mnckl8pp` reached frame 15; compiler choice alone does not establish a fix.
+- 2026-12-23 — 06: [CI 51205275949](https://github.com/PipeKnight/auto-modellista/actions/runs/51205275949) `d0d5e97` Windows 20/20, Linux 19/19, Apple Silicon 19/19 from source and again from the app. PAL local 20/20. Missing and duplicate pedal labels rejected in both layouts, split units accepted. PAL `pedals-b0y61lb8` at 5095: coast 118.516, throttle 125.057/134.563/147.067 km/h, digital 147.067.
+- 2026-12-23 — 07: US `garage-1rmv4j88` created BASLUS-20642SYS, then restored from disk. Named garage `ad` through the game menu; RAM and checkpoint agree at 4620 with no card writes. `mismatch-before` loaded the replacement card correctly but overwrote the only copy of the rejected checkpoint. Added mandatory preservation before replacement and F8 sidecar matching.
+- 2026-12-23 — 06: US local build 20/20. PAL `pedals-b0y61lb8` passed the full replay and virtual pad test. Brake 32/128/255 gave 113.865/100.781/87.508 km/h; both digital traces matched full pressure. Virtual demand changed from (64,0) to (0,32) to (0,0).
+- 2026-12-23 — 07: a checkpoint written with Ally `3cc031d` restored the named garage and red Viper but dropped the counter from 8764 to 3036 after reboot. Both native functions use `Garage_Work+0x670`, not `+0x650`. Implemented PROFILE2 and one-way import with original-file backup. Windows profile test passed all 11 blocks, F8 identity guard, backup collision and migration; private cold-boot matrix pending.

@@ -10,6 +10,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <filesystem>
 #include <string>
 
 namespace ally_game {
@@ -29,11 +30,17 @@ inline constexpr size_t profile_size = [] {
 }();
 static_assert(profile_size == 0x22c80);
 using Bytes = std::array<unsigned char, profile_size>;
-inline constexpr uint64_t magic = 0x31454c49464f5250ULL;
+inline constexpr uint64_t legacy_magic = 0x31454c49464f5250ULL; // PROFILE1
+inline constexpr uint64_t magic = 0x32454c49464f5250ULL; // PROFILE2
+inline constexpr size_t garage = 0x50+0x48+0xf78+0x14+0xcd00+0x13380;
+// Save_game_data_set and Load_game_data_set both address 0x4e0000-10272.
+inline constexpr size_t play_time = garage + (0x4dd7e0 - 0x4dd170);
+inline constexpr size_t legacy_time = garage + 0x650;
 struct Header { uint64_t format, card, last_save, previous_save, checksum; };
 inline Header header{magic, 0, 0, 0, 0};
 inline Bytes saved{}, current{};
 inline bool ready = false, loading = false, written = false, first_load = true;
+inline bool preserve_existing = true;
 inline unsigned ticks = 0;
 inline std::atomic<int> road_speed{0};
 inline const std::string& path() {
@@ -57,6 +64,17 @@ inline uint8_t* card_buffer() {
     const unsigned a = word(0x54a6b0);
     return a >= 0x100000 && a <= 0x2000000-profile_size ? ps2::g_ram+a : nullptr;
 }
+// A quick state contains RAM, not the card currently in the slot. Do not
+// attach an unrelated garage to the active card after rewinding with F8.
+inline void state_loaded(bool same_card) {
+    if (!ready && !loading) return;
+    if (same_card && ready && !loading) return;
+    loading = false;
+    ready = written = false;
+    preserve_existing = true;
+    header = {magic, 0, 0, 0, 0};
+    std::fprintf(stderr, "[progress] cannot match state to card; waiting for a native load or save\n");
+}
 // The game has already verified the native card data when it enters its unpacker.
 inline void before_load() {
     auto dst = card_buffer();
@@ -68,11 +86,23 @@ inline void before_load() {
     if (first_load) {
         if (FILE* f = ps2::os::open(path(), "rb")) {
             restore = std::fread(&disk, sizeof(disk), 1, f) == 1 &&
-                disk.format == magic && (id == disk.card || id == disk.last_save || id == disk.previous_save) &&
+                (disk.format == magic || disk.format == legacy_magic) &&
+                (id == disk.card || id == disk.last_save || id == disk.previous_save) &&
                 std::fread(saved.data(), 1, saved.size(), f) == saved.size() &&
-                std::fgetc(f) == EOF && signature(disk, saved) == disk.checksum;
+                std::fgetc(f) == EOF && !std::ferror(f) && signature(disk, saved) == disk.checksum;
             std::fclose(f);
         }
+    }
+    if (first_load) preserve_existing = !restore || disk.format == legacy_magic;
+    if (restore && disk.format == legacy_magic) {
+        // Ally wrote the live counter 32 bytes before the actual field.
+        // Recover the overwritten word from the matching native save.
+        uint32_t live, native;
+        std::memcpy(&live, saved.data() + legacy_time, sizeof(live));
+        std::memcpy(&native, saved.data() + play_time, sizeof(native));
+        if (live > native) std::memcpy(saved.data() + play_time, &live, sizeof(live));
+        std::memcpy(saved.data() + legacy_time, dst + legacy_time, sizeof(live));
+        std::fprintf(stderr, "[progress] upgraded PROFILE1 play counter\n");
     }
     if (restore) std::memcpy(dst, saved.data(), saved.size());
     header = {magic, id, 0, 0, 0};
@@ -94,6 +124,24 @@ inline void after_pack() {
         written = false;
     }
 }
+// A replaced card, a new game or a damaged checkpoint can leave another
+// player's only copy beside the native card. Never overwrite it in place.
+inline bool preserve_profile() {
+    namespace fs = std::filesystem;
+    const auto source = ps2::os::path(path());
+    std::error_code ec;
+    if (!fs::exists(source, ec)) return !ec;
+    for (unsigned i = 0; i < 1000; ++i) {
+        auto backup = source;
+        backup += ".previous" + (i ? "." + std::to_string(i) : std::string());
+        if (fs::copy_file(source, backup, ec)) {
+            std::fprintf(stderr, "[progress] previous profile kept as %s\n", ps2::os::utf8(backup.filename()).c_str());
+            return true;
+        }
+        if (ec != std::errc::file_exists) return false;
+    }
+    return false;
+}
 inline void checkpoint() {
     if (!ready || loading || path().empty()) return;
     size_t offset = 0;
@@ -104,10 +152,16 @@ inline void checkpoint() {
     // The native packer also copies the live play counter into Garage_Work.
     const auto sys = word(0x3b5a24);
     if (sys == 0x53f190) {
-        constexpr size_t garage = 0x50+0x48+0xf78+0x14+0xcd00+0x13380;
-        std::memcpy(current.data()+garage+0x650, ps2::g_ram+sys+0x58, 4);
+        std::memcpy(current.data()+play_time, ps2::g_ram+sys+0x58, 4);
     }
     if (written && current == saved) return;
+    if (preserve_existing) {
+        if (!preserve_profile()) {
+            std::fprintf(stderr, "[progress] cannot back up previous profile; checkpoint skipped\n");
+            return;
+        }
+        preserve_existing = false;
+    }
     header.checksum = signature(header, current);
     // std::rename cannot replace an existing file on Windows.
     std::vector<unsigned char> data(sizeof(header) + current.size());

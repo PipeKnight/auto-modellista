@@ -72,16 +72,22 @@ def main():
         parser.error("--dx12 requires Windows")
     if args.compiler:
         env["PS2_DX12_COMPILER"] = args.compiler
-    recovered = launch("startup", PS2_GS="gpu", PS2_CRASH_TEST="dx12-startup:access")
-    if ("fails on purpose now at dx12-startup" not in recovered or "on Vulkan" not in recovered
-            or recovered.count("[run] started with:") != 2 or recovered.count("[mc] card in slot") != 1):
-        raise ValueError("Expected one pre-boot failure, one Vulkan retry and one card open")
+    for phase in ("probe", "startup"):
+        recovered = launch(phase, PS2_GS="gpu", PS2_CRASH_TEST=f"dx12-{phase}:access")
+        if (f"fails on purpose now at dx12-{phase}" not in recovered or "on Vulkan" not in recovered
+                or recovered.count("[run] started with:") != 2 or recovered.count("[mc] card in slot") != 1):
+            raise ValueError(f"{phase}: expected one pre-boot failure, one Vulkan retry and one card open")
+    explicit = launch("explicit", fail=True, PS2_GS="gpu", PS2_GPU_BACKEND="dx12",
+                      PS2_CRASH_TEST="dx12-startup:access")
+    if ("fails on purpose now at dx12-startup" not in explicit or "on Vulkan" in explicit
+            or explicit.count("[run] started with:") != 1 or "[mc] card in slot" in explicit):
+        raise ValueError("An explicit D3D12 startup failure must propagate without opening a card or retrying")
     late = launch("late", fail=True, PS2_GS="gpu", PS2_CRASH_TEST="game:access:5")
     if "on Direct3D 12" not in late or "fails on purpose now, frame 5" not in late or late.count("[run] started with:") != 1:
         raise ValueError("Expected uninterrupted Direct3D startup and one fault at frame 5; check late.log")
     if args.compiler and f"shader compiler: {args.compiler.upper()}" not in late:
         raise ValueError("Requested D3D12 shader compiler was not used")
-    print("PASS D3D12 startup failure retried once on Vulkan; in-game failure propagated")
+    print("PASS automatic D3D12 retried once on Vulkan; explicit and in-game failures propagated")
 
 
 if __name__ == "__main__":

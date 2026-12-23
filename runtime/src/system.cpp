@@ -23,6 +23,9 @@
 #include "ps2/state_request.hpp"
 #include "ps2/system.hpp"
 #include "ps2/video.hpp"
+#ifdef AM_US
+#include "../../ally/ally_game.hpp"
+#endif
 
 #ifdef __EMSCRIPTEN__
 #include <emscripten.h>
@@ -139,7 +142,7 @@ bool vblank_tick();
 void service();
 void finish();
 void on_present(const gs::DisplayRegs &regs);
-std::string card_note(const std::filesystem::path &state_file);
+std::string card_note(const std::filesystem::path &state_file, bool *same_card = nullptr);
 }
 
 namespace {
@@ -651,6 +654,9 @@ bool load_state(const std::uint8_t *data, std::size_t size) {
     try {
         state::Reader r(data, size);
         machine_state(r);
+#ifdef AM_US
+        ally_game::state_loaded(false);
+#endif
         g_resumed = true;
         std::fprintf(stderr, "[state] loaded frame %llu\n", static_cast<unsigned long long>(g_frames));
         return true;
@@ -682,7 +688,7 @@ bool vblank_tick() { return false; }
 void service() {}
 void finish() {}
 void on_present(const gs::DisplayRegs &) {}
-std::string card_note(const std::filesystem::path &) { return {}; }
+std::string card_note(const std::filesystem::path &, bool *) { return {}; }
 }
 bool replay_begin() { return false; }
 bool replay_active() { return false; }
@@ -1405,14 +1411,14 @@ void test_parse(const char *spec) {
             known_kind = true;
         }
     int which = -1;
-    if (key == "main" || key == "emu" || key == "tee" || key == "dx12-startup") g_test_here = key;
+    if (key == "main" || key == "emu" || key == "tee" || key == "dx12-probe" || key == "dx12-startup") g_test_here = key;
     else if (key == "window") which = static_cast<int>(Thread::Gpu);
     else
         for (std::size_t i = 0; i < sizeof kThreads / sizeof kThreads[0]; ++i)
             if (key == kThreads[i].test) which = static_cast<int>(i);
     if ((which < 0 && g_test_here.empty()) || !known_kind) {
         g_test_here.clear();
-        std::fprintf(stderr, "[crash-test] PS2_CRASH_TEST=%s not understood: <thread>:<kind>[:<frame>], thread main, emu, dx12-startup, game, vu, gpu, sound, live-ee, "
+        std::fprintf(stderr, "[crash-test] PS2_CRASH_TEST=%s not understood: <thread>:<kind>[:<frame>], thread main, emu, dx12-probe, dx12-startup, game, vu, gpu, sound, live-ee, "
                              "live-vu, tee; kind access, read, stack, divide, illegal, abort, throw, param, live\n", spec);
         return;
     }
