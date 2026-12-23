@@ -1,0 +1,72 @@
+{
+  "$schema": "https://recomplauncher.com/schema/recomplauncher.json",
+  "format": 1,
+  "name": "Auto Modellista Recomp",
+  "repo": "PipeKnight/auto-modellista",
+  "inputs": [
+    {
+      "id": "game",
+      "label": "Auto Modellista PS2 DVD (USA or Europe)",
+      "formats": [{"type": "file", "extensions": ["iso"]}],
+      "check": {"ids": ["SLUS-20642", "SLES-51191"]}
+    }
+  ],
+  "prepare": {
+    "program": ["AutoModellista.exe", "AutoModellista.AppImage", "AppRun", "Auto Modellista.app"],
+    "args": ["--prepare", "--disc", "{input:game}", "--data-dir", "{data}"],
+    "label": "Build locally and warm up the race cache"
+  },
+  "start": {
+    "program": ["AutoModellista.exe", "AutoModellista.AppImage", "AppRun", "Auto Modellista.app"],
+    "args": ["--direct", "--disc", "{input:game}", "--data-dir", "{data}"],
+    "env": {"AM_LAUNCHER_DATA": "{data}"}
+  },
+  "settings": [
+    {
+      "id": "display", "label": "Display mode", "in": "args",
+      "choices": [
+        {"label": "Game setting", "args": []},
+        {"label": "Windowed", "args": ["--windowed"]},
+        {"label": "Fullscreen", "args": ["--fullscreen"]}
+      ]
+    },
+    {
+      "id": "aspect", "label": "Aspect ratio", "in": "args",
+      "choices": [
+        {"label": "Game setting", "args": []},
+        {"label": "4:3", "args": ["--aspect", "4:3"]},
+        {"label": "16:9", "args": ["--aspect", "16:9"]},
+        {"label": "16:10", "args": ["--aspect", "16:10"]},
+        {"label": "21:9", "args": ["--aspect", "21:9"]},
+        {"label": "32:9", "args": ["--aspect", "32:9"]}
+      ]
+    },
+    {
+      "id": "render-scale", "label": "Internal resolution", "in": "args",
+      "choices": [
+        {"label": "Game setting", "args": []},
+        {"label": "Auto (2x to 1x)", "args": ["--render-scale", "auto"]},
+        {"label": "1x", "args": ["--render-scale", "1"]},
+        {"label": "2x", "args": ["--render-scale", "2"]},
+        {"label": "3x", "args": ["--render-scale", "3"]},
+        {"label": "4x", "args": ["--render-scale", "4"]},
+        {"label": "Low Spec (1x, fewer workers)", "args": ["--low-spec"]}
+      ]
+    },
+    {
+      "id": "controller-layout", "label": "Controls", "in": "args",
+      "choices": [
+        {"label": "Classic", "args": ["--controller-layout", "classic"]},
+        {"label": "Racing triggers", "args": ["--controller-layout", "racing-triggers"]},
+        {"label": "Wheel and pedals", "args": ["--controller-layout", "wheel"]},
+        {"label": "Mouse steering", "args": ["--mouse"]}
+      ]
+    }
+  ],
+  "saves": ["{data}/saves"],
+  "folders": {"logs": [{"path": "{data}/logs"}]},
+  "exit_codes": {
+    "1": "Could not prepare or start the game. Check the disc and build log.",
+    "2": "Check the selected disc, options and writable data folder."
+  }
+}

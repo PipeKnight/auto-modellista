@@ -767,7 +767,9 @@ int main(int argc, char **argv) {
         ps2::g_options.game_dir = use_self_bundle ? ps2::g_options.quick_dir
                                                   : ps2::os::utf8(find_game_dir(from_disc ? early_disc : argv[1], early_disc, early_game_dir).lexically_normal());
         // PS2_NO_LOG_COPY=1 leaves the log alone (no memory copy, no file): the way back if the pipe is ever in the way
-        if (window_run && ps2::os::env("PS2_NO_LOG_COPY").empty() && g_log.start(ps2::os::path(ps2::quick_folder("logs")))) {
+        const auto log_dir = ps2::os::env("PS2_LOG_DIR");
+        if (window_run && ps2::os::env("PS2_NO_LOG_COPY").empty() &&
+            g_log.start(ps2::os::path(log_dir.empty() ? ps2::quick_folder("logs") : log_dir))) {
             ps2::g_options.recent_log = [](std::size_t lines) { return g_log.tail(lines); };
             ps2::g_options.first_log = [](std::size_t lines) { return g_log.head(lines); };
             ps2::g_options.on_exit = [] { g_log.stop(); };

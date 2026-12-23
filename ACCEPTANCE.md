@@ -116,6 +116,9 @@ See [validation](VALIDATION.md) for the private US disc route and
   - [ ] Build and test the mounted macOS arm64 DMG.
   - [ ] Check the six artifacts from a single Actions revision, SHA-256, provenance and release readiness.
 - [ ] 21. RecompLauncher profile and package integration tests. Record Developer Hub date, exact published version, score ≥5/6 and missing features. No release or listing at baseline.
+  - [ ] Check the packaged profile's disc selection, preparation and controls on each host.
+  - [ ] Verify save backup/restore and log discovery through RecompLauncher.
+  - [ ] Verify the actual Developer Hub card, published version, date, score and missing features.
 
 ## Progress log
 
@@ -235,3 +238,4 @@ See [validation](VALIDATION.md) for the private US disc route and
 - 2026-12-23 — 18 passed: [final Windows table](VALIDATION.md#windows-follow-up-us-1). `cu5ec6vy` UHD 770 setup 59.14/59.34 FPS; `4ju29cmo` RTX 4070 setup 59.47/59.51. All four had 0 stalls, underruns, drops, interpreter calls or new compiles. `97yvx_50` confirmed WASAPI stereo 48 kHz. `2w1sd50l` uncapped 76.79 FPS; `1amx2xsi` reproduced D3D12/DXC dummy audio starvation cold but not warm.
 - 2026-12-23 — 19: verified PCSX2 2.8.2 portable, US BIOS 2.00, NTSC `SLUS-20642` CRC `6D76177B`. Confirmed matching 960×720 Immediate Vulkan swapchains on RTX 4070. Selected Arcade → Single Race → Suzuka → red Viper GTS → AT, normal CPU, boost on, three laps. All eight starting positions and driver slots matched. The initial comparison exposed a metric override in the old native state; rebuilding a US default grid for the matched comparison.
 - 2026-12-23 — 19 passed: [matched comparison](VALIDATION.md#pcsx2-comparison). Fresh US mph grid, five matching race times, places, gears and dashboard speeds. PCSX2 59.94 FPS twice; native 60.00/60.06. Native 1% lows were lower. At 7,128 ms the player's position differed by 0.0057 world units, speed by 0.026 km/h. Recorded image and AI differences; no claim of equivalence or higher throughput.
+- 2026-12-23 — 20: [CI 51243748806](https://github.com/PipeKnight/auto-modellista/actions/runs/51243748806) passed on all three platforms. Built Windows 0.1.3 portable and setup executables and compared both Easy Setup ZIP members byte-for-byte. The packaged profile passed the live JSON schema (SHA-256 prefix `9ce10aeb396011a3`). Added a common package test and Linux packaging with a stable writable build path for read-only AppImage mounts.

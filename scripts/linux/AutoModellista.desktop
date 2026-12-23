@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Auto Modellista
+Comment=Play using your own PlayStation 2 disc image
+Exec=AppRun %f
+Icon=AutoModellista
+Terminal=true
+Categories=Game;SportsGame;

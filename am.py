@@ -524,8 +524,14 @@ def main():
         warmup.prepare(work, build / ("ps2run" + EXE), boot, iso, variant, cxx, compiler_env)
     if args.action != "play":
         return
-    data = work / ("qa" if args.headless else "player")
-    data.mkdir(exist_ok=True)
+    quick = work / ("qa" if args.headless else "player")
+    quick.mkdir(exist_ok=True)
+    data = quick
+    launcher = os.getenv("AM_LAUNCHER_DATA")
+    if launcher and not args.headless:
+        # A launcher backup must never include RAM snapshots or generated code.
+        data = Path(launcher).resolve() / "saves" / work.name
+        data.mkdir(parents=True, exist_ok=True)
     if args.steam:
         temp = remembered.with_suffix(".tmp")
         temp.write_text(("container" if args.container else "native") + "\n" + str(iso), encoding="utf-8")
@@ -541,6 +547,8 @@ def main():
                AM_PROFILE_PATH=str(data / "garage-progress.bin") if args.autosave else "")
     env.update(compiler_env)
     env.update(render_options(args.scale, args.low_spec, args.ally))
+    if data != quick:
+        env.update(PS2_KEYS=str(data / "keys.ini"), PS2_LOG_DIR=str(data.parents[1] / "logs"))
     if args.ally:
         env.update(PS2_LOOK="4", PS2_SHARP_2D="2", PS2_NO_BEEP="1")
     if args.mouse:
@@ -560,7 +568,7 @@ def main():
     # CLI log. Without these, only the CMake and test output reaches the file.
     streams = dict(stdout=sys.stdout, stderr=sys.stderr) if HOST == "windows" else {}
     run_player(build / ("ps2run" + EXE), boot, "--disc", iso, "--game-dir", data,
-               "--memcard", data / "memorycard.ps2", "--quick-dir", data, *flags, *extra, env=env, **streams)
+               "--memcard", data / "memorycard.ps2", "--quick-dir", quick, *flags, *extra, env=env, **streams)
 
 
 if __name__ == "__main__":

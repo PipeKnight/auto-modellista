@@ -1,0 +1,109 @@
+"""Exercise a release's actual prepare and start commands in an isolated data folder."""
+import argparse
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import tempfile
+import zipfile
+
+from synthetic_disc import am, image
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("package", type=Path)
+    parser.add_argument("--parent", type=Path, required=True)
+    parser.add_argument("--version", required=True)
+    parser.add_argument("--tools", type=Path, help="Reuse a verified Windows compiler download")
+    args = parser.parse_args()
+    folder = Path(tempfile.mkdtemp(prefix="Package QA ", dir=args.parent.resolve()))
+    print(folder, flush=True)
+    package = args.package.resolve(strict=True)
+    data = folder / "Local Data"
+    data.mkdir()
+    if package.suffix == ".zip":
+        with zipfile.ZipFile(package) as archive:
+            if archive.namelist() != ["AutoModellista.exe", "recomplauncher.json"]:
+                raise ValueError("Unexpected Easy Setup contents")
+            archive.extractall(folder)
+        exe = folder / "AutoModellista.exe"
+        assert exe.read_bytes() == (package.parent / exe.name).read_bytes()
+        profile = folder / "recomplauncher.json"
+        if args.tools:
+            shutil.copytree(args.tools, data / "local/portable")
+    elif package.suffix == ".app":
+        exe = package / "Contents/MacOS/AutoModellista"
+        profile = package / "Contents/Resources/recomplauncher.json"
+    else:
+        exe = package
+        profile = package.parent / "recomplauncher.json"
+        if package.suffix == ".AppImage":
+            subprocess.run([exe, "--appimage-extract", "recomplauncher.json"], cwd=folder, check=True)
+            profile = folder / "squashfs-root/recomplauncher.json"
+    assert profile.read_bytes() == (am.ROOT / profile.name).read_bytes()
+    spec = json.loads(profile.read_text(encoding="utf-8"))
+    disc = folder / "test disc.iso"
+    disc.write_bytes(image(am.PAL))
+    pad = folder / "input.txt"
+    pad.write_text("0 plug 0\n12 key 0 F5 2\n24 key 0 F8 2\n")
+    env = {k: v for k, v in os.environ.items() if not k.startswith(("SDL_", "PS2_", "RECOMPLAUNCHER_"))}
+    env.update(SDL_VIDEODRIVER="dummy", SDL_AUDIODRIVER="dummy", PS2_GS="software",
+               PS2_ONE_THREAD="1", PS2_SDL_RENDERER="1", PS2_PAD_SCRIPT=str(pad),
+               APPIMAGE_EXTRACT_AND_RUN="1", AM_WORK_DIR=str(data))
+    assert subprocess.check_output([exe, "--version"], env=env, text=True).strip() == "Auto Modellista " + args.version
+    settings = {s["id"]: s["choices"] for s in spec["settings"]}
+
+    def expand(s):
+        return s.replace("{data}", str(data)).replace("{input:game}", str(disc))
+
+    def run(step, *extra, fail=False):
+        command = spec[step]
+        assert package.name in command["program"] or exe.name in command["program"] or (
+            package.suffix == ".AppImage" and "AutoModellista.AppImage" in command["program"])
+        variables = {k: expand(v) for k, v in command.get("env", {}).items()}
+        result = subprocess.run([exe, *map(expand, command["args"]), *extra], cwd=folder,
+                                env=dict(env, **variables), capture_output=True, timeout=3600)
+        text = (result.stdout + result.stderr).decode(errors="replace")
+        if (data / "launcher.log").exists():
+            text += (data / "launcher.log").read_text(encoding="utf-8", errors="replace")
+        if bool(result.returncode) != fail:
+            raise RuntimeError(f"{step}: exit {result.returncode}\n{text[-2500:]}")
+        return text
+
+    disc.write_bytes(image("SLXX_111.11"))
+    assert "unrecognized boot file" in run("prepare", fail=True)
+    disc.write_bytes(image(am.PAL))
+    for marker in ("EE drained, VU drained", "Verified warm cache"):
+        assert marker in run("prepare"), marker
+        print("PASS", marker, flush=True)
+    saves, = map(lambda item: Path(expand(item)), spec["saves"])
+    assert not saves.exists()
+    options = [arg for key, index in (("display", 2), ("aspect", 2), ("render-scale", 4),
+                                      ("controller-layout", 1)) for arg in settings[key][index]["args"]]
+    output = run("start", *options, "--frame-limit", "50")
+    for marker in ("started fullscreen", "PS2_SCALE=3", "Saved (F5)", "Loaded (F8)",
+                   "stopped after 50 frames", "[window] closed"):
+        assert marker in output, (marker, output[-1500:])
+    log_dir = Path(expand(spec["folders"]["logs"][0]["path"]))
+    logs = list(log_dir.glob("*.log"))
+    assert logs and any("stopped after 50 frames" in p.read_text(errors="replace") for p in logs)
+    player, = saves.glob(am.PAL + "-*")
+    assert (player / "keys.ini").is_file() and (player / "graphics.ini").is_file()
+    assert str(player / "memorycard.ps2") in output
+    assert all(p.suffix in (".ps2", ".ini", ".bin") for p in player.iterdir())
+    assert list(data.rglob("*.state")) and not list(saves.rglob("*.state"))
+    backup = folder / "backup"
+    saves.rename(backup)
+    shutil.copytree(backup, saves)
+    before = {p: p.read_bytes() for p in player.iterdir()}
+    pad.write_text("0 plug 0\n")
+    assert "Verified warm cache" in run("prepare")
+    assert "stopped after 15 frames" in run("start", "--frame-limit", "15")
+    assert all(p.read_bytes() == contents for p, contents in before.items())
+    print("PASS packaged CLI, input rejection, profile, settings, log, F5/F8, backup restore and reuse")
+
+
+if __name__ == "__main__":
+    main()

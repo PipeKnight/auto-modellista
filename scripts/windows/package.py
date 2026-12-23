@@ -1,5 +1,6 @@
 """Build the portable Windows launcher from tracked, game-free inputs."""
 import argparse
+import json
 import os
 from pathlib import Path
 import re
@@ -36,6 +37,7 @@ def main():
                 archive.write(ROOT / name, name)
         (folder / "Version.cs").write_text(
             f'[assembly: System.Reflection.AssemblyVersion("{args.version}.0")]\n'
+            f'[assembly: System.Reflection.AssemblyInformationalVersion("{args.version}")]\n'
             f'internal static class Release {{ public const string Version = "{args.version}"; }}\n')
         subprocess.run([compiler, "/nologo", "/target:winexe", "/platform:x64", "/optimize+",
                         "/reference:System.IO.Compression.dll", "/reference:System.Windows.Forms.dll",
@@ -53,10 +55,24 @@ def main():
         installer = folder / SETUP
         if subprocess.check_output([installer, "--version"], text=True).strip() != f"Auto Modellista Setup {args.version}":
             raise RuntimeError("Installer version mismatch")
+        profile = ROOT / "recomplauncher.json"
+        manifest = json.loads(profile.read_text(encoding="utf-8"))
+        if any(manifest[step]["program"][0] != PRODUCT for step in ("start", "prepare")):
+            raise RuntimeError("The Easy Setup profile must reference the packaged EXE")
+        bundle = folder / f"AutoModellista-v{args.version}-Windows-x64.zip"
+        with zipfile.ZipFile(bundle, "x", zipfile.ZIP_DEFLATED) as archive:
+            for path in (built, profile):
+                archive.write(path, path.name)
+        with zipfile.ZipFile(bundle) as archive:
+            if archive.namelist() != [PRODUCT, profile.name] or any(
+                    archive.read(path.name) != path.read_bytes() for path in (built, profile)):
+                raise RuntimeError("Easy Setup ZIP verification failed")
+        bundle.replace(out / bundle.name)
         installer.replace(out / SETUP)
         built.replace(out / PRODUCT)
     print(out / PRODUCT)
     print(out / SETUP)
+    print(out / bundle.name)
 
 
 if __name__ == "__main__":
