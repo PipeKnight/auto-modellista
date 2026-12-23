@@ -93,11 +93,15 @@ See [validation](VALIDATION.md) for the private US disc route and
   - [x] Sustained refresh-rate test, pause and loading exclusions, manual selection.
   - [x] Live transition on GPU and SDL paths, including VRAM, CLUT, readback and field history.
   - [x] Allocation and shader fault injection at startup and in play, normal relaunch.
-- [ ] 17. Full race to results, save, exit and reload. Record route, timings, visible artifacts, music, engine, speech, effects and movie sync.
-  - [ ] Establish a reproducible controller-only run through Suzuka and check the lap counter and results.
-  - [ ] Save, exit, reload and verify the result and garage/card behavior in a new process.
-  - [ ] Review pictures and sound through the race, result transitions and movie.
+- [x] 17. Full race to results, save, exit and reload. Record route, timings, visible artifacts, music, engine, speech, effects and movie sync.
+  - [x] Establish a reproducible controller-only run through Suzuka and check the lap counter and results.
+  - [x] Save, exit, reload and verify the result and garage/card behavior in a new process.
+  - [x] Review pictures and sound through the race, result transitions and movie.
 - [ ] 18. Performance and sound: compare cold/warm with VSync on/off and original cap; FPS, 1% lows, worst frame, stalls >100 ms, underruns, stretching and dropped samples. Investigate 105 dummy-device underruns. Include UHD 770 1× and real Linux gameplay.
+  - [ ] Reproduce the 610-frame virtual trigger run and compare VU-cold and warm timing on the same input.
+  - [ ] Measure the stock race recording with the original cap, FIFO and Immediate at 1× on Windows. Compare warm uncapped throughput separately.
+  - [ ] Check the same replay and audio counters on UHD 770 and native Linux.
+  - [ ] Locate slow frames and distinguish chip output, callback underruns and muted shutdown. Record limitations and any corrective measurements.
 - [ ] 19. Matched PCSX2 comparison: record version, settings, route, advantages and regressions.
 
 ## Distribution
@@ -204,3 +208,5 @@ See [validation](VALIDATION.md) for the private US disc route and
 - 2026-12-23 — 10 passed: `q4imp0e5` and US `kjziqnb9` passed interrupted setup, lock, verified reuse, damaged cache recovery and profile preservation with fixed RTC. US also rejected failed compilation, retranslated 10,980 instructions despite an orphan marker, and repaired a missing library. Exact 2100 / 10,323,886,223 on replay.
 - 2026-12-23 — 16: Windows PAL `8cbalguq` also passed all eight WebGPU cases, including threaded F5/F8. The manual change took 12,262 ms under competing load vs 147 ms threaded; these are correctness runs, not clean timings.
 - 2026-12-23 — 17: US opening `sound-film-c27z6d0g` matched 102 pictures against ISO MPEG; 93 unambiguous. ADX offsets at 1/6/12/25/40/47 s all matched +0.48 vblank relative to video. Private pad run `pilot-_k2mk52b` completed three laps, standings and automatic replay. Stock verification pending.
+- 2026-12-23 — 17 passed: [US Suzuka](VALIDATION.md#full-suzuka-run) `finish-zklg5w7t`, 8th in 8:53.875. Stock replay 4400 → 42100: 12 sector gates, 2,513/2,513 checkpoints and 30,160,000 stereo frames. F5 at 37200, fresh process matched all 3,920,000 remaining stereo frames, results and replay images, card and end cycles. Rechecked the eight cold Garage Life captures including migration.
+- 2026-12-23 — 18: Linux US from the same private grid reached 5020 / 24,676,274,176 cycles on llvmpipe with successful EE and VU drain. Historical 105-underrun run spent 33.24 s at its 5× stretch limit. Comparing isolated cache conditions.

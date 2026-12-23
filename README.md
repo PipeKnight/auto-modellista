@@ -105,6 +105,11 @@ while you play.
   override. The enhanced menu includes HUD layout, internal resolution
   (1–4×), CAS and CRT filters. Wide modes include 16:9, 16:10, 21:9 and
   experimental 32:9. Race HUD anchoring uses separate PAL and US layouts.
+- F5 saves the current race or menu in `player/states/`. F8 resumes it
+  without rolling back newer memory-card saves. The `.state.ps2` file is
+  a snapshot of the card at F5. Keep using the game's own save option for
+  career progress. This build reads quick-state versions 4–11; states it
+  writes need a version 11 reader to restore the reverb history.
 - `--scale auto` (Windows EXE `--render-scale auto`, PowerShell `-Scale auto`)
   starts at 2× and drops to 1× once if two consecutive one-second windows
   run more than 3% over the frame budget. Opening F1/F10 or a stall over

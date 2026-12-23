@@ -780,6 +780,9 @@ At rest, all five checked driving voices were absent or silent. Cross
 produced the variable-pitch pair at 63068/331B0 even before launch,
 then increasing pitch and gain at E0000/E5C70 and a transient at F4988.
 This tests the chip mix; device output and pacing are separate checks.
+Loud passages can clip at 0 dB. The US rolling-state diagnostic had
+2,711 left and 582 right samples at the signed 16-bit limits in 84,000
+stereo frames. The matching 6 dB headroom capture had zero on both sides.
 
 For the US opening use the same dump options and a cold boot with
 `--press 150:cross:6 --frames 4810 --frames-dir DIR --frame-every 30`.
@@ -792,10 +795,107 @@ the chip output with correlations 0.9995–0.9999 at 1, 6, 12, 25, 40 and
 audio matches place the start at 1738.48, 8 ms after video. This is
 emulated time, separate from speaker and monitor latency.
 
+## Full Suzuka run
+
+Use the frame-4400 US grid state described under Game checks. The QA
+recording started with an unformatted scratch card, Dodge Viper GTS,
+automatic transmission and the normal controller layout. Use a matching
+recording with the accompanying `.inputs.ps2` card snapshot:
+
+```text
+python tests/full_race.py WORK --disc ISO --runner EXE --inputs DRIVE.inputs --save 37200
+```
+
+For a new recording, use the same fixed RTC with `--record DRIVE.inputs`
+and note the results-screen frame to pass to `--save`. Release controls
+before saving. Include at least 60 frames after the save. The verifier
+uses the game runner and pad inputs only. It checks every 15-frame
+checkpoint, visits to the east turn, hairpin, west turn and grid in order
+three times, and the final elapsed cycles, audio, card and pictures after
+restarting. Inspect the standings separately; the first page shows only
+five positions. Use the separate Garage Life cold boots above for native
+career persistence. Arcade Single Race with card creation declined does
+not test a career unlock.
+
+Private input preparation `pilot-_k2mk52b` followed a 5,870 m reference
+line sampled from a rival using read-only position and heading telemetry.
+The only outputs to the game were Cross, Square and the left stick.
+The grid state SHA-256 starts `b4116e85b5b81cd9`; the input log starts
+`7a7cf91c3401f566`. Both are local only. There were 22,037 changes on
+port 1 through the release at 36,787. Stock validation uses neither the
+reference line nor the telemetry controller. The first lap showed a pass
+from eighth to seventh, a return to eighth before the hairpin, smoke under
+braking, the overpass, the track map and lap 2/3 after the pit straight.
+On the next two laps the HUD advanced to 3/3, the arrows and brake
+lights changed with the corners, and the car, shadow, smoke, kerbs,
+grandstand and Ferris wheel were visible in the reviewed chase views.
+The best-lap display changed from 3:00.790 to 2:56.432. The test
+executable for the stock pass had SHA-256 prefix `558ec56b416213b7`;
+it contained neither the private route loader nor its telemetry marker.
+
+Windows RTX 4070 Vulkan 1× `finish-zklg5w7t`: all 2,513 chained
+checkpoints matched. Read-only player position gates were crossed in order:
+
+| Lap | East | Hairpin | West | Grid approach |
+|---|---:|---:|---:|---:|
+| 1 | 5411 | 9827 | 11693 | 15395 |
+| 2 | 15991 | 20416 | 22281 | 25981 |
+| 3 | 26577 | 30995 | 32862 | 36580 |
+
+Frame 36780 showed **finish! 8th**, 8:53.875 (last lap 2:56.653).
+Frame 37095 showed the highlighted eighth-place Viper GTS with the same
+time. Upper rows briefly extend past the title as the table slides;
+at 37200 the first five rows were stationary and legible. The Viper
+on that page is a different car. The camera switched to the automatic
+replay by 37635. No silent 100 ms channel windows throughout the three
+driving sections. There were 37 silent vblanks at the fade into results
+(36956–36992), then sound resumed.
+
+The original run wrote 30,160,000 stereo frames. F5 at 37200 followed by
+a new process yielded the same last 3,920,000 stereo frames, RGB at
+37205/37230/37260/42100, 8,650,752-byte scratch card and final
+206,931,890,176 cycles. PPM SHA-256 prefixes at 37200 and 42100:
+`1f38533253d941e7` and `1b17d3bd3658b5fc`, identical to the input
+preparation run. The separate eight-process Garage Life fixture also
+passed revalidation including the legacy upgrade.
+
+## Race timing procedure
+
+Use the US `qa/race.state` and the stock runner with the matching
+translated EE libraries and a populated race VU cache. Set `PS2_VU_CXX`
+and `PS2_EE_CXX` to the same Clang executable used for that runner.
+
+```text
+python tests/race_timing.py WORK --disc ISO --runner EXE --modes sdl
+python tests/race_timing.py WORK --disc ISO --runner EXE --inputs DRIVE.inputs
+python tests/race_timing.py WORK --disc ISO --runner EXE --inputs DRIVE.inputs --cache warm --modes immediate --uncapped
+```
+
+The first command recreates the virtual throttle and brake sequence with
+the current proportional input fix. The historical Windows `virtual` run
+used DX12 and the SDL dummy display and audio drivers. It loaded 81 VU
+programs, then compiled 30 in nine batches totaling 79.0 s of concurrent
+work. The device consumed 10.17 s of new chip output over 81.10 s. Even
+at the 5× stretch limit for 33.24 s, the queue ran dry 105 times with
+32.36 s of silence and zero dropped samples. `--frames-dir` forced that
+test onto the one-thread window path. This is a stress case; do not use
+its 610/610 **guest** pictures as a measure of real-time performance.
+
+The second command uses the recorded race on a hidden WebGPU window
+with asynchronous presentation, original 60 Hz cap and SDL dummy audio.
+It checks the selected FIFO or Immediate swap chain and all 41 replay
+checkpoints through 5010. Add `--integrated` for the low-power adapter or
+`--device` for default audio. Cold means empty **VU** cache, warm means
+a fresh copy of the populated VU cache. Each process gets a private copy
+of the same EE cache. GPU driver caches are not purged. Startup and exit
+are included in `elapsed` only. FPS uses all 609 consecutive vblank
+intervals; 1% low is 1000 divided by the mean of the slowest seven in
+milliseconds. Stalls count intervals strictly over 100 ms. The uncapped
+run measures throughput; audio is intentionally allowed to fall behind.
+
 ## Open checks
 
-Test full race completion, audio timing, persistent career saves
-and reload, HUD on other courses and mirrors in motion, physical controller behavior
+Test HUD on other courses and live mirror reflections, physical controller behavior
 and long-run performance. A compiled synthetic runner is a build check,
 not evidence of a particular disc working. No release packages or launcher
 listing have been submitted; RecompLauncher acceptance is pending.
