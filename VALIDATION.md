@@ -1588,6 +1588,27 @@ native macOS ZIP launch still require Actions.
 
 ### Alpha 0.1.3 package evidence
 
+#### Public candidate `57d3e5a`
+
+[Native workflow](https://github.com/PipeKnight/auto-modellista/actions/runs/51278870907)
+and [package workflow](https://github.com/PipeKnight/auto-modellista/actions/runs/51278870176)
+use the same revision. Windows job `158401349088` exercised installation,
+update, repair and the ZIP. Linux job `158401349025` exercised the AppImage
+and tarball. All three packaged CLI sessions passed input rejection, cold
+setup, warm reuse, settings, log discovery, F5/F8 and backup restoration.
+
+Downloaded the two platform archives (`17639796333`, `17639497385`),
+checked their GitHub digests before extraction, and verified the version,
+commit and all five SHA-256 values against the platform receipts. The
+standalone EXE was byte-identical to the ZIP and installer payloads.
+All 252 Windows and 250 Linux source files matched Git after normalizing
+line endings. All 256 regular Linux files also matched the local `5f7b53d`
+tarball in content and executable bits; other mode bits differed.
+The AppImage runtime prefix matched the pinned type2 SHA-256 in
+`scripts/linux/package.sh`.
+
+#### Earlier private draft `a475df0`
+
 [Run 51248091399](https://github.com/PipeKnight/auto-modellista/actions/runs/51248091399)
 and [native CI](https://github.com/PipeKnight/auto-modellista/actions/runs/51248071989)
 both passed on `a475df08d8ecd6d3b288b9945bc3951eb7073c95`. The following
