@@ -55,6 +55,7 @@
 #include "keymap.hpp"
 #include "quickmenu.hpp"
 #include "enhanced_settings.hpp"
+#include "auto_scale.hpp"
 #include "ps2/crash.hpp"
 #include "ps2/hitch.hpp"
 #include "ps2/os.hpp"
@@ -172,9 +173,11 @@ struct PadSession {
 };
 PadSession g_session[2];
 int g_stick_step[2] = {};  // the left stick moving the highlight: -1 up, 1 down, 0 near the middle
-// The inner resolution (PS2_SCALE): the one of this run, and the one keys.ini holds for the next start (the menu changes that one).
+// Apply only the final menu choice, on the first resumed frame.
 int g_scale_now = 1, g_scale_next = 1;
-bool g_scale_locked = false;  // PS2_SCALE was set before the start: keys.ini does not count
+bool g_scale_locked = false, g_scale_pending = false;
+AutoScale g_auto_scale;
+std::uint64_t g_scale_tick = 0;
 // The filter of upscaled 2D art (PS2_SHARP_2D: 0 soft, 1 sharp, 2 sharpest), the same way: this run's and keys.ini's for the next start.
 int g_sharp_now = 1, g_sharp_next = 1;
 bool g_sharp_locked = false;
@@ -1021,6 +1024,7 @@ void menu_paint(bool show_again = true) {
     v.scale_next = g_scale_next;
     v.headroom_db = g_keys.headroom_db;
     v.scale_locked = g_scale_locked;
+    v.scale_auto = g_auto_scale.enabled;
     v.sharp_now = g_sharp_now;
     v.sharp_next = g_sharp_next;
     v.sharp_locked = g_sharp_locked;
@@ -1114,6 +1118,8 @@ void menu_show_again() {
 
 void open_menu(const char *why, bool enhanced_menu = false) {
     if (g_menu.is_open()) return;
+    g_scale_tick = 0;
+    g_auto_scale.reset();
     wheel_force::stop();
     reload_keys_if_changed();
     g_note_text.clear();
@@ -1133,9 +1139,13 @@ void open_menu(const char *why, bool enhanced_menu = false) {
     menu_paint();
 }
 
+void update_scale(std::uint64_t now);
+
 void close_menu(const char *why) {
     if (!g_menu.is_open()) return;
     g_menu.close();
+    // Keep emulation and audio paused through any first-use shader build.
+    if (g_scale_pending) update_scale(SDL_GetPerformanceCounter());
     g_block_input[0] = g_block_input[1] = true;
     menu_paint();  // takes the panel away (shown at once, before the game's next picture)
     SDL_ShowCursor(SDL_DISABLE);
@@ -1279,17 +1289,11 @@ void menu_command(quickmenu::Command c, int step) {
         break;
     }
     case Command::scale:
-        if (g_scale_locked) {
-            set_notice("The resolution is set by PS2_SCALE; remove it to choose here");
-            break;
-        }
+        g_auto_scale.enabled = false;
+        g_scale_locked = false;
+        g_scale_pending = true;
         g_scale_next = (g_scale_next - 1 + step + 4) % 4 + 1;
-        g_keys.scale = g_scale_next;
-        enhanced::settings().scale = g_scale_next;
-        enhanced::save();
-        rewrite_keys_file([](const std::string &t) { return keymap::with_scale(t, g_scale_next); }, "resolution");
-        set_notice("Resolution " + std::to_string(g_scale_next) + "x" + (g_scale_next == g_scale_now ? "" : ": used when the game starts the next time"));
-        std::fprintf(stderr, "[menu] resolution %dx for the next start (this run: %dx)\n", g_scale_next, g_scale_now);
+        set_notice("Resolution " + std::to_string(g_scale_next) + "x on resume");
         break;
     case Command::headroom:
         g_keys.headroom_db = (g_keys.headroom_db + step * 3 + 15) % 15;
@@ -1405,7 +1409,10 @@ void menu_command(quickmenu::Command c, int step) {
         break;
     }
     case Command::restore_defaults: {
+        const int saved_scale = enhanced::settings().scale;
         enhanced::restore_defaults();
+        g_scale_next = enhanced::settings().scale;
+        enhanced::settings().scale = saved_scale;  // commit the reset only after GPU allocation succeeds
         g_keys.headroom_db = 0;
         ps2::mix::headroom_db.store(0, std::memory_order_relaxed);
         rewrite_keys_file([](const std::string &t) { return keymap::with_headroom(t, 0); }, "audio headroom");
@@ -1418,7 +1425,8 @@ void menu_command(quickmenu::Command c, int step) {
                 if (wh > 0) ps2::resolve_auto_aspect(static_cast<float>(ww) / static_cast<float>(wh));
             }
         }
-        g_scale_next = g_scale_locked ? g_scale_now : s.scale;
+        g_auto_scale.enabled = g_scale_locked = false;
+        g_scale_pending = true;
         if (!g_look_forced && g_look != s.look) cycle_look(s.look - g_look);
         g_sharp_next = g_sharp_locked ? g_sharp_now : s.sharp_2d;
         g_performance_overlay = s.performance_overlay;
@@ -1429,7 +1437,7 @@ void menu_command(quickmenu::Command c, int step) {
         apply_crt();
         const bool full = (SDL_GetWindowFlags(g_window) & SDL_WINDOW_FULLSCREEN) != 0;
         if (full != s.fullscreen) SDL_SetWindowFullscreen(g_window, s.fullscreen ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0);
-        set_notice("Enhanced settings restored; resolution, 2D filter and VSync apply after restart");
+        set_notice("Enhanced settings restored; 2D filter and VSync apply after restart");
         break;
     }
     case Command::change_keys: g_key_note.clear(); break;  // (the menu has switched to its keys page)
@@ -1934,10 +1942,38 @@ double resident_mb() {
 #endif
 }
 
+void update_scale(std::uint64_t now) {
+    if (g_menu.is_open()) return;
+    if (g_auto_scale.enabled) {
+        const auto dt = g_scale_tick ? (now - g_scale_tick) * 1000.0 / SDL_GetPerformanceFrequency() : 0;
+        g_scale_tick = now;
+        if (!g_auto_scale.observe(dt, ps2::g_options.pal)) return;
+        g_scale_next = 1;
+    } else if (!g_scale_pending) return;
+    const bool manual = g_scale_pending;
+    g_scale_pending = false;
+#ifdef PS2_GPU
+    if (ps2::gs::gpu::mode() == ps2::gs::gpu::Mode::primary && !ps2::gs::gpu::change_scale(g_scale_next)) {
+        std::fprintf(stderr, "[video] %dx unavailable, retained %dx\n", g_scale_next, g_scale_now);
+        g_scale_next = g_scale_now;
+        set_notice("Could not change resolution; kept " + std::to_string(g_scale_now) + "x");
+        return;
+    }
+#endif
+    g_scale_now = g_scale_next;
+    if (manual) {
+        enhanced::settings().scale = g_keys.scale = g_scale_now;
+        enhanced::save();
+        rewrite_keys_file([](const std::string &t) { return keymap::with_scale(t, g_scale_now); }, "resolution");
+    }
+    std::fprintf(stderr, "[video] %s resolution %dx\n", manual ? "manual" : "automatic", g_scale_now);
+}
+
 void show_speed() {
     static std::uint64_t start = 0, frames = 0, presented_start = 0, simulation_start = 0;
     static double cpu_start = 0.0, gpu_start = 0.0;
     const std::uint64_t now = SDL_GetPerformanceCounter();
+    update_scale(now);
     if (!start) {
         start = now;
         cpu_start = process_cpu_seconds();
@@ -2318,8 +2354,7 @@ bool open_window(bool fullscreen) {
         g_keys.look = g_look;
         ps2::set_video_options(static_cast<std::uint32_t>(g_look));
     }
-    // The inner resolution: PS2_SCALE when it is set, else the 'scale' line of keys.ini (the quick menu writes it), else 1. It is read
-    // when the graphics start (run_window, after this), so setting it here is in time.
+    // Apply launch overrides before GPU initialization. Keep them out of the saved settings.
     g_scale_locked = !ps2::os::env("PS2_SCALE").empty();
     if (!g_scale_locked) {
         const int scale = std::clamp(enhanced::settings().scale, 1, 4);
@@ -2332,7 +2367,7 @@ bool open_window(bool fullscreen) {
         ps2::os::set_env("PS2_PACE_FROM", g_keys_path);
     }
     g_scale_now = std::clamp(std::atoi(ps2::os::env("PS2_SCALE").c_str()), 1, 4);
-    g_scale_next = g_scale_locked ? g_scale_now : enhanced::settings().scale;
+    g_scale_next = g_scale_now;
     // the 2D art filter the same way: PS2_SHARP_2D, else the 'sharp_2d' line of keys.ini, else sharp (gpu.cpp reads it at its start)
     g_sharp_locked = !ps2::os::env("PS2_SHARP_2D").empty();
     if (!g_sharp_locked) ps2::os::set_env("PS2_SHARP_2D", std::to_string(enhanced::settings().sharp_2d));
@@ -2553,6 +2588,11 @@ int run_window(const std::function<int()> &emulate) {
     g_gpu_present = attach_gpu();
     std::fprintf(stderr, "[window] %s\n", g_gpu_present ? "presenting through WebGPU" : "presenting through SDL");
 #ifdef PS2_GPU
+    if (ps2::gs::gpu::mode() == ps2::gs::gpu::Mode::primary) {
+        g_scale_now = g_scale_next = ps2::gs::gpu::current_scale();
+        g_auto_scale.enabled = g_scale_now == 2 && ps2::os::env("PS2_AUTO_SCALE") == "1";
+        if (g_auto_scale.enabled) std::fprintf(stderr, "[video] Auto scale starts at 2x\n");
+    }
     if (g_gpu_present) {
         const enhanced::Settings &s = enhanced::settings();
         ps2::gs::gpu::set_crt_settings({static_cast<ps2::gs::gpu::CrtProfile>(s.crt_profile), s.crt_scanline, s.crt_mask,

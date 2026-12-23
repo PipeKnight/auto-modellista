@@ -31,6 +31,7 @@
 #include <deque>
 #include <filesystem>
 #include <fstream>
+#include <functional>
 #include <memory>
 #include <mutex>
 #include <string>
@@ -138,15 +139,10 @@ WGPUBindGroupLayout g_layout = nullptr;
 WGPUPipelineLayout g_pipeline_layout = nullptr;
 WGPUBindGroup g_group = nullptr;
 WGPUComputePipeline g_pipelines[kPipelines] = {};
-// The draw program with mipmap levels (HAS_MIP = true in gs.wgsl) takes as long to translate as all the others together on FXC, so it is built
-// in the background after the plain programs; a batch that needs it waits for it (pipeline_of), every other batch never does.
 WGPUComputePipeline g_raster_mip = nullptr;
 // The draw program for batches whose tile lists are kept per strip (PS2_GPU_STRIPS, STRIPS in gs.wgsl), plain and with mipmap levels (built with
 // g_raster_mip); nullptr without strips.
 WGPUComputePipeline g_raster_strips = nullptr, g_raster_strips_mip = nullptr;
-std::thread *g_raster_mip_thread = nullptr;  // never destroyed: a running thread's destructor at exit would end the program
-std::atomic<bool> g_raster_mip_ready{false};
-std::mutex g_raster_mip_lock;
 
 struct Command {
     Pipeline pipeline;
@@ -156,19 +152,10 @@ struct Command {
     bool strips = false;  // kRaster only: the batch's tile lists are kept per strip (g_raster_strips)
 };
 
-// The program a draw command runs. A batch with a mipmap table runs the HAS_MIP program, and waits here, once, until it is built.
+// The entire scale's pipeline set is validated before its first draw.
 WGPUComputePipeline pipeline_of(const Command &c) {
     if (c.pipeline != kRaster) return g_pipelines[c.pipeline];
     if (!c.mip) return c.strips ? g_raster_strips : g_pipelines[kRaster];
-    if (!g_raster_mip_ready.load(std::memory_order_acquire)) {
-        std::lock_guard<std::mutex> lock(g_raster_mip_lock);
-        if (!g_raster_mip_ready.load(std::memory_order_acquire)) {
-            const auto start = std::chrono::steady_clock::now();
-            if (g_raster_mip_thread && g_raster_mip_thread->joinable()) g_raster_mip_thread->join();
-            g_raster_mip_ready.store(true, std::memory_order_release);
-            std::fprintf(stderr, "[gpu] waited %.0f ms for the mipmap draw program\n", std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count());
-        }
-    }
     if (c.strips) return g_raster_strips_mip ? g_raster_strips_mip : g_raster_strips;
     return g_raster_mip ? g_raster_mip : g_pipelines[kRaster];
 }
@@ -2629,9 +2616,9 @@ WGPUBuffer make_buffer(std::uint64_t size, WGPUBufferUsage usage) {
     return wgpuDeviceCreateBuffer(g_device, &d);
 }
 
-WGPUBindGroup make_group(WGPUBuffer params, WGPUBuffer data) {
+WGPUBindGroup make_group(WGPUBuffer params, WGPUBuffer data, WGPUBuffer vram = g_vram, WGPUBuffer scratch = g_scratch) {
     WGPUBindGroupEntry e[8] = {};
-    WGPUBuffer buffers[8] = {g_vram, g_tables, params, data, g_clut, g_scratch, g_cache, g_decoded};
+    WGPUBuffer buffers[8] = {vram, g_tables, params, data, g_clut, scratch, g_cache, g_decoded};
     for (int i = 0; i < 8; ++i) {
         e[i] = WGPU_BIND_GROUP_ENTRY_INIT;
         e[i].binding = static_cast<std::uint32_t>(i);
@@ -2648,6 +2635,84 @@ WGPUBindGroup make_group(WGPUBuffer params, WGPUBuffer data) {
 void rebuild_group() {
     if (g_group) wgpuBindGroupRelease(g_group);
     g_group = make_group(g_params, g_data);
+}
+
+// wgpu can return a non-null error object. Finish all error scopes
+// before publishing anything, including bind groups for the new buffers.
+template<class Create> bool checked_scale_step(const char *what, Create create) {
+    // wgpu-native 29 declares Internal in the header but aborts on that filter.
+    wgpuDevicePushErrorScope(g_device, WGPUErrorFilter_OutOfMemory);
+    wgpuDevicePushErrorScope(g_device, WGPUErrorFilter_Validation);
+    bool ok = create();
+    for (int i = 0; i != 2; ++i) {
+        struct Result { bool done = false, good = false; } result;
+        WGPUPopErrorScopeCallbackInfo cb = WGPU_POP_ERROR_SCOPE_CALLBACK_INFO_INIT;
+        cb.mode = WGPUCallbackMode_AllowProcessEvents;
+        cb.callback = [](WGPUPopErrorScopeStatus status, WGPUErrorType type, WGPUStringView msg, void *data, void *) {
+            auto &r = *static_cast<Result *>(data);
+            r.good = status == WGPUPopErrorScopeStatus_Success && type == WGPUErrorType_NoError;
+            if (!r.good && msg.data) std::fprintf(stderr, "[scale] %.*s\n", static_cast<int>(msg.length), msg.data);
+            r.done = true;
+        };
+        cb.userdata1 = &result;
+        wgpuDevicePopErrorScope(g_device, cb);
+        wait_until(result.done);
+        ok &= result.good;
+    }
+    if (!ok) std::fprintf(stderr, "[scale] %s failed\n", what);
+    return ok;
+}
+
+struct ScaleSet {
+    WGPUBuffer vram{}, scratch{}, readback{};
+    WGPUBindGroup group{}, blit{};
+    WGPUComputePipeline programs[kPipelines]{}, mip{}, strips{}, strips_mip{};
+
+    ScaleSet() = default;
+    ScaleSet(const ScaleSet &) = delete;
+    ScaleSet &operator=(const ScaleSet &) = delete;
+    ~ScaleSet() {
+        if (group) wgpuBindGroupRelease(group);
+        if (blit) wgpuBindGroupRelease(blit);
+        for (auto p : programs) if (p) wgpuComputePipelineRelease(p);
+        for (auto p : {mip, strips, strips_mip}) if (p) wgpuComputePipelineRelease(p);
+        for (auto b : {vram, scratch, readback}) if (b) wgpuBufferRelease(b);
+    }
+
+    void activate(unsigned scale) {
+        std::swap(g_vram, vram);
+        std::swap(g_scratch, scratch);
+        std::swap(g_readback, readback);
+        std::swap(g_group, group);
+        std::swap(g_blit_group, blit);
+        std::swap(g_pipelines, programs);
+        std::swap(g_raster_mip, mip);
+        std::swap(g_raster_strips, strips);
+        std::swap(g_raster_strips_mip, strips_mip);
+        g_scale = scale;
+        g_copy_words = (1u << 20) * scale * scale;
+        g_field_words = g_copy_words / 2;
+        tiles::configure(static_cast<int>(scale), g_tile, g_strips, g_strip_ratio);
+    }
+};
+
+std::function<bool(ScaleSet &, unsigned, bool)> g_compile_scale;
+std::unique_ptr<ScaleSet> g_native_scale;
+
+bool prepare_scale(ScaleSet &set, unsigned scale, bool boot) {
+    const auto fail = os::env("PS2_TEST_SCALE_FAIL");
+    const std::string prefix = boot ? (scale == 1 ? "native:" : "boot:") : "live:";
+    const std::uint64_t bytes = std::uint64_t(kMemorySize) * scale * scale;
+    if (!checked_scale_step("allocation", [&] {
+        set.vram = make_buffer(bytes, WGPUBufferUsage_Storage | WGPUBufferUsage_CopySrc | WGPUBufferUsage_CopyDst);
+        if (fail == prefix + "allocation") return false;
+        set.scratch = make_buffer(2 * bytes, WGPUBufferUsage_Storage | WGPUBufferUsage_CopySrc);
+        set.readback = make_buffer(bytes, WGPUBufferUsage_MapRead | WGPUBufferUsage_CopyDst);
+        return set.vram && set.scratch && set.readback;
+    })) return false;
+    return checked_scale_step("shaders", [&] {
+        return g_compile_scale(set, scale, fail == prefix + "shader");
+    });
 }
 
 // The data buffer holds the arena and then the frame's shape records (g_shapes): the raster commands' parameter word 1 (where their records start)
@@ -3107,7 +3172,7 @@ bool log_slow_readback(double ms) {
     return slow_reads <= 20 || slow_reads % 100 == 0;
 }
 
-void read_back(WGPUBuffer source, std::uint64_t bytes, void *out, std::uint64_t offset = 0) {
+bool read_back(WGPUBuffer source, std::uint64_t bytes, void *out, std::uint64_t offset = 0) {
     post::drain();
     const bool diagnose = readback_log_enabled();
     const auto started = diagnose ? std::chrono::steady_clock::now() : std::chrono::steady_clock::time_point{};
@@ -3138,6 +3203,7 @@ void read_back(WGPUBuffer source, std::uint64_t bytes, void *out, std::uint64_t 
         std::chrono::duration<double, std::milli>(submitted - started).count(),
         std::chrono::duration<double, std::milli>(ready - submitted).count(),
         std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - ready).count());
+    return mapped != nullptr;
 }
 
 void wait_gpu() {
@@ -4176,7 +4242,7 @@ bool init(Mode m) {
             g_bench.reps = std::clamp<unsigned long long>(reps, 1, 500);
         }
     }
-    if (const char *scale = std::getenv("PS2_SCALE")) g_scale = std::clamp<std::uint32_t>(static_cast<std::uint32_t>(std::atoi(scale)), 1u, 4u);
+    if (const char *scale = std::getenv("PS2_SCALE")) g_scale = std::clamp(std::atoi(scale), 1, 4);
     // PS2_SHARP_2D: how upscaled 2D art (text, icons, menus) is filtered, see SHARP in gs.wgsl: 0 plain bilinear, 1 sharp (the
     // default), 2 sharpest
     if (const char *sharp = std::getenv("PS2_SHARP_2D")) g_sharp_2d = std::clamp<std::uint32_t>(static_cast<std::uint32_t>(std::atoi(sharp)), 0u, 2u);
@@ -4201,7 +4267,6 @@ bool init(Mode m) {
     g_split = (strips_env == "2" || split_intel_default) && (g_tile == 4 || g_tile == 8) && !hw::enabled();
     g_split_why = split_intel_default ? "Intel default; PS2_GPU_STRIPS=0 turns it off" : "PS2_GPU_STRIPS=2";
     g_field_words = (1u << 19) * g_scale * g_scale;
-    g_vram = make_buffer(static_cast<std::uint64_t>(kMemorySize) * g_scale * g_scale, WGPUBufferUsage_Storage | WGPUBufferUsage_CopySrc | WGPUBufferUsage_CopyDst);
     std::vector<std::uint32_t> tables;
     swizzle_tables(tables);
     g_swizzle = tables;
@@ -4209,7 +4274,6 @@ bool init(Mode m) {
     g_tables = make_buffer(tables.size() * 4, WGPUBufferUsage_Storage | WGPUBufferUsage_CopyDst);
     wgpuQueueWriteBuffer(g_queue, g_tables, 0, tables.data(), tables.size() * 4);
     g_clut = make_buffer(static_cast<std::uint64_t>(kClutSlots) * kClutEntries * 4, WGPUBufferUsage_Storage | WGPUBufferUsage_CopySrc | WGPUBufferUsage_CopyDst);
-    g_scratch = make_buffer((static_cast<std::uint64_t>(g_copy_words) + 2ull * g_field_words) * 4, WGPUBufferUsage_Storage | WGPUBufferUsage_CopySrc);
     g_cache = make_buffer(static_cast<std::uint64_t>(kCacheWords) * 4, WGPUBufferUsage_Storage | WGPUBufferUsage_CopyDst);
     init_tex_overrides();
     const std::uint64_t decoded_words = static_cast<std::uint64_t>(kCachedWords) + kDecodedWords + (g_tex_overrides_enabled ? kDecodedOverrideWords : 0);
@@ -4220,7 +4284,6 @@ bool init(Mode m) {
     g_dec_stat = !os::env("PS2_DECODE_CACHE_STAT").empty();
     dec_reset();
     g_cache_copy.assign(kCacheWords, 0);
-    g_readback = make_buffer(static_cast<std::uint64_t>(g_copy_words) * 4, WGPUBufferUsage_MapRead | WGPUBufferUsage_CopyDst);
     if (g_timestamps) {
         WGPUQuerySetDescriptor qd = WGPU_QUERY_SET_DESCRIPTOR_INIT;
         qd.type = WGPUQueryType_Timestamp;
@@ -4315,15 +4378,15 @@ bool init(Mode m) {
         g_strips = false;
         tiles::configure(static_cast<int>(g_scale), g_tile, false);
     }
-    const int scale = static_cast<int>(g_scale), tile = g_tile;
+    const int tile = g_tile;
     const std::uint32_t sharp = g_sharp_2d;
     // `mip`: the draw program that reads mipmap levels (HAS_MIP in gs.wgsl); without it the program is the plain one. `strips`: the draw program for
     // lists per strip (STRIPS in gs.wgsl, PS2_GPU_STRIPS)
-    auto make_pipeline = [=](int entry, bool mip, bool strips = false) {
+    auto make_pipeline = [=](unsigned scale, int entry, bool mip, bool strips = false) {
         WGPUComputePipelineDescriptor cd = WGPU_COMPUTE_PIPELINE_DESCRIPTOR_INIT;
         cd.layout = g_pipeline_layout;
         cd.compute.module = module;
-        cd.compute.entryPoint = view(kEntryPoints[entry]);
+        cd.compute.entryPoint = view(entry < 0 ? "test_missing_entry_point" : kEntryPoints[entry]);
         // a shader loaded with PS2_GS_SHADER may lack the later constants; each is listed only when the shader declares it
         WGPUConstantEntry constants[8];
         std::size_t count = 0;
@@ -4346,49 +4409,41 @@ bool init(Mode m) {
         cd.compute.constants = constants;
         return wgpuDeviceCreateComputePipeline(g_device, &cd);
     };
-    // Two NVIDIA D3D12 startup faults in nvwgf2umx followed concurrent
-    // compilation of the raster variants. Keep those builds sequential
-    // and inside the startup recovery window. Elsewhere a mipmapped draw
-    // waits for the worker only when needed (pipeline_of).
-    if (g_raster_mip_thread) {
-        if (g_raster_mip_thread->joinable()) g_raster_mip_thread->join();
-        delete g_raster_mip_thread;
-        g_raster_mip_thread = nullptr;
-    }
-    g_raster_mip = nullptr;
-    g_raster_strips = g_raster_strips_mip = nullptr;
-    g_raster_mip_ready.store(true, std::memory_order_release);  // nothing to wait for unless the thread below starts
-    // the module is released by whoever finishes last: this function after the plain programs, the thread after its one
-    auto users = std::make_shared<std::atomic<int>>(has_mip ? 2 : 1);
-    const auto release_module = [users, module]() {
-        if (users->fetch_sub(1) == 1) wgpuShaderModuleRelease(module);
-    };
+    // Keep WGSL alive for later manual changes. Both raster variants must
+    // be valid before switching, including the first draw with mipmaps.
+    if (!module) return false;
+    const std::shared_ptr<WGPUShaderModuleImpl> owner(module, wgpuShaderModuleRelease);
     const bool strips = g_strips || g_split;
-    const auto build_mip = [make_pipeline, release_module, strips]() {
-        const auto start = std::chrono::steady_clock::now();
-        g_raster_mip = make_pipeline(kRaster, true);
-        if (strips) g_raster_strips_mip = make_pipeline(kRaster, true, true);
-        std::fprintf(stderr, "[gpu] mipmap draw program %s in %.0f ms\n", g_raster_mip ? "compiled" : "FAILED (levels are ignored)", std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count());
-        release_module();
+    if (has_mip && g_dx12_compiler && g_vendor_id == 0x10de)
+        std::fprintf(stderr, "[gpu] compiling NVIDIA D3D12 raster variants sequentially\n");
+    g_compile_scale = [owner, make_pipeline, strips, has_mip](ScaleSet &set, unsigned scale, bool bad_shader) {
+        for (int i = 0; i < kPipelines; ++i) {
+            // Exercise a real validation error, including non-null error handles.
+            const int entry = bad_shader && i == kPipelines - 1 ? -1 : i;
+            if (!(set.programs[i] = make_pipeline(scale, entry, false))) return false;
+        }
+        if (strips && !(set.strips = make_pipeline(scale, kRaster, false, true))) return false;
+        if (has_mip) {
+            if (!(set.mip = make_pipeline(scale, kRaster, true))) return false;
+            if (strips && !(set.strips_mip = make_pipeline(scale, kRaster, true, true))) return false;
+        }
+        return true;
     };
-#ifndef __EMSCRIPTEN__
-    const bool serial_mip = g_dx12_compiler && g_vendor_id == 0x10de;
-    if (has_mip && serial_mip) std::fprintf(stderr, "[gpu] compiling NVIDIA D3D12 raster variants sequentially\n");
-    if (has_mip && !serial_mip) {
-        g_raster_mip_ready.store(false, std::memory_order_release);
-        g_raster_mip_thread = new std::thread(build_mip);
+    for (;;) {
+        ScaleSet initial;
+        if (prepare_scale(initial, g_scale, true)) {
+            initial.activate(g_scale);
+            break;
+        }
+        if (g_scale == 1) return false;
+        std::fprintf(stderr, "[scale] %ux unavailable at startup, retrying at 1x\n", g_scale);
+        g_scale = 1;
     }
-#else
-    constexpr bool serial_mip = true;
-#endif
-    for (int i = 0; i < kPipelines; ++i) {
-        g_pipelines[i] = make_pipeline(i, false);
-        if (!g_pipelines[i]) return false;
+    std::fprintf(stderr, "[gpu] %d shaders compiled in %.0f ms at %ux\n", kPipelines, std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - compile_start).count(), g_scale);
+    if (g_scale == 2 && os::env("PS2_AUTO_SCALE") == "1" && !hw::enabled() && !g_bench.configured) {
+        auto native = std::make_unique<ScaleSet>();
+        if (prepare_scale(*native, 1, false)) g_native_scale = std::move(native);
     }
-    if (strips && !(g_raster_strips = make_pipeline(kRaster, false, true))) return false;
-    std::fprintf(stderr, "[gpu] %d shaders compiled in %.0f ms\n", kPipelines, std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - compile_start).count());
-    if (has_mip && serial_mip) build_mip();
-    release_module();
     ensure_capacity();
     if (hw::enabled() && !g_bench.configured && os::env("PS2_GPU_HW_LIVE") != "0") {  // PS2_GPU_HW=1 without the bench draws the running game's plain shapes on the card
         hw::Context hc{g_device, g_queue, g_vram, g_tables, g_clut, g_scratch, g_cache, g_layout, {}, kUpload, kLoadClut, kRaster, kDecode, kSnapshot, g_scale, nullptr, bytes_of_vram(), kGsShader};
@@ -4945,6 +5000,7 @@ namespace {
 struct TripCopy {
     WGPUBuffer buffer = nullptr;
     std::uint64_t capacity = 0;
+    std::uint32_t samples = 1;
 } g_trip[kTripSlots];
 
 void copy_buffer(WGPUBuffer from, std::uint64_t from_offset, WGPUBuffer to, std::uint64_t to_offset, std::uint64_t bytes) {
@@ -4964,6 +5020,7 @@ bool trip_supported() { return g_mode == Mode::primary && g_device && !g_live &&
 
 void trip_save(std::uint32_t slot, std::uint32_t offset, std::uint32_t bytes) {
     TripCopy &t = g_trip[slot % kTripSlots];
+    t.samples = g_scale * g_scale;
     const std::uint64_t size = static_cast<std::uint64_t>(bytes) * g_scale * g_scale;
     if (t.capacity < size) {
         if (t.buffer) wgpuBufferRelease(t.buffer);
@@ -4975,6 +5032,7 @@ void trip_save(std::uint32_t slot, std::uint32_t offset, std::uint32_t bytes) {
 
 bool trip_restore(std::uint32_t slot, std::uint32_t offset, std::uint32_t bytes) {
     TripCopy &t = g_trip[slot % kTripSlots];
+    if (t.samples != g_scale * g_scale) return false;  // decode the original ticket's guest bytes
     Image &im = g_image;
     const std::uint64_t size = static_cast<std::uint64_t>(bytes) * g_scale * g_scale;
     if (!t.buffer || t.capacity < size || !im.active || im.done || im.lead_bits || !im.pending.empty()) return false;
@@ -4991,7 +5049,7 @@ bool trip_restore(std::uint32_t slot, std::uint32_t offset, std::uint32_t bytes)
 
 void trip_read(std::uint32_t slot, std::uint32_t bytes, std::uint8_t *out) {
     TripCopy &t = g_trip[slot % kTripSlots];
-    const std::uint32_t samples = g_scale * g_scale;
+    const std::uint32_t samples = t.samples;
     std::vector<std::uint32_t> all(static_cast<std::size_t>(bytes / 4) * samples);
     if (!t.buffer || t.capacity < all.size() * 4) {
         std::memset(out, 0, bytes);
@@ -4999,7 +5057,9 @@ void trip_read(std::uint32_t slot, std::uint32_t bytes, std::uint8_t *out) {
     }
     flush_all();
     submit();
-    read_back(t.buffer, all.size() * 4, all.data());
+    // The current staging buffer may be smaller than a pre-switch ticket.
+    for (std::size_t w = 0; w < all.size(); w += g_copy_words)
+        read_back(t.buffer, std::min<std::size_t>(g_copy_words, all.size() - w) * 4, all.data() + w, w * 4);
     for (std::size_t w = 0; w < bytes / 4; ++w) std::memcpy(out + w * 4, &all[w * samples], 4);  // sample 0, as kResolve gives a download
 }
 
@@ -5775,6 +5835,84 @@ struct Copy {
 };
 Copy g_copies[3];
 std::uint64_t g_copy_order = 0;
+
+unsigned current_scale() { return g_mode == Mode::primary ? g_scale : 1; }
+
+bool change_scale(unsigned scale) {
+    if (scale < 1 || scale > 4 || g_mode != Mode::primary || hw::enabled() || g_bench.configured ||
+        hwcache::g_on || stat::g_on || g_tex_overrides_enabled) return false;
+    if (scale == g_scale) return true;
+    const auto start = std::chrono::steady_clock::now();
+    if (g_pending.busy) finish_download(g_pending.serial);
+    wait_idle();
+    finish_tiles(true);
+    auto next = std::move(g_native_scale);
+    if (scale != 1) next.reset();
+    if (!next) {
+        next = std::make_unique<ScaleSet>();
+        if (!prepare_scale(*next, scale, false)) return false;
+    }
+    if (!checked_scale_step("bindings", [&] {
+        next->group = make_group(g_params, g_data, next->vram, next->scratch);
+        if (!next->group) return false;
+        if (!g_blit_group) return true;
+        auto layout = wgpuRenderPipelineGetBindGroupLayout(g_blit, 0);
+        WGPUBindGroupEntry entries[2] = {WGPU_BIND_GROUP_ENTRY_INIT, WGPU_BIND_GROUP_ENTRY_INIT};
+        entries[0].buffer = next->scratch;
+        entries[0].size = WGPU_WHOLE_SIZE;
+        entries[1].binding = 1;
+        entries[1].buffer = g_blit_params;
+        entries[1].size = kBlitWords * sizeof(std::uint32_t);
+        WGPUBindGroupDescriptor d = WGPU_BIND_GROUP_DESCRIPTOR_INIT;
+        d.layout = layout;
+        d.entryCount = 2;
+        d.entries = entries;
+        next->blit = wgpuDeviceCreateBindGroup(g_device, &d);
+        wgpuBindGroupLayoutRelease(layout);
+        return next->blit != nullptr;
+    })) return false;
+
+    // Resolve the original sample of *every* GS word, including Z and
+    // textures. CLUT, transfer state and the player's card stay in place.
+    // The automatic 2x -> 1x transition never reads VRAM back to the CPU.
+    if (g_scale > 1) {
+        dispatch_linear(kResolve, kMemorySize / 4, push_params({0}));
+        submit();
+        post::drain();
+    }
+    const auto source = g_scale > 1 ? g_scratch : g_vram;
+    if (scale == 1) {
+        copy_buffer(source, 0, next->vram, 0, kMemorySize);
+    } else {
+        // Bound host memory independently of the destination's sample count.
+        constexpr unsigned chunk = 16384;
+        std::array<std::uint32_t, chunk> words;
+        const unsigned n = scale * scale;
+        std::vector<std::uint32_t> expanded(chunk * n);
+        for (unsigned w = 0; w < kMemorySize / 4; w += chunk) {
+            if (!read_back(source, sizeof(words), words.data(), w * 4)) return false;
+            for (unsigned j = 0; j < chunk; ++j) std::fill_n(expanded.data() + j * n, n, words[j]);
+            wgpuQueueWriteBuffer(g_queue, next->vram, w * n * 4, expanded.data(), expanded.size() * 4);
+        }
+    }
+    wait_idle();
+    for (auto &copy : g_copies) {
+        while (copy.busy && !copy.ready) pump();
+        if (copy.ready) wgpuBufferUnmap(copy.buffer);
+        if (copy.buffer) wgpuBufferRelease(copy.buffer);
+        copy = {};
+    }
+    const auto old = g_scale;
+    next->activate(scale);
+    dec_reset();
+    std::fill(std::begin(g_rendered), std::end(g_rendered), false);
+    g_setup_cache = {};
+    g_have_previous = false;
+    ++g_picture_epoch;
+    std::fprintf(stderr, "[scale] %ux -> %ux in %.3f ms\n", old, scale,
+                 std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count());
+    return true;
+}
 
 bool display_async(const DisplaySource &src, std::vector<std::uint32_t> &rgba, std::uint32_t &width, std::uint32_t &height,
                    bool &paired, bool &interlaced) {

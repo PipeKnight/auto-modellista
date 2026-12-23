@@ -18,7 +18,7 @@ internal sealed class Launcher : Form
 {
     const string Title = "Auto Modellista";
     const string Help = "AutoModellista.exe [--disc ISO_OR_ZIP] [--data-dir PATH] [--direct | --prepare | --inspect-disc]\n" +
-        "  [--fullscreen | --windowed | --headless] [--frame-limit N] [--render-scale 1..4] [--aspect RATIO]\n" +
+        "  [--fullscreen | --windowed | --headless] [--frame-limit N] [--render-scale auto|1..4] [--low-spec] [--aspect RATIO]\n" +
         "  [--controller-layout classic|racing-triggers|wheel] [--mouse] [--ally] [--pal-480p]\n" +
         "  [--wheel-ffb trace|1..20] [--wheel-invert]\n" +
         "  [--install FOLDER] [--shortcut PATH.lnk] [--version]\n";
@@ -160,7 +160,7 @@ internal sealed class Launcher : Form
         Font = new Font("Segoe UI", 10);
         AutoScaleMode = AutoScaleMode.Font;
         StartPosition = FormStartPosition.CenterScreen;
-        ClientSize = new Size(636, 480);
+        ClientSize = new Size(636, 520);
         FormBorderStyle = FormBorderStyle.FixedSingle;
         MaximizeBox = false;
         BackColor = Color.White;
@@ -169,7 +169,7 @@ internal sealed class Launcher : Form
         TextAt(header, Title, 22, 8, 460, 45, 23, Color.White);
         TextAt(header, "PS2   /   WINDOWS  x64                                      ALPHA   " + Release.Version,
                26, 54, 574, 26, 10, Color.LightSteelBlue);
-        actions.SetBounds(0, 85, 636, 322);
+        actions.SetBounds(0, 85, 636, 362);
         Controls.Add(actions);
         TextAt(actions, "Your PS2 disc   /   ISO or single-disc ZIP", 24, 12, 555, 24, 10, Color.Black);
         disc.Text = path ?? (File.Exists(Last) ? File.ReadAllText(Last) : "");
@@ -204,28 +204,46 @@ internal sealed class Launcher : Form
             boxes.Add(flag, box);
             actions.Controls.Add(box);
         }
+        TextAt(actions, "Render scale", 25, 157, 125, 30, 10, Color.Black);
+        var scale = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, AccessibleName = "Render scale" };
+        scale.SetBounds(150, 152, 222, 30);
+        scale.Items.AddRange(new[] { "Saved / preset", "Auto (2x to 1x)", "1x", "2x", "3x", "4x" });
+        string[] values = { "", "-Scale auto", "-Scale 1", "-Scale 2", "-Scale 3", "-Scale 4" };
+        scale.SelectedIndex = Math.Max(0, Array.IndexOf(values, flags.Find(x => x.StartsWith("-Scale "))));
+        scale.SelectedIndexChanged += delegate {
+            flags.RemoveAll(x => x.StartsWith("-Scale "));
+            if (scale.SelectedIndex > 0) flags.Add(values[scale.SelectedIndex]);
+        };
+        actions.Controls.Add(scale);
+        var low = new CheckBox { Text = "Low Spec", Checked = flags.Contains("-LowSpec"),
+            AutoSize = true, Location = new Point(416, 155) };
+        low.CheckedChanged += delegate {
+            if (low.Checked) flags.Add("-LowSpec");
+            else flags.Remove("-LowSpec");
+        };
+        actions.Controls.Add(low);
         TextAt(actions, "W / S   Gas / brake       A / D   Steer       Space   Handbrake       C   Camera\r\n" +
                "F1   Menu      F5 / F8   Save / load      F10   Graphics      F11   Fullscreen",
-               25, 158, 595, 54, 10, Color.FromArgb(49, 65, 87));
-        ButtonAt("Desktop shortcut", 25, 223, 148, delegate {
+               25, 198, 595, 54, 10, Color.FromArgb(49, 65, 87));
+        ButtonAt("Desktop shortcut", 25, 263, 148, delegate {
             try {
                 Install(null, Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), Title + ".lnk"));
                 message.Text = "Desktop shortcut created.";
             } catch (Exception ex) { message.Text = ex.Message; }
         });
-        ButtonAt("Open data", 183, 223, 110, delegate {
+        ButtonAt("Open data", 183, 263, 110, delegate {
             Directory.CreateDirectory(Data);
             Process.Start("explorer.exe", Quote(Data));
         });
-        ButtonAt("Prepare / repair", 307, 223, 151, delegate { Launch(true); });
-        AcceptButton = ButtonAt("Play", 468, 223, 143, delegate { Launch(false); });
-        TextAt(actions, "First launch downloads build tools and prepares your disc locally.", 25, 277, 592, 42,
+        ButtonAt("Prepare / repair", 307, 263, 151, delegate { Launch(true); });
+        AcceptButton = ButtonAt("Play", 468, 263, 143, delegate { Launch(false); });
+        TextAt(actions, "First launch downloads build tools and prepares your disc locally.", 25, 317, 592, 42,
                10, Color.DimGray);
-        message.SetBounds(25, 406, 590, 44);
+        message.SetBounds(25, 446, 590, 44);
         message.Text = "Ready";
         message.UseMnemonic = false;
         Controls.Add(message);
-        busy.SetBounds(26, 451, 584, 9);
+        busy.SetBounds(26, 491, 584, 9);
         Controls.Add(busy);
         FormClosing += delegate(object sender, FormClosingEventArgs e) {
             if (running && e.CloseReason == CloseReason.UserClosing) {
@@ -283,7 +301,14 @@ internal sealed class Launcher : Form
                     case "--prepare": direct = true; options.Add("-Prepare"); break;
                     case "--headless": direct = true; options.Add("-Headless"); break;
                     case "--frame-limit": options.Add("-FrameLimit " + UInt32.Parse(next())); break;
-                    case "--render-scale": options.Add("-Scale " + UInt32.Parse(next())); break;
+                    case "--render-scale":
+                        string resolution = next();
+                        if (resolution != "auto" && (resolution.Length != 1 || !"1234".Contains(resolution)))
+                            throw new ArgumentException("Expected auto or 1 to 4");
+                        options.RemoveAll(x => x.StartsWith("-Scale "));
+                        options.Add("-Scale " + resolution);
+                        break;
+                    case "--low-spec": if (!options.Contains("-LowSpec")) options.Add("-LowSpec"); break;
                     case "--aspect": options.Add("-Aspect " + Quote(next())); break;
                     case "--fullscreen": options.Add("-Fullscreen"); break;
                     case "--windowed": options.Add("-Windowed"); break;

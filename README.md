@@ -105,6 +105,15 @@ while you play.
   override. The enhanced menu includes HUD layout, internal resolution
   (1–4×), CAS and CRT filters. Wide modes include 16:9, 16:10, 21:9 and
   experimental 32:9. Race HUD anchoring uses separate PAL and US layouts.
+- `--scale auto` (Windows EXE `--render-scale auto`, PowerShell `-Scale auto`)
+  starts at 2× and drops to 1× once if two consecutive one-second windows
+  run more than 3% over the frame budget. Opening F1/F10 or a stall over
+  100 ms restarts the measurement. The automatic change lasts for this run.
+  Choose 1–4× in F10 to take control. The final selection applies on resume
+  and is saved if successful. First use can pause while shaders compile.
+- `--low-spec` (`-LowSpec`) starts at 1× with fewer workers. An explicit
+  scale overrides Low Spec and the Ally preset. With no override or preset,
+  the game uses `PS2_SCALE` if set, then your saved resolution.
 - `--pal-480p` (`-Pal480p` in PowerShell) enables the optional progressive
   video mode on the supported European disc. Select 60 Hz in the game.
   `--progressive` is a steering option, independent of video mode.

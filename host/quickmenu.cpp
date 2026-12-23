@@ -148,8 +148,8 @@ std::string entry_text(int i, const Values &v, bool quit_armed) {
     case Command::look: return "Picture look:  < " + v.look + " >";
     case Command::scale: {
         const std::string now = std::to_string(v.scale_now) + "x";
-        if (v.scale_locked) return "Resolution: " + now + " (set by PS2_SCALE)";
-        return "Resolution:  < " + std::to_string(v.scale_next) + "x >" + (v.scale_next != v.scale_now ? "  at the next start" : "");
+        if (v.scale_locked) return "Resolution:  < " + now + (v.scale_auto ? " Auto >" : " > (launch)");
+        return "Resolution:  < " + std::to_string(v.scale_next) + "x >" + (v.scale_next != v.scale_now ? "  on resume" : "");
     }
     case Command::sharp_2d: {
         static const char *const kNames[] = {"soft", "sharp", "sharpest"};
@@ -416,8 +416,8 @@ void Menu::draw_enhanced(int window_width, int window_height, const Values &v, P
     switch (section_) {
     case Section::display:
         lines = {v.aspect_locked ? "Aspect ratio: " + v.aspect + " (CLI / PS2_ASPECT)" : "Aspect ratio:  < " + v.aspect + " >",
-                 v.scale_locked ? "Resolution scale: " + std::to_string(v.scale_now) + "x (PS2_SCALE)"
-                                : "Resolution scale:  < " + std::to_string(v.scale_next) + "x >" + (v.scale_next == v.scale_now ? "" : "  RESTART"),
+                 "Resolution scale:  < " + std::to_string(v.scale_next) + "x >" +
+                     (v.scale_auto ? "  Auto" : v.scale_next == v.scale_now ? "" : "  on resume"),
                  std::string("Fullscreen:  < ") + (v.fullscreen ? "on" : "off") + " >",
                  std::string("HUD positioning:  < ") + (v.hud_edge_anchored ? "widescreen edges" : "original 4:3-safe") + " >",
                  "HUD edge margin:  < " + std::to_string(v.hud_margin) + " px >", "Reset HUD layout"};

@@ -24,6 +24,16 @@ $form.Add_Shown({
         $form.DrawToBitmap($bitmap, [Drawing.Rectangle]::new(0,0,$form.Width,$form.Height))
         $bitmap.Save($Shortcut + '.png', [Drawing.Imaging.ImageFormat]::Png)
         $bitmap.Dispose()
+        $scale = $panel.Controls | Where-Object AccessibleName -eq 'Render scale'
+        $low = $panel.Controls | Where-Object Text -eq 'Low Spec'
+        $scale.SelectedIndex = 1
+        $low.Checked = $true
+        if (!$options.Contains('-Scale auto') -or !$options.Contains('-LowSpec')) { throw 'Missing scale presets' }
+        $scale.SelectedIndex = 5
+        if ($options.Contains('-Scale auto') -or !$options.Contains('-Scale 4')) { throw 'Manual scale did not replace Auto' }
+        $scale.SelectedIndex = 0
+        $low.Checked = $false
+        if ($options.Contains('-Scale 4') -or $options.Contains('-LowSpec')) { throw 'Scale overrides survived reset' }
         $wheel = $panel.Controls | Where-Object Text -eq 'Wheel (F6)'
         $triggers = $panel.Controls | Where-Object Text -eq 'Racing triggers'
         $triggers.Checked = $true

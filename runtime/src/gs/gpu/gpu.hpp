@@ -28,6 +28,10 @@ struct SurfaceTarget {
 extern Mode g_current_mode;  // set by init(); read through mode() on every shape, so it is not a call
 inline Mode mode() { return g_current_mode; }
 bool init(Mode m);
+// Drawing thread only, at a frame boundary. Failure leaves the previous
+// resolution and all its GPU resources active.
+unsigned current_scale();
+bool change_scale(unsigned scale);
 void draw(const State &s, const Vertex *v, int count);
 void image_begin(const State &s);
 void image_data(const std::uint8_t *data, std::size_t bytes);

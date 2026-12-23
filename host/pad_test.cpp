@@ -372,10 +372,14 @@ void graphics_controls() {
         tap(right);
         check(s.aspect == ratio, "F10 selects %s", ratio);
     }
-    tap(down);
     for (int scale : {2, 3, 4, 1}) {
+        tap(down);
+        const int before = s.scale;
         tap(right);
-        check(s.scale == scale, "next launch uses scale %d", scale);
+        check(s.scale == before, "scale %d is staged until resume", scale);
+        key(SDL_SCANCODE_F10);
+        check(s.scale == scale && enhanced::load() && s.scale == scale, "resume persists scale %d", scale);
+        key(SDL_SCANCODE_F10);
     }
     tap(SDL_CONTROLLER_BUTTON_RIGHTSHOULDER);
     tap(down);

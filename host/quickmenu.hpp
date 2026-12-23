@@ -27,9 +27,9 @@ enum class Command {
 struct Values {
     std::string look;       // "Sharp + smooth edges"
     int scale_now = 1;      // the inner resolution the game runs at
-    int scale_next = 1;     // the one written in keys.ini for the next start
+    int scale_next = 1;     // staged until resume
     int headroom_db = 0;
-    bool scale_locked = false;  // PS2_SCALE is set: keys.ini does not count
+    bool scale_locked = false, scale_auto = false;  // launch override, manually adjustable
     int sharp_now = 1, sharp_next = 1;  // the 2D art filter (0 soft, 1 sharp, 2 sharpest): this run's, and keys.ini's for the next start
     bool sharp_locked = false;  // PS2_SHARP_2D is set
     bool fullscreen = false;

@@ -8,6 +8,9 @@ import subprocess
 import tempfile
 
 
+# A private warmup replay must see the same guest clock even on a later repair.
+REPLAY_EPOCH = 1797984000
+
 # Decline card creation and reach Arcade. The prompts alone never queue
 # vector programs. Unknown revisions get a boot check without scripted input.
 ROUTES = {
@@ -110,7 +113,7 @@ def prepare(work, runner, boot, iso, variant, cxx, compiler_env):
     frames, presses = ROUTES[variant]
     record = work / "easy-setup.json"
     print("[setup] Checking disc and build...", flush=True)
-    identity = dict(version=2, layout=variant, frames=frames, presses=list(presses), iso=sha256(iso), boot=sha256(boot),
+    identity = dict(version=3, layout=variant, frames=frames, rtc=REPLAY_EPOCH, presses=list(presses), iso=sha256(iso), boot=sha256(boot),
                     runner=sha256(runner), compiler=compiler_identity(cxx), builder=compiler_env.get("AM_BUILDER_IMAGE"))
     if current(record, identity):
         print("[setup] Verified warm cache", flush=True)
@@ -132,7 +135,7 @@ def prepare(work, runner, boot, iso, variant, cxx, compiler_env):
                    PS2_NO_LOG_COPY="1")
         flags = [arg for key in presses for arg in ("--press", key)]
         cmd = [runner, boot, "--disc", iso, "--game-dir", data, "--memcard", data / "scratch.ps2",
-               "--quick-dir", data, "--no-record", "--frames", str(frames), *flags]
+               "--quick-dir", data, "--no-record", "--rtc", str(REPLAY_EPOCH), "--frames", str(frames), *flags]
         log = work / "easy-setup.log"
         with log.open("wb") as stream:
             result = subprocess.run(cmd, cwd=stage, env=env, stdout=stream, stderr=stream)

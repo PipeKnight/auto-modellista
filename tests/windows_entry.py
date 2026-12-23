@@ -53,6 +53,8 @@ def main():
         return text
 
     deploy(args.exe)
+    for bad in ("0", "5", "2x"):
+        run(target, "--direct", "--render-scale", bad, fail=True)
     if args.tools:
         shutil.copytree(args.tools, data / "local/portable")
     invalid = base / "wrong.iso"
@@ -112,6 +114,13 @@ def main():
     if not (data / "local/portable/env.ps1").is_file():
         raise RuntimeError("Missing portable environment after repair")
     print("PASS remembered image, repair, runner reuse, settings and quick state retention")
+    for opts, expected in ((["--low-spec"], 1), (["--low-spec", "--render-scale", "auto"], 2),
+                           (["--low-spec", "--render-scale", "4"], 4)):
+        run(target, "--direct", *opts, "--frame-limit", "15")
+        read(f"scale-{expected}", f"PS2_SCALE={expected}", "stopped after 15 frames", "[window] closed")
+        if before != [f.read_bytes() for f in files]:
+            raise RuntimeError("Temporary preset modified player files")
+    print("PASS Low Spec, Auto, manual override and invalid scales")
     script.write_text(script_text(calibration_steps() + [(32, "axis 0 lefty -16936 4"),
                                                         (40, "axis 0 righty 32767 4")]))
     env["PS2_PAD_SCRIPT"] = str(script)

@@ -95,7 +95,7 @@ def main():
     shutil.copyfile(log, work / "cold.log")
     state = json.loads(record.read_text())
     print("PASS interrupted, retried and built", sorted(state["files"]), flush=True)
-    for key in ("iso", "boot", "runner", "compiler", "builder", "presses"):
+    for key in ("iso", "boot", "runner", "compiler", "builder", "presses", "rtc"):
         if warmup.current(record, dict(state["identity"], **{key: "changed"})):
             raise RuntimeError(f"Ignored changed {key}")
     times = (record.stat().st_mtime_ns, log.stat().st_mtime_ns)
@@ -111,7 +111,8 @@ def main():
                    PS2_EE_LIVE=str(cache / "ee"), PS2_VU_LIVE=str(cache / "vu"),
                    PS2_VU_LIVE_JOBS="1", PS2_EE_LIVE_JOBS="1", PS2_VU_LIVE_DELAY_MS="600000",
                    PS2_VU_LIVE_PRIORITY="normal")
-        cmd = [runner, boot, "--disc", iso, "--no-record", "--frames", str(state["identity"]["frames"]),
+        cmd = [runner, boot, "--disc", iso, "--no-record", "--rtc", str(state["identity"]["rtc"]),
+               "--frames", str(state["identity"]["frames"]),
                "--memcard", folder / "test.ps2", "--game-dir", folder, "--quick-dir", folder]
         for key in state["identity"]["presses"]:
             cmd.extend(["--press", key])

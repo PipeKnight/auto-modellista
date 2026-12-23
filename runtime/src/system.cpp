@@ -330,15 +330,32 @@ void apply_patches(bool boot) {
 void track_words() {
     static const char *spec = std::getenv("PS2_TRACK");
     static const bool small_only = std::getenv("PS2_TRACK_SMALL") != nullptr;  // only changes between two values below 256 (state numbers, flags)
-    static std::uint32_t base = 0, len = 0;
+    static std::uint32_t base = 0, len = 0, pointer = 0, offset = 0;
     static std::vector<std::uint32_t> last;
     static bool first = true;
     if (!spec) return;
     if (first) {
         first = false;
-        if (std::sscanf(spec, "%x,%x", &base, &len) != 2) len = 0;
+        // @pointer+offset,length follows a relocated guest allocation.
+        // Only aligned addresses in main RAM may be dereferenced.
+        if (*spec == '@') {
+            if (std::sscanf(spec, "@%x+%x,%x", &pointer, &offset, &len) != 3 ||
+                !pointer || (pointer | offset) % 4 || pointer >= 0x2000000u || offset >= 0x2000000u ||
+                len > 0x2000000u - offset) return;
+        } else if (std::sscanf(spec, "%x,%x", &base, &len) != 2) len = 0;
         len &= ~3u;
         last.assign(len / 4, 0);
+    }
+    if (pointer) {
+        if (last.empty()) return;
+        const auto addr = ld32(pointer);
+        if (!addr || addr % 4 || addr > 0x2000000u - offset - len) return;
+        if (base != addr + offset) {
+            base = addr + offset;
+            std::fprintf(stderr, "[track] frame %llu pointer %08X -> %08X\n",
+                         static_cast<unsigned long long>(g_frames), pointer, base);
+            for (std::uint32_t i = 0; i < len / 4; ++i) last[i] = ~ld32(base + i * 4);
+        }
     }
     for (std::uint32_t i = 0; i < len / 4; ++i) {
         const std::uint32_t v = ld32(base + i * 4);

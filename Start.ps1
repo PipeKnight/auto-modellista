@@ -14,7 +14,8 @@ param(
     [switch]$Inspect,
     [switch]$Headless,
     [int]$FrameLimit = 0,
-    [int]$Scale = 0,
+    [ValidateSet('auto','1','2','3','4')][string]$Scale,
+    [switch]$LowSpec,
     [string]$Aspect,
     [string]$Tools
 )
@@ -24,7 +25,7 @@ if (!$Tools) { $Tools = Join-Path $PSScriptRoot 'local\portable' }
 if ($Fullscreen -and $Windowed) { throw 'Choose either -Fullscreen or -Windowed' }
 if ($Headless -and ($Fullscreen -or $Windowed)) { throw 'Choose headless or a window mode' }
 if ($Prepare -and $Inspect) { throw 'Choose preparation or inspection' }
-if ($FrameLimit -lt 0 -or $Scale -lt 0 -or $Scale -gt 4) { throw 'Invalid frame limit or render scale' }
+if ($FrameLimit -lt 0) { throw 'Invalid frame limit' }
 $local = Join-Path $PSScriptRoot 'local\windows'
 $last = Join-Path $local 'disc.txt'
 if (!$Check -and !$Iso) {
@@ -63,7 +64,8 @@ try {
         if ($Fullscreen) { $options += '--fullscreen' }
         if ($Windowed) { $options += '--windowed' }
         if ($Headless) { $options += '--headless' }
-        if ($Scale) { $options += '--scale', "$Scale" }
+        if ($Scale) { $options += '--scale', $Scale.ToLowerInvariant() }
+        if ($LowSpec) { $options += '--low-spec' }
         if ($Aspect) { $options += '--aspect', $Aspect }
         if ($FrameLimit) { $options += '--', '--frames', "$FrameLimit" }
         & python $script $action $Iso @options

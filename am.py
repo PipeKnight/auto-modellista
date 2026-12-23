@@ -35,7 +35,8 @@ CHECKS = ["ps2aspecttest", "ps2padtest", "ps2savetest", "ps2eeliveupgradetest", 
           "am-wheel-feedback", "am-wheel-motor", "am-queue-memory", "am-upload-ring", "am-gs-read",
           "menu_audio_test", "test_audio_cadence", "test_audio_stall", "am-mix-headroom",
           "ps2viftest", "ps2vifunpacktest", "ps2vifdefertest", "ps2vuregtest",
-          "ps2spu2core0test", "ps2spustoppedtest", "ps2spu2summarytest", "ps2decodecachetest", "am-vector-fields"]
+          "ps2spu2core0test", "ps2spustoppedtest", "ps2spu2summarytest", "ps2decodecachetest", "am-vector-fields",
+          "am-auto-scale"]
 if HOST == "windows":
     CHECKS.append("am-compiler-handles")
 
@@ -379,12 +380,27 @@ def container_build(iso, testing, work):
     return str(compiler), {"AM_BUILDER_IMAGE": image, "AM_LIVE_CACHE": str(work)}
 
 
+def render_options(scale, low_spec, ally):
+    # Explicit resolution wins over either preset. Low Spec also reduces
+    # the number of workers, independent of the selected resolution.
+    selected = scale or ("1" if low_spec else "3" if ally else None)
+    env = {}
+    if selected:
+        env["PS2_AUTO_SCALE"] = "1" if selected == "auto" else "0"
+        env["PS2_SCALE"] = "2" if selected == "auto" else str(selected)
+    if low_spec:
+        env.update(PS2_NO_VU_THREAD="1", PS2_VU_LIVE_JOBS="1", PS2_EE_LIVE_JOBS="1",
+                   PS2_TILE_THREAD="0", PS2_GPU_SUBMIT_THREAD="0")
+    return env
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=["inspect", "build", "prepare", "play", "check"])
     parser.add_argument("iso", type=Path, nargs="?")
     parser.add_argument("--aspect", choices=["auto", "4:3", "16:9", "16:10", "21:9", "32:9"])
-    parser.add_argument("--scale", type=int, choices=range(1, 5))
+    parser.add_argument("--scale", choices=("auto", "1", "2", "3", "4"))
+    parser.add_argument("--low-spec", action="store_true", help="native resolution and fewer worker threads")
     display = parser.add_mutually_exclusive_group()
     display.add_argument("--fullscreen", action="store_true")
     display.add_argument("--windowed", action="store_true", help="ignore saved fullscreen for this session")
@@ -465,7 +481,6 @@ def main():
         args.metric = args.autosave = args.progressive = args.racing = True
         args.fullscreen = not (args.windowed or args.headless)
         args.aspect = args.aspect or "16:9"
-        args.scale = args.scale or 3
     work = LOCAL / f"{serial}-{digest[:16]}"
     work.mkdir(parents=True, exist_ok=True)
     boot = work / serial
@@ -525,8 +540,7 @@ def main():
                AM_PAL_480P="1" if args.pal_480p else "0",
                AM_PROFILE_PATH=str(data / "garage-progress.bin") if args.autosave else "")
     env.update(compiler_env)
-    if args.scale:
-        env["PS2_SCALE"] = str(args.scale)
+    env.update(render_options(args.scale, args.low_spec, args.ally))
     if args.ally:
         env.update(PS2_LOOK="4", PS2_SHARP_2D="2", PS2_NO_BEEP="1")
     if args.mouse:

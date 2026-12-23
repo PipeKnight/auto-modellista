@@ -649,6 +649,12 @@ Speed at 4790, 4870 and 4950 was 99.485, 122.075 and 50.021 km/h.
 Idle packets originally kept the mock effect running. With the ±1 output
 deadband, 49 motor checks passed, including idle after a strong effect.
 
+Cold-boot speed sampling must follow `PS2_TRACK=@5105c0+17c,4` on PAL or
+`@53f170+17c,4` on US. With the same controls two PAL runs placed the
+car at 00505620 and 005056e0. Both state snapshots point to pad 004ea320
+and report 132.315 → 156.655 → 95.126 km/h. A fixed address is appropriate
+only for the particular saved state from which it was obtained.
+
 ## Shared desktop regressions
 
 Use the CMake tests `queue-memory`, `queue-exhausted`, `upload-ring`,
@@ -684,6 +690,26 @@ host pacing, not the length of the dummy-device stream. In the 105-frame
 US test, `wheel-v3` and `av-v2` matched for all 84,000 stereo frames.
 Both clipped at the default volume. At 6 dB headroom the range was
 −30,667 to +29,852, and all 17 dry-bus windows were unchanged.
+PAL matched over the same sample count with 17 unchanged windows;
+at 6 dB headroom the range was −23,228 to +23,372.
+
+## Resolution switching
+
+Use CTest `auto-scale` and `graphics-controls` for the decision windows
+and the menu. Build `am-scale-switch` separately and run with `PS2_GS=gpu`,
+`PS2_SCALE=2`, `PS2_AUTO_SCALE=1` and `PS2_GPU_SUBMIT_THREAD=1`. Repeat
+with `PS2_TEST_SCALE_FAIL` set to `boot:allocation`, `boot:shader`,
+`live:allocation` and `live:shader`. The allocation case stops after the
+first new buffer; the shader case requests a missing compute entry point.
+Compare every word of the old VRAM on failure, every expanded sample
+on success, all 512 CLUT entries, the earlier depth ticket and the SDL
+readback ring. A return code of 77 means no GPU test ran.
+
+Use `python tests/scale_window.py WORK --disc ISO --runner EXE` with a
+private rolling state. Repeat with `--sdl`. Check the captured dimensions,
+motion, persisted settings, Low Spec and a threaded F5 at 2× and F8 at
+3×. For sustained slow rendering use `--auto` on a constrained adapter;
+the test requires exactly one downshift and an unchanged graphics file.
 
 ## Open checks
 

@@ -80,7 +80,7 @@ See [validation](VALIDATION.md) for the private US disc route and
   - [ ] Record physical base, pedals and driver separately.
 - [ ] 14. Force feedback: trace USB, distinguish startup sweep, default off, mock motor limits/neutral/turn/pause/disconnect/exit. Verify physical output separately.
   - [x] Guest protocol tests and mock motor, including neutral, positive/negative force, pause, disconnect, driver errors, timeout and shutdown.
-  - [ ] Trace actual USB requests on both discs. Separate initialization from race output.
+  - [x] Trace actual USB requests on both discs. Separate initialization from race output.
   - [ ] Physical steering base, force response and safe stop.
 - [x] 15. Audit sibling fixes against this backend, including GPU queue, texture cache, reads, sprite batching, vector/field accuracy, audio startup, pause, frame timer, log shutdown and diagnostics. Reproduce relevant defects before porting fixes.
   - [x] Queue allocation failure, wrap and spill; upload cache adjacency, in-flight overlap and wrap.
@@ -89,11 +89,14 @@ See [validation](VALIDATION.md) for the private US disc route and
   - [x] VU0, VIF, field accuracy and sound mixing; check compatibility with existing states.
   - [x] Frame timer, shutdown, timing counters and diagnostic capture.
 - [ ] 16. Auto Scale and Low Spec: manual override, transitions, bounds, allocation/shader failure, startup and recovery on relaunch.
-  - [ ] Launch controls, saved resolution and per-session precedence.
-  - [ ] Sustained refresh-rate test, pause and loading exclusions, manual selection.
-  - [ ] Live transition on GPU and SDL paths, including VRAM, CLUT, readback and field history.
-  - [ ] Allocation and shader fault injection at startup and in play, normal relaunch.
+  - [x] Launch controls, saved resolution and per-session precedence.
+  - [x] Sustained refresh-rate test, pause and loading exclusions, manual selection.
+  - [x] Live transition on GPU and SDL paths, including VRAM, CLUT, readback and field history.
+  - [x] Allocation and shader fault injection at startup and in play, normal relaunch.
 - [ ] 17. Full race to results, save, exit and reload. Record route, timings, visible artifacts, music, engine, speech, effects and movie sync.
+  - [ ] Establish a reproducible controller-only run through Suzuka and check the lap counter and results.
+  - [ ] Save, exit, reload and verify the result and garage/card behavior in a new process.
+  - [ ] Review pictures and sound through the race, result transitions and movie.
 - [ ] 18. Performance and sound: compare cold/warm with VSync on/off and original cap; FPS, 1% lows, worst frame, stalls >100 ms, underruns, stretching and dropped samples. Investigate 105 dummy-device underruns. Include UHD 770 1× and real Linux gameplay.
 - [ ] 19. Matched PCSX2 comparison: record version, settings, route, advantages and regressions.
 
@@ -182,3 +185,11 @@ See [validation](VALIDATION.md) for the private US disc route and
 - 2026-12-23 — 14: PAL `usb-69a30bwh` blocked the startup sweep, then sent 9,181 idle commands. The HUD shows motion, but the fixed speed probe reads near zero. Recheck the cold-boot player pointer before accepting these measurements.
 - 2026-12-23 — 15: `av-v2` Windows Vulkan passed 24/24 exact race frame comparisons and all tracked words and cycles. US RTX 1× `wf946pnl` and UHD 770 2× `9k59uey_`: 224 → 90 submits, 131 → 120 batches. PAL RTX 1× `yf0x3vu7`: 90 submits and 90 batches in both. No base-mip sprite cuts to optimize. Real RTX asynchronous readback matched all 96 pictures at 1×, 3× and 4×, including 32 compact pictures.
 - 2026-12-23 — 15: US `diagnostics-hrbn9b6v` passed F9 screenshot, replay state, card, log and 104 frame timings. All 84,000 stereo frames matched `wheel-v3` at 0 dB. At −6 dB the peaks were −30,667/+29,852 with 17 unchanged voice windows and 144,145 checked channel samples.
+- 2026-12-23 — 10: Windows US `ijtvgnnd` passed repair. PAL `bce1ip2j` stopped at the same frame but two cycles later after repair. Fixed the private replay clock and included it in the warmup identity. Rechecking both discs with exact cycle equality.
+- 2026-12-23 — 14: PAL `usb-_6xvxf68` and `usb-vpkqu9hm` show `player_work[0]` moving from 00505620 to 005056e0, both linked to pad 004ea320. At +17c both give 132.315, 156.655 and 95.126 km/h on frames 5040/5120/5200. Added indirect tracking for cold starts.
+- 2026-12-23 — 15: PAL `diagnostics-y1advsd9` passed F9 and 104 timing rows. Default PCM identical over 84,000 stereo frames; −6 dB peaks −23,228/+23,372, 17 voice windows and 142,474 checked samples.
+- 2026-12-23 — 16: `am-auto-scale` passed 50/60 Hz and interruption cases. Vulkan `am-scale-switch` passed 2→1→3→4→2→1 with exact VRAM, CLUT, earlier depth ticket and SDL readback sizes on RTX 4070 and UHD 770. First downshift 12.840/5.627 ms. RTX also passed startup and live allocation/shader fault tests.
+- 2026-12-23 — 15: [CI bdd64fb](https://github.com/PipeKnight/auto-modellista/actions/runs/51224062580) passed on Windows, Linux and macOS arm64, including installation, offline compiler and Finder checks.
+- 2026-12-23 — 16: Windows PAL `jbmuaokn` WebGPU and `srbbxhvd` SDL preserved 2× and the profile on rejection, applied 3× once on resume, reloaded 3× and launched Low Spec at 1×. Threaded SDL saved frame 5042 at 2×, loaded at 3× and stopped at 5100. Intel UHD 770 `w5oo0vg6` dropped once to 1× in 33.006 ms without changing the saved 4×. Linux US `zgy1d_op` passed SDL on llvmpipe, plus 3/3 controls and the scale-switch test.
+- 2026-12-23 — 14: Windows PAL `usb-ukqrp6yk`, US `usb-xmj2czij` passed cold-start wheel checks. Both suppressed 1,251 startup packets. US speed 102.376 → 123.521 → 50.942 km/h, 120 non-idle commands at frames 4712–4838. PAL 132.315 → 156.655 → 95.126, eight +25 packets at 5127–5137. Testing mirrored steering separately.
+- 2026-12-23 — 16: 24 scale/preset combinations and six invalid inputs passed. Windows `window-qa-0aevs8bb` 6/6 CTest, D3D12 startup retries, explicit and late failures passed. A real missing shader entry point on Vulkan triggered validation at boot and live; the 1× fallback and retained 2× both passed exact state checks, then a clean launch used 2×. The pinned native library aborts on `Internal`; use its supported Validation and OutOfMemory scopes.
