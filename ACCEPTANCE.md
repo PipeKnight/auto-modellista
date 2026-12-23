@@ -141,12 +141,13 @@ the public release without authentication. RecompLauncher listing pending.
 
 ## Distribution
 
-- [x] 20. Versioned Windows portable EXE, installer and Easy Setup ZIP; Linux AppImage and tar.gz; Apple Silicon DMG. Same-commit Actions builds with checksums, attestations and no user/game data. Verify each packaged entry point, CLI, preparation, updates and saves.
+- [x] 20. Versioned Windows portable EXE, installer and Easy Setup ZIP; Linux AppImage and tar.gz; Apple Silicon DMG and ZIP. Same-commit Actions builds with checksums, attestations and no user/game data. Verify each packaged entry point, CLI, preparation, updates and saves.
   - [x] Build and test Windows portable, installer and Easy Setup ZIP.
   - [x] Build and test Linux AppImage and tarball.
-  - [x] Build and test the mounted macOS arm64 DMG.
-  - [x] Check the six artifacts from a single Actions revision, SHA-256, provenance and release readiness.
-- [ ] 21. RecompLauncher profile and package integration tests. Record Developer Hub date, exact published version, score ≥5/6 and missing features. No release or listing at baseline.
+  - [x] Build and test the mounted macOS arm64 DMG and extracted ZIP.
+  - [x] Verify [all seven packages](VALIDATION.md#public-candidate-57d3e5a) against the same Actions revision (`57d3e5a`), SHA-256 receipts and GitHub attestations.
+  - [x] Publish [Alpha v0.1.3](https://github.com/PipeKnight/auto-modellista/releases/tag/v0.1.3) and verify all nine public downloads, including checksums and provenance.
+- [ ] 21. RecompLauncher profile and package integration tests. Record Developer Hub date, exact published version, score ≥5/6 and missing features.
   - [x] Check the packaged profile's disc selection, preparation and controls on each host.
   - [x] Prepare a 1024 px icon and three 1920×1080 racing screenshots for review outside the packages.
   - [x] Check the actual launcher Developer tab report, US/PAL image picks and unrelated disc rejection.
@@ -160,7 +161,10 @@ the public release without authentication. RecompLauncher listing pending.
   - [x] Add a macOS launcher ZIP with the signed app and setup profile at the root; test archive layout and framework links.
   - [x] Verify the new ZIP in Actions and through RecompLauncher on Apple Silicon.
   - [x] Verify replacement packages and repeat the in-launcher race on the signed Windows download.
+  - [x] Verify the US race with the released Linux AppImage, including trigger pressure, F5/F8, audio and retained settings.
   - [x] Verify save backup/restore and log discovery through RecompLauncher.
+  - [x] Confirm the submission form recognizes the v0.1.3 Windows ZIP, Linux AppImage and macOS ZIP profiles, disc checks, Easy Setup, four settings and save backups.
+  - [ ] Submit the listing with the icon and screenshots for review.
   - [ ] Verify the actual Developer Hub card, published version, date, score and missing features.
 
 ## Progress log
