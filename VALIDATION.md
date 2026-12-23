@@ -1124,6 +1124,40 @@ in `post_present`. The worst warm interval, 625.15 ms at 4620, used
 31.25 ms of process CPU time. These observations cannot isolate a
 driver or scheduler cause. Excluded from the reference comparison.
 
+| Follow-up / presentation | Cache | FPS | 1% low | Worst ms @ frame | >100 ms | Dry / silent s | Stretched / at cap s | Dropped |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| RTX FIFO WASAPI | warm | 59.97 | 59.73 | 16.76 @ 4852 | 0 | 0 / 0 | 0 / 0 | 0 |
+| RTX Immediate WASAPI | warm | 54.33 | 22.02 | 55.84 @ 4820 | 0 | 0 / 0 | 4.12 / 0 | 0 |
+| RTX Immediate uncapped | warm | 76.79 | 16.84 | 87.54 @ 4528 | 0 | 0 / 0 | 0 / 0 | 91232 |
+| RTX SDL D3D12 | cold | 16.60 | 4.79 | 305.87 @ 4706 | 91 | 11 / 2.75 | 32.66 / 13.97 | 0 |
+| RTX SDL D3D12 | warm | 27.18 | 6.05 | 220.50 @ 4801 | 13 | 0 / 0 | 21.78 / 1.77 | 0 |
+| UHD FIFO | cold | 24.43 | 5.45 | 429.95 @ 4403 | 39 | 5 / 1.07 | 20.84 / 12.91 | 0 |
+| UHD FIFO | warm | 59.53 | 48.20 | 27.52 @ 4591 | 0 | 0 / 0 | 0 / 0 | 0 |
+| UHD FIFO | setup | 59.14 | 35.43 | 57.12 @ 4862 | 0 | 0 / 0 | 0 / 0 | 0 |
+| UHD Immediate | cold | 22.84 | 3.63 | 478.77 @ 4565 | 39 | 6 / 2.23 | 22.82 / 10.70 | 0 |
+| UHD Immediate | warm | 58.27 | 29.80 | 40.14 @ 4817 | 0 | 0 / 0 | 0.98 / 0 | 0 |
+| UHD Immediate | setup | 59.34 | 44.15 | 30.76 @ 5000 | 0 | 0 / 0 | 0.04 / 0 | 0 |
+| RTX FIFO | setup | 59.47 | 41.59 | 25.69 @ 4722 | 0 | 0 / 0 | 0 / 0 | 0 |
+| RTX Immediate | setup | 59.51 | 53.02 | 20.47 @ 4873 | 0 | 0 / 0 | 0 / 0 | 0 |
+
+`97yvx_50` used the default WASAPI endpoint at 48 kHz stereo. Other
+processes were using CPU during the pair; this verifies callback behavior
+but does not rank the two present modes. `2w1sd50l` intentionally disabled
+pacing. The chip still produced all 488,000 stereo frames. `1amx2xsi`
+used the original DXC and DXIL binaries and virtual trigger script.
+Cold and warm matched both screenshots (4860 and 5000) and the speed
+trace. All 91 cold stalls overlapped VU interpretation; none of 13 warm
+stalls did. The single-thread capture path remained slow even with
+the cache, but stopped running dry.
+
+`cu5ec6vy` (UHD) and `4ju29cmo` (RTX) repeated the 1× Vulkan test.
+All 78 cold Intel stalls included interpreter work; the longest logged
+submits were 161.2 and 317.8 ms. Both GPUs with only the Easy Setup
+inventory had **zero** stalls, dry callbacks, drops, interpreted calls
+and new translations in both modes. The machines were not reserved;
+the CPU load snapshots do not rule out short interruptions. These
+results cover the recorded 610 vblanks, not an entire season.
+
 ## Open checks
 
 Test HUD on other courses and live mirror reflections, physical controller behavior

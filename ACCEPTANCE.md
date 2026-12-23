@@ -97,13 +97,16 @@ See [validation](VALIDATION.md) for the private US disc route and
   - [x] Establish a reproducible controller-only run through Suzuka and check the lap counter and results.
   - [x] Save, exit, reload and verify the result and garage/card behavior in a new process.
   - [x] Review pictures and sound through the race, result transitions and movie.
-- [ ] 18. Performance and sound: compare cold/warm with VSync on/off and original cap; FPS, 1% lows, worst frame, stalls >100 ms, underruns, stretching and dropped samples. Investigate 105 dummy-device underruns. Include UHD 770 1× and real Linux gameplay.
+- [x] 18. Performance and sound: compare cold/warm with VSync on/off and original cap; FPS, 1% lows, worst frame, stalls >100 ms, underruns, stretching and dropped samples. Investigate 105 dummy-device underruns. Include UHD 770 1× and real Linux gameplay.
   - [x] Reproduce the 610-frame virtual trigger run and compare VU-cold and warm timing on the same input.
   - [x] Measure the stock race recording with the original cap, FIFO and Immediate at 1× on Windows. Compare warm uncapped throughput separately.
   - [x] Check the same replay and audio counters on UHD 770 and native Linux.
   - [x] Locate slow frames and distinguish chip output, callback underruns and muted shutdown. Record limitations and any corrective measurements.
   - [x] Extend disc preparation into the race on both verified layouts. Compare a first drive using only the published setup cache.
 - [ ] 19. Matched PCSX2 comparison: record version, settings, route, advantages and regressions.
+  - [ ] Isolate the reference install and verify the US disc, BIOS, renderer, scale, presentation and speed settings.
+  - [ ] Match Suzuka, Viper GTS, automatic, grid, camera, inputs and timing window.
+  - [ ] Compare visuals and performance and record any mismatches and limits.
 
 ## Distribution
 
@@ -225,3 +228,4 @@ See [validation](VALIDATION.md) for the private US disc route and
 - 2026-12-23 — 18: Linux `0u5dc3k0` passed 5/5 live VU tests and all four recorded drives. With 115 cached programs, both warm runs had zero interpretation or compilation. Under load llvmpipe FIFO still ran dry seven times at 12.17 FPS; all 47 long frames waited on presentation. Cold FIFO's 43 ms of muted exit callbacks were counted separately. Waiting for the final Windows brake-route and audio-device comparisons.
 - 2026-12-23 — 18: [CI cd2bd18](https://github.com/PipeKnight/auto-modellista/actions/runs/51239662977) passed Windows 50/50, Ubuntu 49/49 and macOS arm64 49/49 in both the build and Finder bundle. The local timing validator rejected the superseded US route and seven injected compiler, linker and library errors.
 - 2026-12-23 — 18: US `57c3mjhy` cold and warm reached 5010 with all 395 track lines equal. 130 VU programs, 26 verified files. `r8rspbbb` with only these files: 41/41 checkpoints, zero interpretation, new compilation, dry callbacks and drops in both modes. RTX `0pg32as2` warm 59.43/58.87 FPS, 0/0 stalls vs 31/30 cold. Intel `t959ugh2` affected by competing work, repeating separately.
+- 2026-12-23 — 18 passed: [final Windows table](VALIDATION.md#windows-follow-up-us-1). `cu5ec6vy` UHD 770 setup 59.14/59.34 FPS; `4ju29cmo` RTX 4070 setup 59.47/59.51. All four had 0 stalls, underruns, drops, interpreter calls or new compiles. `97yvx_50` confirmed WASAPI stereo 48 kHz. `2w1sd50l` uncapped 76.79 FPS; `1amx2xsi` reproduced D3D12/DXC dummy audio starvation cold but not warm.
