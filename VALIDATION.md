@@ -366,6 +366,26 @@ side at 16:9 (mean absolute channel errors 0.500 and 1.210), 200 at
 In the original trace the rule matched all 87 movie draws and none of
 the 174 clears or 214 earlier full-surface draws.
 
+US `movie-us-e6cln9n0`: decline card creation at 150 and save at 1780.
+Decoding starts at 1736. The US version uploads 16×16 blocks and draws
+from x=-1 to 639, already handled by the interface rule. `film-qc7gepxe`
+with `--frames 1800 1890` confirmed black side bars of 80 px at 16:9
+(mean errors 0.499 and 1.384) and 200 px at 32:9 (1.403 and 3.586).
+The matched 4:3 reference had the same cycle count. Reviewed the cold
+boot through 2431, including title cards and the moving opening sequence.
+
+US Vulkan `scales-4o53rhmu`: three different visible frames at each
+setting (4795, 4805, 4820), including matching draw counts and 16 px
+safe margin on the four widened layouts:
+
+| Aspect | Scale | PPM | Projection at 0x5403a4 | HUD shift |
+|---|---:|---|---|---:|
+| 4:3 | 1 | 640×448 | 3FAAAAAB | native |
+| 16:9 | 2 | 1280×896 | 3FE38E39 | ±64 |
+| 16:10 | 3 | 1920×1344 | 3FCCCCCD | ±37 |
+| 21:9 | 4 | 2560×1792 | 40155555 | ±121 |
+| 32:9 | 4 | 2560×1792 | 40638E39 | ±184 |
+
 In the Windows startup test `window-qa-yajk_pzq`, the injected fault
 restarted on Vulkan and opened the card once. The second test also hit
 `nvwgf2umx.dll+0x80EC56` before boot, recovered, then propagated the

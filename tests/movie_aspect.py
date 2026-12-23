@@ -77,8 +77,14 @@ def main():
             delta = compare(native, wide, inset)
             require(delta < 6, f"{aspect}: image misaligned at {frame}, mean error {delta:.3f}")
             print(f"PASS {aspect} frame {frame}: {inset}px each side, mean RGB error {delta:.3f}", flush=True)
-        require("class movie scene frontend corrected 1" in log and
-                "class full-surface scene frontend corrected 1" not in log, "incorrect draw selection")
+        # US uploads 16x16 blocks and draws from -1 to 639, so its sprite
+        # already follows the normal interface rule. PAL uses 0 to 640.
+        if work.name.startswith("SLUS_206.42-"):
+            draw = r"class interface scene frontend corrected 1 .*?xy -1\.0,0\.0-639\.0,448\.0 .*?z 00FFFF28-00FFFF28"
+        else:
+            draw = r"class movie scene frontend corrected 1"
+        require(re.search(draw, log) and "class full-surface scene frontend corrected 1" not in log,
+                "incorrect draw selection")
 
 
 if __name__ == "__main__":

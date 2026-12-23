@@ -15,7 +15,10 @@ def main():
     parser.add_argument("work", type=Path)
     parser.add_argument("--disc", type=Path, required=True)
     parser.add_argument("--dx12", action="store_true", help="inject Windows startup and in-game crashes")
+    parser.add_argument("--compiler", choices=("dxc", "fxc"), help="select the shader compiler for the D3D12 checks")
     args = parser.parse_args()
+    if args.compiler and not args.dx12:
+        parser.error("--compiler requires --dx12")
     work = args.work.resolve()
     serial, elf = am.identify(args.disc)
     if (work / serial).read_bytes() != elf:
@@ -67,6 +70,8 @@ def main():
         return
     if am.HOST != "windows":
         parser.error("--dx12 requires Windows")
+    if args.compiler:
+        env["PS2_DX12_COMPILER"] = args.compiler
     recovered = launch("startup", PS2_GS="gpu", PS2_CRASH_TEST="dx12-startup:access")
     if ("fails on purpose now at dx12-startup" not in recovered or "on Vulkan" not in recovered
             or recovered.count("[run] started with:") != 2 or recovered.count("[mc] card in slot") != 1):
@@ -74,8 +79,8 @@ def main():
     late = launch("late", fail=True, PS2_GS="gpu", PS2_CRASH_TEST="game:access:5")
     if "on Direct3D 12" not in late or "fails on purpose now, frame 5" not in late or late.count("[run] started with:") != 1:
         raise ValueError("Expected uninterrupted Direct3D startup and one fault at frame 5; check late.log")
-    if "[gpu] NVIDIA" in late and "compiling NVIDIA D3D12 raster variants sequentially" not in late:
-        raise ValueError("NVIDIA startup workaround missing")
+    if args.compiler and f"shader compiler: {args.compiler.upper()}" not in late:
+        raise ValueError("Requested D3D12 shader compiler was not used")
     print("PASS D3D12 startup failure retried once on Vulkan; in-game failure propagated")
 
 

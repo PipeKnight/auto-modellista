@@ -27,7 +27,7 @@ See [validation](VALIDATION.md) for the private US disc route and
   - [x] Virtual controls, persisted settings and fullscreen overrides, eight offscreen shader profiles at both output sizes.
   - [x] US Suzuka chase, bumper and rear views in motion; review shadows, car glass, side mirrors and distant cars.
   - [x] PAL movie framing, matched moving frames and unchanged cycle count.
-  - [ ] Five-aspect scale replay and US movie framing.
+  - [x] Five-aspect scale replay and US movie framing.
   - [ ] Startup fault and swap-chain recovery on Windows.
 
 ## Ally
@@ -87,3 +87,5 @@ See [validation](VALIDATION.md) for the private US disc route and
 - 2026-12-23 — 05: Windows portable Python passed the synthetic fullscreen replay (`window-qa-p3hh__uc`). Added direct `--windowed` / `-Windowed` overrides. CLI dispatch passed six choices including Ally + windowed and rejected conflicting modes.
 - 2026-12-23 — 05: PAL `film-ta8m8m9e` passed the same two failing frames after correction (80/200-pixel bars, maximum mean error 3.409). All six aspect tests passed. US `window-qa-39bj5p74` passed saved fullscreen and temporary overrides. [CI 51200762177](https://github.com/PipeKnight/auto-modellista/actions/runs/51200762177) at `8860416`: Windows 20/20 plus synthetic fullscreen, Linux 19/19, Apple Silicon 19/19 twice including the app.
 - 2026-12-23 — 05: startup injection `window-qa-yajk_pzq` recovered once, but the separate frame-5 test hit another real NVIDIA startup fault first. Testing sequential D3D12 raster compilation. US `rf1_i0bl` and PAL `nkyalne_` produced all 13 control presents but exceeded 600 s on process exit. Added ordered swap-chain and SDL teardown to both window paths; retest pending.
+- 2026-12-23 — 05: US `scales-4o53rhmu` passed 15 captures across all five projections, 1×–4×. `movie-us-e6cln9n0` reached 2431 frames / 11,950,817,323 cycles. US `film-qc7gepxe` passed the 4:3 vs 16:9 / 32:9 comparisons on 1800 and 1890. [CI 51202775784](https://github.com/PipeKnight/auto-modellista/actions/runs/51202775784) at `863f6d9` passed all desktop tests and the macOS app. The separate NVIDIA startup fault recurred with sequential DXC compilation in `window-qa-h4e3a4ud`; compare FXC.
+- 2026-12-23 — 06 investigation: mapped the two human pedal demands at car+0x12a/0x12b, Cross/Square action masks 0x10/0x100, and the 12/8 step digital ramps on both verified layouts. Added 0x73 poll sampling and a private matched-race check for each disc.
