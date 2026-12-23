@@ -1,4 +1,5 @@
 #include "gs.hpp"
+#include "field_history.hpp"
 
 #include "aspect_2d.hpp"
 #include "hud_layout.hpp"
@@ -1888,7 +1889,8 @@ bool display(const DisplayRegs &r, std::vector<std::uint32_t> &rgba, std::uint32
 bool copy_frame(std::vector<std::uint32_t> &rgba, std::uint32_t &width, std::uint32_t &height) { return copy_frame(display_regs(), rgba, width, height); }
 
 bool copy_frame(const DisplayRegs &r, std::vector<std::uint32_t> &rgba, std::uint32_t &width, std::uint32_t &height) {
-    static std::vector<std::uint32_t> previous;
+    static FieldHistory history;
+    bool paired = false, interlaced = (r.smode2 & 3u) == 3u;
     bool got = false;
 #ifdef PS2_GPU
     if (gpu_on() && !cpu_raster()) {
@@ -1900,22 +1902,13 @@ bool copy_frame(const DisplayRegs &r, std::vector<std::uint32_t> &rgba, std::uin
         if (!w || !h || w > 2048 || h > 2048) return false;
         const gpu::DisplaySource src{(static_cast<std::uint32_t>(fb) & 0x1FFu) * 32, static_cast<std::uint32_t>(fb >> 9) & 0x3Fu, static_cast<std::uint32_t>(fb >> 15) & 0x1Fu,
                                      static_cast<std::uint32_t>(fb >> 32) & 0x7FFu, static_cast<std::uint32_t>(fb >> 43) & 0x7FFu, w, h, (r.smode2 & 3u) == 3u, display_overlay(r.pmode, r.smode2, r.dispfb[0], r.display[0], r.display[1])};
-        got = gpu::display_async(src, rgba, width, height);
+        got = gpu::display_async(src, rgba, width, height, paired, interlaced);
     } else
 #endif
         got = display(r, rgba, width, height);
     if (!got) return false;
-    if (previous.size() != rgba.size()) {
-        previous = rgba;
-        return true;
-    }
     static const bool weave_off = std::getenv("PS2_NO_DEINTERLACE") != nullptr;
-    const bool blend = (r.smode2 & 3u) == 3u && !weave_off;
-    for (std::size_t i = 0; i < rgba.size(); ++i) {
-        const std::uint32_t c = rgba[i];
-        if (blend) rgba[i] = (c & previous[i]) + (((c ^ previous[i]) & 0xFEFEFEFEu) >> 1);
-        previous[i] = c;
-    }
+    history.process(rgba, width, paired, interlaced && !weave_off);
     return true;
 }
 

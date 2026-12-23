@@ -649,6 +649,42 @@ Speed at 4790, 4870 and 4950 was 99.485, 122.075 and 50.021 km/h.
 Idle packets originally kept the mock effect running. With the ±1 output
 deadband, 49 motor checks passed, including idle after a strong effect.
 
+## Shared desktop regressions
+
+Use the CMake tests `queue-memory`, `queue-exhausted`, `upload-ring`,
+`gs-color-read`, `vector-fields`, `audio-headroom`, `menu_audio_test`,
+`test_audio_stall` and `test_audio_cadence`. `python tests/vu0_return.py`
+also builds and executes a generated microprogram with Clang. A local
+BAL may return natively; a bad destination must roll back every register
+and all 4096 bytes of VU0 memory before restarting. The existing exclusions
+for Q pipeline timing and nested delay-slot branches still apply.
+
+On a real adapter set `PS2_GS=gpu`, `PS2_GPU_SUBMIT_THREAD=1` and check
+the selected adapter in stderr. Run `am-gs-read color` and `am-gs-read depth`
+at 1× with `PS2_DEPTH_TRIP=0` and `PS2_FAST_FIFO=0` then `1`. Compare
+the three bytes and the seven rows of buffer, memory and read hashes.
+`ps2mipmaptest` must report both the software reference and chip. Use
+`PS2_GPU_LOW_POWER=1` to request integrated graphics on Windows.
+`am-display-readback` compares the actual asynchronous display chain
+with a synchronous capture; set `PS2_SCALE` separately for each run.
+
+With the same adapter and the matching `qa/rolling.state`, run
+`python tests/graphics_replay.py WORK --disc ISO --control OLD --runner NEW`.
+The guest trace, cycle count and eight frames are exact checks; submit
+and batch counts are measurements. The original 90-frame US and PAL
+captures had zero texel breaks. There was no base-only mip sprite
+boundary to eliminate, so the conservative mip hazard check stays in place.
+The experimental Windows timer remains opt-in (`PS2_FRAME_TIMER=1`);
+all seven simulated timer paths passed but the paired benchmark was mixed.
+
+For sound and F9 use `python tests/race_diagnostics.py WORK --disc ISO
+--control OLD --runner NEW`. This captures a private state and image;
+keep the whole output directory local. Compare the sound chip before
+host pacing, not the length of the dummy-device stream. In the 105-frame
+US test, `wheel-v3` and `av-v2` matched for all 84,000 stereo frames.
+Both clipped at the default volume. At 6 dB headroom the range was
+−30,667 to +29,852, and all 17 dry-bus windows were unchanged.
+
 ## Open checks
 
 Test full race completion, audio timing, persistent career saves

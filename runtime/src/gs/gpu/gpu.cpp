@@ -121,6 +121,7 @@ bool g_timestamps = false;
 std::uint32_t g_vendor_id = 0;  // PCI vendor id of the chosen adapter (0x8086 Intel), 0 when unknown
 #ifdef _WIN32
 bool g_limit_readback = false;
+bool g_intel_integrated = false, g_prime_startup_uploads = false;
 #endif
 WGPUQuerySet g_queries = nullptr;
 WGPUBuffer g_query_resolve = nullptr, g_query_read = nullptr;
@@ -2399,7 +2400,13 @@ void queue_pre(const PreOp &op) {
     g_pre.push_back(op);
 }
 
-void submit(WGPUTextureView present_view);
+// Keep a readback after all preceding draws in the same command buffer.
+struct ReadbackCopy {
+    WGPUBuffer destination;
+    std::uint32_t offset, bytes;
+    bool encoded = false;
+};
+void submit(WGPUTextureView present_view, ReadbackCopy *copy = nullptr);
 
 std::uint64_t queue_upload(const std::uint8_t *bytes, std::size_t size, std::uint32_t lead_bits) {
     Image &im = g_image;
@@ -2663,6 +2670,15 @@ void ensure_capacity() {
     if (data_bytes > g_data_size) {
         if (g_data) wgpuBufferRelease(g_data);
         g_data_size = std::max<std::uint64_t>(g_data_size * 2, (data_bytes + (4u << 20) - 1) & ~((4ull << 20) - 1));
+#ifdef _WIN32
+        // At 2x a dense first frame can exceed the initial 4 MiB arena.
+        // Reserve one growth step before the first upload and bind group.
+        if (!g_data && g_prime_startup_uploads && g_scale == 2 && g_data_size < (8ull << 20) &&
+            !hw::enabled() && os::env("PS2_GS_SHADER").empty() && os::env("PS2_GPU_PRIME_ARENA") != "0") {
+            g_data_size = 8ull << 20;
+            std::fprintf(stderr, "[gpu] Reserved 8 MiB for 2x draw data (PS2_GPU_PRIME_ARENA=0 disables)\n");
+        }
+#endif
         g_data = make_buffer(g_data_size, WGPUBufferUsage_Storage | WGPUBufferUsage_CopyDst);
         changed = true;
     }
@@ -2871,7 +2887,7 @@ void bench_capture() {
 }
 
 // Browsers copy writes above about 1 MiB through a slower path, so large uploads go in pieces.
-void submit(WGPUTextureView present_view = nullptr) {
+void submit(WGPUTextureView present_view = nullptr, ReadbackCopy *copy) {
     const auto write_blit = [] {  // present()'s parameters, when this submit does not hand them to the job
         if (!post::g_blit_pending) return;
         post::drain();
@@ -2991,6 +3007,10 @@ void submit(WGPUTextureView present_view = nullptr) {
         wt::Scope s(wt::kEndPass);
         wgpuComputePassEncoderEnd(pass);
         wgpuComputePassEncoderRelease(pass);
+    }
+    if (copy) {
+        wgpuCommandEncoderCopyBufferToBuffer(enc, g_vram, copy->offset, copy->destination, 0, copy->bytes);
+        copy->encoded = true;
     }
     if (measure) {
         wgpuCommandEncoderResolveQuerySet(enc, g_queries, 0, 2, g_query_resolve, 0);
@@ -3984,15 +4004,17 @@ static bool open_backend([[maybe_unused]] std::uint32_t backends, const char *na
     g_vendor_id = 0;
 #ifdef _WIN32
     g_limit_readback = false;
+    g_intel_integrated = g_prime_startup_uploads = false;
 #endif
     WGPUAdapterInfo info = WGPU_ADAPTER_INFO_INIT;
     if (wgpuAdapterGetInfo(adapter, &info) == WGPUStatus_Success) {
         selected_dx12 = info.backendType == WGPUBackendType_D3D12;
         g_vendor_id = info.vendorID;
 #ifdef _WIN32
-        g_limit_readback = (selected_dx12 || info.backendType == WGPUBackendType_Vulkan) &&
-                           info.vendorID == 0x8086 && info.adapterType == WGPUAdapterType_IntegratedGPU &&
-                           os::env("PS2_GPU_LIMIT_READBACK") != "0";
+        g_intel_integrated = (selected_dx12 || info.backendType == WGPUBackendType_Vulkan) &&
+                             info.vendorID == 0x8086 && info.adapterType == WGPUAdapterType_IntegratedGPU;
+        g_limit_readback = g_intel_integrated && os::env("PS2_GPU_LIMIT_READBACK") != "0";
+        g_prime_startup_uploads = g_intel_integrated && os::env("PS2_GPU_PRIME_UPLOAD") != "0";
 #endif
         const char *api = info.backendType == WGPUBackendType_Vulkan ? "Vulkan" : info.backendType == WGPUBackendType_D3D12 ? "Direct3D 12" : info.backendType == WGPUBackendType_Metal ? "Metal" : "other";
         const bool software = info.adapterType == WGPUAdapterType_CPU;
@@ -4158,6 +4180,12 @@ bool init(Mode m) {
     // PS2_SHARP_2D: how upscaled 2D art (text, icons, menus) is filtered, see SHARP in gs.wgsl: 0 plain bilinear, 1 sharp (the
     // default), 2 sharpest
     if (const char *sharp = std::getenv("PS2_SHARP_2D")) g_sharp_2d = std::clamp<std::uint32_t>(static_cast<std::uint32_t>(std::atoi(sharp)), 0u, 2u);
+#ifdef _WIN32
+    const bool precise = g_intel_integrated && !hw::enabled() && os::env("PS2_GS_SHADER").empty() &&
+                         os::env("PS2_NATIVE_SPANS") != "0";
+    tiles::enable_sample_spans(precise);
+    if (precise) std::fprintf(stderr, "[gpu] Sample triangle spans at 1x and 2x (PS2_NATIVE_SPANS=0 disables)\n");
+#endif
     g_copy_words = (1u << 20) * g_scale * g_scale;
     if (const int tile = std::atoi(os::env("PS2_TILE").c_str()); tile == 4 || tile == 8 || tile == 16) g_tile = tile;
     g_strips = os::env("PS2_GPU_STRIPS") == "1";
@@ -4365,7 +4393,38 @@ bool init(Mode m) {
     if (hw::enabled() && !g_bench.configured && os::env("PS2_GPU_HW_LIVE") != "0") {  // PS2_GPU_HW=1 without the bench draws the running game's plain shapes on the card
         hw::Context hc{g_device, g_queue, g_vram, g_tables, g_clut, g_scratch, g_cache, g_layout, {}, kUpload, kLoadClut, kRaster, kDecode, kSnapshot, g_scale, nullptr, bytes_of_vram(), kGsShader};
         g_live = hw::live_init(hc);
+#ifdef _WIN32
+    } else if (g_prime_startup_uploads && g_group && !hw::enabled() && os::env("PS2_GS_SHADER").empty() &&
+        os::env("PS2_GPU_PRIME_DRAW") != "0") {
+        // A zero tile count returns before any GS memory access.
+        const std::uint32_t empty[kParamStride / 4] = {};
+        wgpuQueueWriteBuffer(g_queue, g_params, 0, empty, sizeof(empty));
+        WGPUCommandEncoder enc = wgpuDeviceCreateCommandEncoder(g_device, nullptr);
+        WGPUComputePassEncoder pass = wgpuCommandEncoderBeginComputePass(enc, nullptr);
+        const std::uint32_t off = 0;
+        wgpuComputePassEncoderSetBindGroup(pass, 0, g_group, 1, &off);
+        for (bool mip : {false, true}) {
+            wgpuComputePassEncoderSetPipeline(pass, pipeline_of({kRaster, 1, 1, 0, mip}));
+            wgpuComputePassEncoderDispatchWorkgroups(pass, 1, 1, 1);
+        }
+        wgpuComputePassEncoderEnd(pass);
+        wgpuComputePassEncoderRelease(pass);
+        WGPUCommandBuffer cmd = wgpuCommandEncoderFinish(enc, nullptr);
+        wgpuCommandEncoderRelease(enc);
+        wgpuQueueSubmit(g_queue, 1, &cmd);
+        wgpuCommandBufferRelease(cmd);
+#endif
     }
+#ifdef _WIN32
+    if (g_prime_startup_uploads) {
+        const auto start = std::chrono::steady_clock::now();
+        wgpuQueueSubmit(g_queue, 0, nullptr);
+        wgpuDevicePoll(g_device, true, nullptr);
+        std::fprintf(stderr, "[gpu] Intel GPU startup uploads drained in %.3f ms\n",
+                     std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count());
+        g_prime_startup_uploads = false;
+    }
+#endif
     g_mode = m;
     g_current_mode = m;
     return true;
@@ -4823,15 +4882,21 @@ bool download_async(std::uint8_t *memory, std::uint32_t offset, std::uint32_t by
     flush_all();
     if (g_live) hw::live_position(static_cast<std::uint32_t>(g_commands.size())), hw::live_reader(offset, static_cast<std::uint64_t>(offset) + bytes);
     if (g_scale != 1) dispatch_linear(kResolve, bytes / 4, push_params({offset / 4}));
-    submit();
+    ReadbackCopy copy{g_pending.buffer, offset, bytes};
+    static const bool combine = os::env("PS2_FAST_FIFO") != "0";
+    // The submit thread must finish queuing the copy before the map request.
+    // Empty and profiling submissions fall back to the standalone encoder.
+    submit(nullptr, combine && g_scale == 1 && !g_live && !g_bench.configured ? &copy : nullptr);
     post::drain();
     wt::Scope s(wt::kCopy);
-    WGPUCommandEncoder enc = wgpuDeviceCreateCommandEncoder(g_device, nullptr);
-    wgpuCommandEncoderCopyBufferToBuffer(enc, g_scale == 1 ? g_vram : g_scratch, offset, g_pending.buffer, 0, bytes);
-    WGPUCommandBuffer cmd = wgpuCommandEncoderFinish(enc, nullptr);
-    wgpuQueueSubmit(g_queue, 1, &cmd);
-    wgpuCommandBufferRelease(cmd);
-    wgpuCommandEncoderRelease(enc);
+    if (!copy.encoded) {
+        WGPUCommandEncoder enc = wgpuDeviceCreateCommandEncoder(g_device, nullptr);
+        wgpuCommandEncoderCopyBufferToBuffer(enc, g_scale == 1 ? g_vram : g_scratch, offset, g_pending.buffer, 0, bytes);
+        WGPUCommandBuffer cmd = wgpuCommandEncoderFinish(enc, nullptr);
+        wgpuQueueSubmit(g_queue, 1, &cmd);
+        wgpuCommandBufferRelease(cmd);
+        wgpuCommandEncoderRelease(enc);
+    }
     g_pending.memory = memory;
     g_pending.offset = offset;
     g_pending.bytes = bytes;
@@ -5478,6 +5543,7 @@ bool present(const DisplaySource &src) {
     post::g_present_texture = nullptr;
     if (log.on) log.lap(log.submit);
     if (!post::g_presented_async) {  // else the submit thread presents it and releases the texture (post)
+        const auto flip_from = PresentLog::Clock::now();
 #ifndef __EMSCRIPTEN__
         ps2::hitch::enter_present_stage("presenting the picture (wgpuSurfacePresent)");
         {
@@ -5488,9 +5554,17 @@ bool present(const DisplaySource &src) {
 #endif
         ps2::hitch::enter_present_stage(nullptr);
         if (log.on) log.lap(log.present);
-        if (const double ms = std::chrono::duration<double, std::milli>(PresentLog::Clock::now() - submit_from).count(); ms > kSlowMs) {
+        const auto finished = PresentLog::Clock::now();
+        using Millis = std::chrono::duration<double, std::milli>;
+        if (const double ms = Millis(finished - submit_from).count(); ms > kSlowMs) {
             static unsigned slow = 0;
-            if (slow < 20 || slow % 100 == 0) std::fprintf(stderr, "[present] submitting and presenting a picture took %.0f ms (slow %u)\n", ms, slow + 1);
+            if (slow < 20 || slow % 100 == 0) {
+                std::fprintf(stderr, "[present] submitting and presenting a picture took %.0f ms (slow %u)\n", ms, slow + 1);
+                // Keep the combined event for older launchers. These wall times
+                // include scheduling waits, not just GPU execution.
+                std::fprintf(stderr, "[present] submit %.1f ms, present %.1f ms\n",
+                             Millis(flip_from - submit_from).count(), Millis(finished - flip_from).count());
+            }
             ++slow;
         }
         wgpuTextureViewRelease(target);
@@ -5694,7 +5768,7 @@ struct Copy {
     WGPUBuffer buffer = nullptr;
     std::uint64_t size = 0, order = 0;
     std::uint32_t width = 0, height = 0;
-    bool busy = false, ready = false;
+    bool busy = false, ready = false, paired = false, interlaced = false;
 #ifdef _WIN32
     WGPUSubmissionIndex submitted = 0;
 #endif
@@ -5702,7 +5776,8 @@ struct Copy {
 Copy g_copies[3];
 std::uint64_t g_copy_order = 0;
 
-bool display_async(const DisplaySource &src, std::vector<std::uint32_t> &rgba, std::uint32_t &width, std::uint32_t &height) {
+bool display_async(const DisplaySource &src, std::vector<std::uint32_t> &rgba, std::uint32_t &width, std::uint32_t &height,
+                   bool &paired, bool &interlaced) {
     post::drain();
 #ifdef _WIN32
     if (g_dx12_compiler && g_vendor_id == 0x10de) {
@@ -5732,10 +5807,19 @@ bool display_async(const DisplaySource &src, std::vector<std::uint32_t> &rgba, s
     Copy *newest = nullptr;
     for (Copy &c : g_copies)
         if (c.ready && (!newest || c.order > newest->order)) newest = &c;
+    // The single-circuit shader reads floor(y/2) for a halved field.
+    // With no overlay, transfer each unique scaled row only once.
+    static const bool compact = os::env("PS2_GPU_PAIRED_ROWS") != "0";
+    const bool pack = compact && g_scale >= 3 && !g_live && src.halved && !src.overlay.active && !(src.height & 1);
+    DisplaySource read = src;
+    if (pack) {
+        read.halved = false;
+        read.height /= 2;
+    }
     const auto draw_picture = [&]() {
         flush_all();
-        const std::uint32_t param = display_params(src, 0);
-        push_display(src, 0, param);
+        const std::uint32_t param = display_params(read, 0);
+        push_display(read, 0, param);
         submit();
     };
     const bool overlap = newest && g_scale >= 3 && post::enabled();
@@ -5747,7 +5831,9 @@ bool display_async(const DisplaySource &src, std::vector<std::uint32_t> &rgba, s
             rgba.resize(static_cast<std::size_t>(newest->width) * newest->height);
             std::memcpy(rgba.data(), mapped, bytes);
             width = newest->width;
-            height = newest->height;
+            paired = newest->paired;
+            interlaced = newest->interlaced;
+            height = newest->height * (paired ? 2 : 1);
         }
         // A worker-side poll can mark another copy ready.
         if (overlap) post::drain();
@@ -5762,7 +5848,7 @@ bool display_async(const DisplaySource &src, std::vector<std::uint32_t> &rgba, s
     for (Copy &c : g_copies)
         if (!c.busy) slot = &c;
     if (slot) {
-        const std::uint64_t bytes = static_cast<std::uint64_t>(src.width) * src.height * g_scale * g_scale * 4;
+        const std::uint64_t bytes = static_cast<std::uint64_t>(read.width) * read.height * g_scale * g_scale * 4;
         if (slot->size < bytes) {
             if (slot->buffer) wgpuBufferRelease(slot->buffer);
             slot->size = bytes;
@@ -5786,7 +5872,9 @@ bool display_async(const DisplaySource &src, std::vector<std::uint32_t> &rgba, s
         slot->busy = true;
         slot->order = ++g_copy_order;
         slot->width = src.width * g_scale;
-        slot->height = src.height * g_scale;
+        slot->height = read.height * g_scale;
+        slot->paired = pack;
+        slot->interlaced = src.halved;
         WGPUBufferMapCallbackInfo cb = WGPU_BUFFER_MAP_CALLBACK_INFO_INIT;
         cb.mode = WGPUCallbackMode_AllowProcessEvents;
         cb.callback = [](WGPUMapAsyncStatus status, WGPUStringView, void *copy, void *) {

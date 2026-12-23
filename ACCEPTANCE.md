@@ -76,19 +76,23 @@ See [validation](VALIDATION.md) for the private US disc route and
 - [ ] 13. F6 wheel calibration, split/combined and inverted axes, separate USB pedals, paddles, menus. Virtual matrix, race, reconnect and hardware results.
   - [x] Wire the common wheel input into the launcher, F6 wizard and guest pad protocol.
   - [x] Check the eight virtual layouts, saved calibration and hotplug behavior.
-  - [ ] Match steering, partial/full pedals, release and reconnect in both races.
+  - [x] Match steering, partial/full pedals, release and reconnect in both races.
   - [ ] Record physical base, pedals and driver separately.
 - [ ] 14. Force feedback: trace USB, distinguish startup sweep, default off, mock motor limits/neutral/turn/pause/disconnect/exit. Verify physical output separately.
   - [x] Guest protocol tests and mock motor, including neutral, positive/negative force, pause, disconnect, driver errors, timeout and shutdown.
   - [ ] Trace actual USB requests on both discs. Separate initialization from race output.
   - [ ] Physical steering base, force response and safe stop.
-- [ ] 15. Audit sibling fixes against this backend, including GPU queue, texture cache, reads, sprite batching, vector/field accuracy, audio startup, pause, frame timer, log shutdown and diagnostics. Reproduce relevant defects before porting fixes.
+- [x] 15. Audit sibling fixes against this backend, including GPU queue, texture cache, reads, sprite batching, vector/field accuracy, audio startup, pause, frame timer, log shutdown and diagnostics. Reproduce relevant defects before porting fixes.
   - [x] Queue allocation failure, wrap and spill; upload cache adjacency, in-flight overlap and wrap.
   - [x] Audio startup, frame gaps, cadence, menu hold and drain.
-  - [ ] GS reads, sprite batching, readback and presentation; compare race captures and guest state.
-  - [ ] VU0, VIF, field accuracy and sound mixing; check compatibility with existing states.
-  - [ ] Frame timer, shutdown, timing counters and diagnostic capture.
+  - [x] GS reads, sprite batching, readback and presentation; compare race captures and guest state.
+  - [x] VU0, VIF, field accuracy and sound mixing; check compatibility with existing states.
+  - [x] Frame timer, shutdown, timing counters and diagnostic capture.
 - [ ] 16. Auto Scale and Low Spec: manual override, transitions, bounds, allocation/shader failure, startup and recovery on relaunch.
+  - [ ] Launch controls, saved resolution and per-session precedence.
+  - [ ] Sustained refresh-rate test, pause and loading exclusions, manual selection.
+  - [ ] Live transition on GPU and SDL paths, including VRAM, CLUT, readback and field history.
+  - [ ] Allocation and shader fault injection at startup and in play, normal relaunch.
 - [ ] 17. Full race to results, save, exit and reload. Record route, timings, visible artifacts, music, engine, speech, effects and movie sync.
 - [ ] 18. Performance and sound: compare cold/warm with VSync on/off and original cap; FPS, 1% lows, worst frame, stalls >100 ms, underruns, stretching and dropped samples. Investigate 105 dummy-device underruns. Include UHD 770 1× and real Linux gameplay.
 - [ ] 19. Matched PCSX2 comparison: record version, settings, route, advantages and regressions.
@@ -170,3 +174,11 @@ See [validation](VALIDATION.md) for the private US disc route and
 - 2026-12-23 — 15: closing a duplicated log writer timed out at 8 s before the fix. Afterward the complete 262,841 bytes including a partial final line matched stderr. The optional Windows frame timer passed all seven simulated paths; paired timings were mixed, so it remains opt-in.
 - 2026-12-23 — 15: repeated GS color reads returned 31/31/31 instead of 31/7d/c3 on Linux. A delayed Windows submit worker raced the display copy in 12/32 cases before the fix, 0/32 afterward. SPU2 master multiplication produced −61,075 rather than +69,997 for a loud input of 70,000. Regression tests and private race comparisons in progress.
 - 2026-12-23 — 15: Linux `av-second` passed 14/14 plus VIF, VU, SPU2 and decode-cache checks. Current GS reads returned 31/7d/c3; forcing the former cache reproduced the stale bytes. F8 released throttle at +34. Windows virtual shutdown exposed an abrupt step to zero without stretching. Retaining the last stereo pair fixed the fade in both modes. Initial playback passed 80 queue/mode combinations, with the original stall counter still active during play.
+- 2026-12-23 — 12–13: Windows `wheel-v3` 6/6 CTest on both discs. US `wheel-4v6dtds1`, PAL `wheel-g36va0m1`: neutral at +155 was 84.450/94.421 km/h. Straight and turning runs both produced 64, 127, 0, full brake and release following unplug/reconnect. `pedals-hku75jix` and `pedals-4c8g9f0o` passed virtual and digital comparisons.
+- 2026-12-23 — 15: Windows `av-win-second` 12/12 after the fade correction. VIF one-row fill matched 60,000 vectors with SSE4.1 and another 60,000 without; 7e cost 27–35 vs 313–454 ns/call. No consistent gain in the other forms, retained their old paths. BAL/JR previously fell back to the interpreter; compiled local return and full rollback passed. Compared 4,000,256 exact products and 302 emitter cases. Reproduced a field-history mismatch at a 6×4 → 4×6 switch (20202020 vs 30303030).
+- 2026-12-23 — 12: Windows US `live-restore-z_w5spip` and PAL `live-restore-icarxkgu` both restored +22 via F8 at +56. Demand fell from 127 at +23 to 0 at +34, with no second Cross event.
+- 2026-12-23 — 15: [CI bb6ee23](https://github.com/PipeKnight/auto-modellista/actions/runs/51221973916) Windows 47/47, Linux and Apple Silicon 46/46, including the Finder app. Newer Linux `vector-first` passed 15/15, compiled VU0 rollback and software mipmaps. US `wheel-5k1ez58h` matched the earlier three routes, with live voice counters.
+- 2026-12-23 — 15: Windows `fifo-new-adx0g3o4` vs `fifo-control-4gktkhpg`: all three color and seven depth read results identical with separate and combined copies on RTX 4070 Vulkan and a submit worker. Intel UHD 770 passed hardware mipmaps. Triangle bounds checked against 21,964,655 covered and 170,210,283 outside samples. Field storage passed 8,192 transitions and 64 queue layouts.
+- 2026-12-23 — 14: PAL `usb-69a30bwh` blocked the startup sweep, then sent 9,181 idle commands. The HUD shows motion, but the fixed speed probe reads near zero. Recheck the cold-boot player pointer before accepting these measurements.
+- 2026-12-23 — 15: `av-v2` Windows Vulkan passed 24/24 exact race frame comparisons and all tracked words and cycles. US RTX 1× `wf946pnl` and UHD 770 2× `9k59uey_`: 224 → 90 submits, 131 → 120 batches. PAL RTX 1× `yf0x3vu7`: 90 submits and 90 batches in both. No base-mip sprite cuts to optimize. Real RTX asynchronous readback matched all 96 pictures at 1×, 3× and 4×, including 32 compact pictures.
+- 2026-12-23 — 15: US `diagnostics-hrbn9b6v` passed F9 screenshot, replay state, card, log and 104 frame timings. All 84,000 stereo frames matched `wheel-v3` at 0 dB. At −6 dB the peaks were −30,667/+29,852 with 17 unchanged voice windows and 144,145 checked channel samples.

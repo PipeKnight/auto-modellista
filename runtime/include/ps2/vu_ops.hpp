@@ -753,6 +753,31 @@ PS2_VU_INLINE v4u vload_ptr(const void *p) {
 }
 PS2_VU_INLINE v4u vsplat(std::uint32_t x) { return v4u{x, x, x, x}; }
 PS2_VU_INLINE v4u vsel(v4u old, v4u now, v4u mask) { return (now & mask) | (old & ~mask); }
+template<int A, int B, int C, int D>
+PS2_VU_INLINE v4u vswz(v4u v) { return __builtin_shufflevector(v, v, A, B, C, D); }
+
+// Exact VU0 products keep every mantissa bit until normalization. In
+// particular, exponent 255 is a number here, not a host NaN or infinity.
+PS2_VU_INLINE v4u vmul_exact(v4u a, v4u b) {
+#if defined(__SSE2__)
+    const v4u sign = (a ^ b) & vsplat(0x80000000u);
+    const v4u ea = (a >> 23) & vsplat(255u), eb = (b >> 23) & vsplat(255u);
+    const v4u ma = (a & vsplat(0x7FFFFFu)) | vsplat(0x800000u);
+    const v4u mb = (b & vsplat(0x7FFFFFu)) | vsplat(0x800000u);
+    const __m128i x = (__m128i)ma, y = (__m128i)mb;
+    const __m128i even = _mm_mul_epu32(x, y);
+    const __m128i odd = _mm_mul_epu32(_mm_srli_epi64(x, 32), _mm_srli_epi64(y, 32));
+    const v4u p = (v4u)_mm_srli_epi64(even, 23) | (v4u)_mm_slli_epi64(_mm_srli_epi64(odd, 23), 32);
+    const v4u carry = p >> 24;
+    const v4u mant = vsel(p, p >> 1, vsplat(0) - carry);
+    const v4i e = (v4i)(ea + eb + carry) - (v4i)vsplat(127);
+    const v4u value = ((v4u)e << 23) | (mant & vsplat(0x7FFFFFu));
+    const v4u valid = (v4u)(e > 0) & (v4u)(ea != 0u) & (v4u)(eb != 0u);
+    return sign | (valid & vsel(value, vsplat(0x7FFFFFFFu), (v4u)(e > 255)));
+#else
+    return v4u{fp::mul(a[0], b[0]), fp::mul(a[1], b[1]), fp::mul(a[2], b[2]), fp::mul(a[3], b[3])};
+#endif
+}
 // What the vector units do to every number they take in or give out: an exponent of 255 is an ordinary number that is cut
 // down to the largest float (0x7F7FFFFF), and a denormal becomes a zero with its sign.
 PS2_VU_INLINE v4u vfix_generic(v4u x) {

@@ -93,6 +93,8 @@ struct Words {
 void configure(int scale, int tile, bool strips = false, double strip_ratio = 4.0);
 // The number of strips per tile when the lists are kept per strip (tile / 2), 0 when they are not.
 int strips();
+// Call during device initialization with tile workers idle.
+void enable_sample_spans(bool enabled);
 
 // The lists of one batch, all in one array of `words` words. Without strips: a table of `tiles` entries (tile x | y << 16, then the offset of its
 // list), a closing entry (0, the end of the last list), then the lists. With strips (S per tile): a table of `tiles` entries of S + 2 words

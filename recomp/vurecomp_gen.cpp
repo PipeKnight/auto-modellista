@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -190,12 +191,13 @@ Upper upper(std::uint32_t hi, bool flags_live, bool exact = false, FlagMode mode
         }
     };
     const std::string dst = target == kAcc ? "r.acc" : std::format("r.vf[{}]", target);
-    const bool vector = !exact && (kind == Add || kind == Sub || kind == Mul || kind == Madd || kind == Msub || kind == Max || kind == Min || kind == Abs || kind == Ftoi || kind == Itof);
+    const bool exact_mul = exact && (kind == Mul || kind == Opmula) && std::popcount(d) >= 3;
+    const bool vector = exact_mul || (!exact && (kind == Add || kind == Sub || kind == Mul || kind == Madd || kind == Msub || kind == Max || kind == Min || kind == Abs || kind == Ftoi || kind == Itof));
     const bool arithmetic = kind == Add || kind == Sub || kind == Mul || kind == Madd || kind == Msub;
     if (target != 0) {
         u.target = target;
         u.mask = d;
-        u.normalized = vector && arithmetic;
+        u.normalized = vector && arithmetic && !exact;
     }
     if (arithmetic && !exact) {
         u.arith = true;
@@ -245,7 +247,7 @@ Upper upper(std::uint32_t hi, bool flags_live, bool exact = false, FlagMode mode
         const auto reads = [&](unsigned reg, unsigned lanes) {
             if (reg && lanes) u.raw_reads.emplace_back(static_cast<int>(reg), lanes);
         };
-        if (kind == Max || kind == Min) {
+        if (kind == Max || kind == Min || exact_mul) {
             reads(fs, d);
             if (src == Vec) reads(ft, d);
             else if (src == Bc) reads(ft, 8u >> bc);
@@ -253,6 +255,8 @@ Upper upper(std::uint32_t hi, bool flags_live, bool exact = false, FlagMode mode
         if (kind == Abs || kind == Itof) reads(fs, d);
         std::string e;
         switch (kind) {
+        case Mul: if (exact_mul) e = std::format("vmul_exact({}, {})", vs, vb); break;
+        case Opmula: e = std::format("vmul_exact(vswz<1, 2, 0, 3>({}), vswz<2, 0, 1, 3>({}))", vs, vb); break;
         case Max: e = std::format("vmax({}, {})", vs, vb); break;
         case Min: e = std::format("vmin({}, {})", vs, vb); break;
         case Abs: e = std::format("vabs({})", vs); break;
@@ -610,7 +614,22 @@ bool vu0_calls(const Program &p, const std::vector<std::uint32_t> &own, const st
         std::uint32_t lo, hi;
         if (lower_of(p.code, pc, lo, hi) && (lo >> 25) == 0x25u) calls = true;
     }
-    if (!calls) return false;
+    if (!calls) {
+        // A direct BAL and its return site are both in the reachable set.
+        // Keep the plain-instruction guard above, especially for Q timing.
+        for (std::uint32_t pc : own) {
+            std::uint32_t lo, hi;
+            if (!lower_of(p.code, pc, lo, hi) || (lo >> 25) != 0x21u) continue;
+            const auto back = (pc + 16u) & m;
+            if (!std::binary_search(own.begin(), own.end(), back)) return false;
+            c.returns.push_back(back);
+        }
+        if (c.returns.empty()) return false;
+        c.code = p.code;
+        c.pcs = own;
+        c.targets = c.returns;
+        return true;
+    }
     c.code = p.code;
     std::vector<std::uint8_t> used(512, 0), mine(512, 0);
     for (std::uint32_t pc : own) used[pc >> 3] = mine[pc >> 3] = 1;

@@ -48,6 +48,10 @@ jobs:
           esac
           "$python" -B tests/disc_py_input.py
           "$python" -B tests/disc_selection.py --tool "$tool"
+          if [[ "$RUNNER_OS" == Windows ]]; then
+            export PATH="$PWD/local/portable/llvm-mingw/bin:$PATH"
+          fi
+          "$python" -B tests/vu0_return.py
       - name: Exercise Windows fullscreen preferences with a synthetic disc
         if: runner.os == 'Windows'
         run: |

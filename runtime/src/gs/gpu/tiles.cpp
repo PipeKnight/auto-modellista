@@ -4,6 +4,7 @@
 #include "ps2/crash.hpp"
 #include "ps2/os.hpp"
 
+#include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
@@ -44,6 +45,7 @@ struct Geometry {
     double strip_ratio = 4.0;                 // a batch gets lists per strip when they hold at most this many times the entries of its lists per tile
 };
 Geometry g_geo;
+bool g_sample_spans = false;
 bool g_configured = false;
 
 constexpr int kStripSlots = 4;           // counts kept per tile with strips (the most strips a tile has: 8 pixels / 2)
@@ -129,12 +131,65 @@ struct Builder {
     }
 };
 
+// Clip a row of sample centers against each triangle half-plane.
+// Only accept 12.4 coordinates in a small range where every edge product
+// is an exact float. Keep the original bounds for all other primitives.
+static bool sample_spans(SpanBuf &spans, const std::uint32_t *rec, int x0, int y0, int x1, int y1, std::uint16_t prim) {
+    if (x1 < x0 || y1 < y0 || x1 - x0 > 255 || y1 - y0 > 255) return false;
+    // A tile spans whole guest pixels at both supported scales. At 2x
+    // the shader samples the integer and half-integer coordinates. Taking
+    // the best of both for each edge also covers rectangle edges evaluated
+    // at the original pixel center. Keep both products exact in binary32.
+    const int scale = g_geo.scale;
+    const int extra = scale == 2 ? 8 : 0;
+    const float inv = u2f(rec[10]);
+    if (!(std::fabs(inv) >= 1e-8f && std::fabs(inv) <= 256.0f)) return false;
+    const int winding = inv < 0 ? -1 : 1;
+    int x[3], y[3];
+    for (int i = 0; i < 3; ++i) {
+        const float u = u2f(rec[4 + 2 * i]) * 16;
+        const float v = u2f(rec[5 + 2 * i]) * 16;
+        if (!(u >= x1 * 16 + extra - 4095 && u <= x0 * 16 + 4095 &&
+              v >= y1 * 16 + extra - 4095 && v <= y0 * 16 + 4095)) return false;
+        x[i] = static_cast<int>(u);
+        y[i] = static_cast<int>(v);
+        if (x[i] != u || y[i] != v) return false;
+    }
+    const int tile = g_geo.tile / scale;
+    for (int row = y0 / tile; row <= y1 / tile; ++row) {
+        const int low = std::max(y0, row * tile);
+        const int high = std::min(y1, row * tile + tile - 1);
+        int left = x0, right = x1;
+        for (int i = 0; i < 3; ++i) {
+            const int a = (i + 1) % 3, b = (i + 2) % 3;
+            const int dx = (y[a] - y[b]) * winding;
+            const int dy = (x[b] - x[a]) * winding;
+            const int best_y = dy < 0 ? low : high;
+            const int bias = ((rec[27] >> i) & 1u) ? 0 : 1;
+            const int edge = dx * (left * 16 - x[a]) + dy * (best_y * 16 - y[a]) - bias
+                           + extra * (std::max(dx, 0) + std::max(dy, 0));
+            const int step = dx * 16;
+            if (edge < 0) {
+                if (step <= 0 || edge + step * (right - left) < 0) { right = left - 1; break; }
+                left += (step - 1 - edge) / step;
+            } else if (step < 0 && edge + step * (right - left) < 0) {
+                right = left + edge / -step;
+            }
+        }
+        if (left <= right) spans.push_back({row_with_strips(row, y0, y1),
+            static_cast<std::int16_t>(left / tile), static_cast<std::int16_t>(right / tile), prim});
+    }
+    return true;
+}
+
 void Builder::add_spans(const std::uint32_t *rec, std::uint32_t lo, std::uint32_t hi, std::uint16_t prim) {
     const int sc = g_geo.scale, tile = g_geo.tile;
     const int tx0 = static_cast<int>(lo & 0xFFFFu) * sc / tile, ty0 = static_cast<int>(lo >> 16) * sc / tile;
     const int tx1 = (static_cast<int>(hi & 0xFFFFu) * sc + sc - 1) / tile, ty1 = (static_cast<int>(hi >> 16) * sc + sc - 1) / tile;
     spans.ensure(static_cast<std::size_t>(std::max(ty1 - ty0 + 1, 0)));  // at most one span per tile row
     const int by0 = static_cast<int>(lo >> 16), by1 = static_cast<int>(hi >> 16);  // the box's rows (for the strips, row_with_strips)
+    if (g_sample_spans && (sc == 1 || sc == 2) && (rec[1] & kKindMask) == 0 &&
+        sample_spans(spans, rec, lo & 0xFFFFu, by0, hi & 0xFFFFu, by1, prim)) return;
     const auto whole = [&] {
         for (int ty = ty0; ty <= ty1; ++ty) spans.push_back({row_with_strips(ty, by0, by1), static_cast<std::int16_t>(tx0), static_cast<std::int16_t>(tx1), prim});
     };
@@ -632,6 +687,7 @@ void configure(int scale, int tile, bool strips, double strip_ratio) {
 }
 
 int strips() { return g_geo.strips; }
+void enable_sample_spans(bool enabled) { g_sample_spans = enabled; }
 
 Lists build_now(const std::uint32_t *prims, std::uint32_t count, Room room, void *context) { return g_own.build(prims, count, room, context); }
 

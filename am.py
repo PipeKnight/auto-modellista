@@ -35,7 +35,7 @@ CHECKS = ["ps2aspecttest", "ps2padtest", "ps2savetest", "ps2eeliveupgradetest", 
           "am-wheel-feedback", "am-wheel-motor", "am-queue-memory", "am-upload-ring", "am-gs-read",
           "menu_audio_test", "test_audio_cadence", "test_audio_stall", "am-mix-headroom",
           "ps2viftest", "ps2vifunpacktest", "ps2vifdefertest", "ps2vuregtest",
-          "ps2spu2core0test", "ps2spustoppedtest", "ps2spu2summarytest", "ps2decodecachetest"]
+          "ps2spu2core0test", "ps2spustoppedtest", "ps2spu2summarytest", "ps2decodecachetest", "am-vector-fields"]
 if HOST == "windows":
     CHECKS.append("am-compiler-handles")
 
