@@ -57,6 +57,7 @@
 #include "ps2/crash.hpp"
 #include "ps2/hitch.hpp"
 #include "ps2/os.hpp"
+#include "wheel.hpp"
 #include "ps2/pace.hpp"
 #include "ps2/video.hpp"
 #include "stretch.hpp"
@@ -158,6 +159,15 @@ int g_menu_texture_w = 0, g_menu_texture_h = 0;
 Uint32 g_menu_opened_ticks = 0;
 bool g_block_input[2] = {};
 bool g_focus_lost = false;
+// SDL can remove and replace a device within one pass through the event
+// queue. Clear the old device's pending inputs at the event, not just at poll.
+struct PadSession {
+    ally::Steering steering;
+    Uint64 previous = 0;
+    Uint32 select_since = 0, select_tap_until = 0;
+    bool select_combo = false, alternate[2] = {};
+};
+PadSession g_session[2];
 int g_stick_step[2] = {};  // the left stick moving the highlight: -1 up, 1 down, 0 near the middle
 // The inner resolution (PS2_SCALE): the one of this run, and the one keys.ini holds for the next start (the menu changes that one).
 int g_scale_now = 1, g_scale_next = 1;
@@ -183,6 +193,10 @@ void refresh_title() {
     std::string title = g_speed_title;
     if (!g_notice_text.empty()) title = g_notice_text + "   |   " + title;
     if (!g_game_title.empty()) title = g_game_title + "   |   " + title;
+    if (wheel::enabled()) {
+        const auto hint = wheel::title();
+        title = hint.empty() ? title + " | Wheel F6" : hint;
+    }
     SDL_SetWindowTitle(g_window, title.c_str());
 }
 
@@ -307,6 +321,7 @@ const char *or_unknown(const char *name) { return name ? name : "a controller"; 
 
 // a new controller takes the first free port, the second one plugs in player 2
 void open_pad(int device) {
+    if (wheel::enabled()) return;
     const SDL_JoystickID id = SDL_JoystickGetDeviceInstanceID(device);
     for (SDL_GameController *pad : g_pads)
         if (pad && SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(pad)) == id) return;
@@ -327,6 +342,8 @@ void close_pad(SDL_JoystickID id) {
         std::fprintf(stderr, "[pad] %s unplugged from port %d\n", or_unknown(SDL_GameControllerName(pad)), port + 1);
         SDL_GameControllerClose(pad);
         pad = nullptr;
+        g_session[port] = {};
+        g_stick_step[port] = 0;
     }
 }
 
@@ -805,11 +822,11 @@ void read_keyboard(std::uint16_t &pressed, std::uint8_t &lx, std::uint8_t &ly, s
 
 void poll_port(int port) {
     // The racing layout presents the analog triggers as pressure-sensitive face buttons.
-    static const bool racing = ps2::os::env("PS2_PAD_PROFILE") == "racing-triggers";
+    static const bool triggers = ps2::os::env("PS2_PAD_PROFILE") == "racing-triggers";
+    const bool use_wheel = port == 0 && wheel::enabled();
+    const bool racing = triggers || use_wheel;
     static const bool progressive = ps2::os::env("AM_STEERING") == "progressive";
-    static ally::Steering steering[2];
-    static Uint64 previous[2] = {};
-    static bool alternate[2][2] = {};
+    auto &session = g_session[port];
     std::uint16_t left_trigger = racing ? kSquare : kL2;
     std::uint16_t right_trigger = racing ? kCross : kR2;
     static bool plugged[2] = {};
@@ -821,8 +838,6 @@ void poll_port(int port) {
     std::uint16_t pressed = 0;
     std::uint8_t l2 = 0xFF, r2 = 0xFF;
     std::uint8_t lx = 0x80, ly = 0x80, rx = 0x80, ry = 0x80;
-    static Uint32 select_since[2] = {}, select_tap_until[2] = {};
-    static bool select_combo[2] = {};
     if (port == 0 && !g_focus_lost) read_keyboard(pressed, lx, ly, rx, ry);
     if (pad && !g_focus_lost) {
         // Select, then Start opens the quick menu, and the game must get neither. So the game gets this Select late: once it has been
@@ -832,16 +847,16 @@ void poll_port(int port) {
         const Uint32 now = SDL_GetTicks();
         bool select_to_game = false;
         if (sel) {
-            if (!select_since[port]) select_since[port] = now ? now : 1;
+            if (!session.select_since) session.select_since = now ? now : 1;
             if (st || SDL_GameControllerGetButton(pad, SDL_CONTROLLER_BUTTON_LEFTSTICK) || g_menu.is_open() || g_block_input[port])
-                select_combo[port] = true;
-            select_to_game = !select_combo[port] && now - select_since[port] >= 300;
+                session.select_combo = true;
+            select_to_game = !session.select_combo && now - session.select_since >= 300;
         } else {
-            if (select_since[port] && !select_combo[port]) select_tap_until[port] = now + 80;
-            select_since[port] = 0;
-            select_combo[port] = false;
+            if (session.select_since && !session.select_combo) session.select_tap_until = now + 80;
+            session.select_since = 0;
+            session.select_combo = false;
         }
-        const bool back = select_to_game || static_cast<Sint32>(select_tap_until[port] - now) > 0;
+        const bool back = select_to_game || static_cast<Sint32>(session.select_tap_until - now) > 0;
         for (const PadBinding &b : kPadButtons) {
             const auto button = static_cast<SDL_GameControllerButton>(g_keys.pad[b.action]);
             if (button == SDL_CONTROLLER_BUTTON_INVALID || (sel && button == SDL_CONTROLLER_BUTTON_START)) continue;
@@ -852,7 +867,7 @@ void poll_port(int port) {
         const auto trigger = [&](SDL_GameControllerAxis a, std::uint16_t &bit, std::uint8_t &pressure) {
             const int v = SDL_GameControllerGetAxis(pad, a);
             const bool right = a == SDL_CONTROLLER_AXIS_TRIGGERRIGHT;
-            bool &original = alternate[port][right];
+            bool &original = session.alternate[right];
             original = racing && v > 2000 && (original || (pressed & kR3));
             if (original) bit = right ? kR2 : kL2;
             if (v <= 2000 || (pressed & bit)) return;
@@ -867,29 +882,33 @@ void poll_port(int port) {
         stick(pad, SDL_CONTROLLER_AXIS_LEFTX, SDL_CONTROLLER_AXIS_LEFTY, lx, ly);
         if (steer) {
             const auto ticks = SDL_GetPerformanceCounter();
-            const double dt = previous[port] ? double(ticks - previous[port]) / SDL_GetPerformanceFrequency() : 1.0 / 60;
-            previous[port] = ticks;
+            const double dt = session.previous ? double(ticks - session.previous) / SDL_GetPerformanceFrequency() : 1.0 / 60;
+            session.previous = ticks;
             const int raw = SDL_GameControllerGetAxis(pad, SDL_CONTROLLER_AXIS_LEFTX);
             int kmh = 0;
 #ifdef AM_US
             if (port == 0) kmh = ally_game::road_speed.load(std::memory_order_relaxed);
 #endif
-            lx = steering[port].axis(raw / (raw < 0 ? 32768.0 : 32767.0), dt, kmh);
+            lx = session.steering.axis(raw / (raw < 0 ? 32768.0 : 32767.0), dt, kmh);
         }
         stick(pad, SDL_CONTROLLER_AXIS_RIGHTX, SDL_CONTROLLER_AXIS_RIGHTY, rx, ry);
     }
-    if (!pad || g_focus_lost || g_menu.is_open()) {
-        steering[port] = {};
-        previous[port] = 0;
-        if (!pad || g_focus_lost) {
-            alternate[port][0] = alternate[port][1] = false;
-            select_since[port] = select_tap_until[port] = 0;
-            select_combo[port] = false;
-        }
+    if (g_menu.is_open()) {
+        session.steering = {};
+        session.previous = 0;
     }
-    if (g_menu.is_open() || g_focus_lost) g_block_input[port] = true;
+    const bool suspended = g_menu.is_open() || g_focus_lost || wheel::step >= 0;
+    if (use_wheel) {
+        if (suspended) wheel::armed = false;
+        else wheel::read(pressed, lx, l2, r2);
+    }
+    if (suspended) g_block_input[port] = true;
     if (g_block_input[port]) {
-        if (!pressed && !g_focus_lost && !g_menu.is_open()) g_block_input[port] = false;
+        // Wait for deliberate stick deflections to end as well. Allow a
+        // little drift on real sticks without changing normal analog input.
+        const auto near_center = [](int v) { return std::abs(v - 128) <= 16; };
+        if (!pressed && !suspended && near_center(lx) && near_center(ly) && near_center(rx) && near_center(ry))
+            g_block_input[port] = false;
         pressed = 0;
         lx = ly = rx = ry = 0x80;
         l2 = r2 = 0xFF;
@@ -1631,6 +1650,8 @@ void poll() {
         if (g_focus_lost && (e.type == SDL_KEYDOWN || e.type == SDL_CONTROLLERBUTTONDOWN ||
             e.type == SDL_CONTROLLERAXISMOTION || e.type == SDL_MOUSEMOTION || e.type == SDL_MOUSEWHEEL ||
             e.type == SDL_MOUSEBUTTONDOWN)) continue;
+        if (wheel::enabled() && !(g_menu.is_open() && e.type == SDL_KEYDOWN) &&
+            !(g_focus_lost && e.type == SDL_JOYBUTTONDOWN) && wheel::event(e, g_window)) continue;
         if (menu_event(e)) continue;
         if (e.type == SDL_KEYDOWN && e.key.keysym.scancode == SDL_SCANCODE_F11 && !e.key.repeat) toggle_fullscreen();
         // F1 the quick menu (menu_event), F5 quick save, F8 quick load, F9 "something is wrong here" (the game's own buttons: keys.ini,
@@ -1661,6 +1682,8 @@ void poll() {
             if (g_focus_lost) {
                 g_wheel_up_until = g_wheel_down_until = 0;
                 g_block_input[0] = g_block_input[1] = true;
+                for (auto &session : g_session) session = {};
+                wheel::armed = false;
                 for (auto *pad : g_pads)
                     if (pad) SDL_GameControllerRumble(pad, 0, 0, 0);
             } else {
@@ -2169,6 +2192,7 @@ void finish_window() {
     destroy_metal_view();
 #endif
     // The key card runs its dialog in SDL on another thread.
+    wheel::close();
     if (g_card.state.load() == 0) SDL_Quit();
     std::fprintf(stderr, "[window] closed\n");
 }
@@ -2176,6 +2200,15 @@ void finish_window() {
 }
 
 void poll_input() { poll(); }
+
+void load_input_file(const std::string &path) {
+    g_keys_path = path;
+    load_keys();
+    if (wheel::enabled()) {
+        wheel::load(ps2::os::path(path).parent_path() / "wheel.ini");
+        wheel::scan();
+    }
+}
 
 int virtual_rumble_success() {
     // SDL2 expects 0. sdl2-compat 2.32.76 passes the callback result
@@ -2203,14 +2236,13 @@ bool open_window(bool fullscreen) {
         if (SDL_RWops *file = SDL_RWFromFile(db.c_str(), "rb")) std::fprintf(stderr, "[pad] %d button layouts from %s\n", SDL_GameControllerAddMappingsFromRW(file, 1), db.c_str());
     }
     if (!script.empty()) load_pad_script(script);
-    g_keys_path = ps2::os::env("PS2_KEYS");
-    if (g_keys_path.empty()) g_keys_path = ps2::quick_folder("keys.ini");  // next to the memory card, like the quick saves
     if (const std::string word = ps2::os::env("PS2_LOOK"); !word.empty()) {
         for (int i = 0; i < keymap::kLookCount; ++i)
             if (word == keymap::look_word(i) || word == std::to_string(i)) g_look = i, g_look_forced = true;
         if (!g_look_forced) std::fprintf(stderr, "[video] PS2_LOOK=%s is not crisp, crisp_edges, soft, soft_edges, sharp, sharp_edges or 0 to 5, ignored\n", word.c_str());
     }
-    load_keys();
+    const auto keys = ps2::os::env("PS2_KEYS");
+    load_input_file(keys.empty() ? ps2::quick_folder("keys.ini") : keys);
     if (!g_look_forced) {
         g_look = std::clamp(enhanced::settings().look, 0, keymap::kLookCount - 1);
         g_keys.look = g_look;
@@ -2445,6 +2477,7 @@ void watchdog() {
 #endif
 
 int run_window(const std::function<int()> &emulate) {
+    ps2::g_options.live_pads = true;
     ps2::init_graphics();
     g_gpu_present = attach_gpu();
     std::fprintf(stderr, "[window] %s\n", g_gpu_present ? "presenting through WebGPU" : "presenting through SDL");

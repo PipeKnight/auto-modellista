@@ -16,6 +16,7 @@ def main():
     parser.add_argument("work", type=Path)
     parser.add_argument("--disc", type=Path, required=True)
     parser.add_argument("--virtual", action="store_true", help="also drive both triggers through a virtual SDL pad")
+    parser.add_argument("--runner", type=Path, help="use a side-by-side QA build")
     parser.add_argument("--existing", type=Path)
     args = parser.parse_args()
     work = args.work.resolve()
@@ -35,7 +36,7 @@ def main():
                        PS2_PAD_PROFILE="classic" if classic else "racing-triggers", PS2_PAD_LOG="1",
                        PS2_TRACK=f"{car+0x128:x},58", PS2_ENHANCED_SETTINGS=str(folder / "graphics.ini"),
                        PS2_NO_LOG_COPY="1", AM_PROFILE_PATH="", PS2_SCALE="1")
-            exe = work / "build" / ("ps2run.exe" if sys.platform == "win32" else "ps2run")
+            exe = args.runner or work / "build" / ("ps2run.exe" if sys.platform == "win32" else "ps2run")
             cmd = [exe, work / serial, "--disc", args.disc.resolve(), "--load-state", state, "--aspect", "16:9",
                    "--game-dir", folder, "--quick-dir", folder, "--memcard", folder / "test.ps2"]
             if virtual:

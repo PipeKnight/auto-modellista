@@ -24,6 +24,18 @@ $form.Add_Shown({
         $form.DrawToBitmap($bitmap, [Drawing.Rectangle]::new(0,0,$form.Width,$form.Height))
         $bitmap.Save($Shortcut + '.png', [Drawing.Imaging.ImageFormat]::Png)
         $bitmap.Dispose()
+        $wheel = $panel.Controls | Where-Object Text -eq 'Wheel (F6)'
+        $triggers = $panel.Controls | Where-Object Text -eq 'Racing triggers'
+        $triggers.Checked = $true
+        $wheel.Checked = $true
+        if ($triggers.Checked -or $options.Contains('-Racing') -or !$options.Contains('-Wheel')) {
+            throw 'Wheel selection did not replace the racing triggers'
+        }
+        $triggers.Checked = $true
+        if ($wheel.Checked -or $options.Contains('-Wheel') -or !$options.Contains('-Racing')) {
+            throw 'Racing triggers did not replace the wheel'
+        }
+        $triggers.Checked = $false
         foreach ($name in 'Mouse steering','Fullscreen') {
             $control = $panel.Controls | Where-Object Text -eq $name
             $control.Checked = $true

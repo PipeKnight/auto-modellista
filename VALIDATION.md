@@ -143,6 +143,42 @@ of the first sector of each completed game read. The test compares each checksum
 to the ISO and requires a nonzero interior AFS00 sector. This samples reads,
 not the contents of every file on disc.
 
+On 2026-12-23 Linux US `0521od_w` matched 90 distinct first sectors
+through frame 2100, including payloads from AFS00 and AFS01_PU. Windows
+PAL `y9pcd5hd` matched 110 through frame 2250, including AFS00, AFS01_PP
+and AFS02. `disc-input` also switches A → B → A with identical name,
+length, boot ELF and asset locations, verifying the changed byte through
+the IOP file API on each switch. The
+[three-platform run](https://github.com/PipeKnight/auto-modellista/actions/runs/51214796549)
+passed the ISO, ZIP and translation identity checks (Windows 26 native
+tests, Linux and Apple Silicon 25 each).
+
+### Easy Setup
+
+Use `python am.py prepare ISO` twice. The second pass should report
+`Verified warm cache`. Run `python tests/easy_setup.py WORK --disc ISO`
+with the same compiler in PATH. It works in a new private directory
+and checks an interrupted process, a competing lock, damaged output,
+obsolete batches and a second execution without translation, including
+the exact stop frame and cycle. It also checks the bytes and timestamps
+of a test card, garage profile, graphics settings and quick state.
+
+Windows cold runs, 2026-12-23, software renderer and scratch cards:
+
+| Disc | Frames | EE cycles | New VU programs | Cache files |
+|---|---:|---:|---:|---:|
+| US | 2100 | 10,323,886,223 | 17 | 12 |
+| PAL | 2250 | 11,392,460,987 | 12 | 4 |
+| Synthetic | 15 | 88,473,630 | 0 | 0 |
+
+US on Linux `2heaflmh` passed the recovery test. A failed compiler
+stopped at the first missing translation without publishing success.
+After deleting the library named by a whole-window marker, the runner
+rebuilt all 10,980 instructions. Repeating preparation restored the
+library. A damaged batch and obsolete `setup9999` were also repaired.
+The [synthetic workflow](https://github.com/PipeKnight/auto-modellista/actions/runs/51213543028)
+exercised preparation and reuse through the platform launchers.
+
 ### Game checks
 
 LLVM-MinGW Clang 23.1.1, SDL 2.32.10, wgpu-native v29.0.1.1, GeForce RTX

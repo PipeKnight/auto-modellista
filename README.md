@@ -121,6 +121,33 @@ while you play.
   Keep `player/` when cleaning a build. `--headless` uses a separate `qa/`
   card. Pass runner options after `--`, e.g. `--headless -- --frames 300`.
 
+### Wheel and pedals
+
+Select **Wheel (F6)** in Windows, or pass `--controller-layout wheel`
+to the EXE, `-Wheel` to `Start.ps1` or `--wheel` to `am.py play` or
+`play.sh`. This replaces the gamepad layout, including the Ally preset's
+triggers. Use the keyboard for the menus and keep the default in-game
+Cross and Square assignments.
+
+1. Connect the wheel and any separate pedals. Move each pedal once and
+   release it. Press F11 if needed to see the window title.
+2. Press F6 to begin. Center the wheel, release both pedals and press
+   F6 again. Follow the title prompts: hold full left, then full right,
+   pressing F6 at each stop.
+3. Center the wheel. Hold only the accelerator and press F6, then only
+   the brake and press F6. Release both. The wizard detects inverted
+   travel and separate or combined axes. A single combined axis can't
+   report simultaneous pedal pressures.
+4. Press a button for each paddle, Circle, Cross and Start, or F6 to
+   skip an assignment. Esc cancels and keeps your previous calibration.
+   The result is saved in `wheel.ini` next to the key file.
+
+Release both pedals after reconnecting. To adjust the dead zone or the
+steering range, close the game and edit the two percentages on the first
+line (`wheel-v1 3 100`): dead zone 0–20, steering range 25–100.
+
+## Local builds and disc revisions
+
 Use `am.py play` for headless tests. It enables live translation of code
 loaded from the disc during play. When invoking `ps2run` directly without
 a window, set `PS2_EE_LIVE=1` and `PS2_VU_LIVE=1`, and point `PS2_EE_CXX`
@@ -152,7 +179,8 @@ Based on [ps2-native-recomp](https://github.com/exoteric33/ps2-native-recomp)
 by exoteric33 and ps2-web-recomp by Samir Nuri. Widescreen locations from
 nemesis2000's PCSX2 patches; continuous US projection adapted from the PAL
 approach. PAL progressive video is adapted from PeterDelta's conditional
-480p patch. Pressure, input recording and background card writes adapted from PipeKnight's
-Sega Rally 2006 backend. See [MIT license](LICENSE) and [IPU notice](runtime/src/ipu/NOTICE).
+480p patch. Pressure, input recording, background card writes and SDL wheel
+calibration (patch `9cb8f04`) adapted from PipeKnight's Sega Rally 2006 backend.
+See [MIT license](LICENSE) and [IPU notice](runtime/src/ipu/NOTICE).
 Third-party libraries retain their own licenses. Unofficial project, unaffiliated
 with Capcom or Sony.

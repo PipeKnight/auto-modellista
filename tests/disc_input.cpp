@@ -214,7 +214,8 @@ BootDisc boot_disc(const std::string &cnf) {
     out.cnf_record = at;
     at = record(out.bytes, at, 30, static_cast<std::uint32_t>(cnf.size()), false, "SYSTEM.CNF;1");
     out.elf_record = at;
-    record(out.bytes, at, 31, 53, false, "BOOT.ELF;1");
+    at = record(out.bytes, at, 31, 53, false, "BOOT.ELF;1");
+    record(out.bytes, at, 24, disc::kSector + 1, false, "AFS00.AFS;1");
     std::memcpy(out.bytes.data() + 30 * disc::kSector, cnf.data(), cnf.size());
     std::memcpy(out.bytes.data() + 31 * disc::kSector, "\177ELF\1\1\1", 7);
     return out;
@@ -228,6 +229,17 @@ void boot_disc_tests() {
     std::vector<std::uint8_t> elf;
     check(disc::read_boot_elf(program, elf, why) && program == "cdrom0:\\BOOT.ELF;1" && elf.size() == 53 && why.empty(),
           "ISO boot: BOOT2 path and exact ELF bytes, excluding sector padding");
+    const auto original = elf;
+    auto other = valid;
+    valid.bytes[25 * disc::kSector] = 0xA1;
+    other.bytes[25 * disc::kSector] = 0xB2;
+    for (const auto *selected : {&valid, &other, &valid}) {
+        open_image(selected->bytes, "same-name.iso");
+        const auto data = iop::kernel::read_disc_file("cdrom0:\\AFS00.AFS;1");
+        check(disc::read_boot_elf(program, elf, why) && elf == original && data.size() == disc::kSector + 1 &&
+              data.back() == selected->bytes[25 * disc::kSector],
+              "IOP asset follows the selected image even with identical boot code, size, name and LBA");
+    }
     auto padded = boot_disc(std::string("\xEF\xBB\xBF\tboot2\t=\tcdrom0:\\BOOT.ELF;1 \n") + '\0' + "trailing padding");
     open_image(padded.bytes, "padded-cnf.iso");
     check(disc::read_boot_elf(program, elf, why) && elf.size() == 53, "ISO boot: BOM, mixed case, tabs, LF and NUL padding");

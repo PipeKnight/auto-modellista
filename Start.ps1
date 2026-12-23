@@ -2,6 +2,7 @@ param(
     [Parameter(Position=0)][string]$Iso,
     [switch]$Check,
     [switch]$Racing,
+    [switch]$Wheel,
     [switch]$Pal480p,
     [switch]$Ally,
     [switch]$Mouse,
@@ -51,6 +52,7 @@ try {
         $action = if ($Inspect) { 'inspect' } elseif ($Prepare) { 'prepare' } else { 'play' }
         $options = @('--remember')
         if ($Racing) { $options += '--racing', '--progressive' }
+        if ($Wheel) { $options += '--wheel' }
         if ($Pal480p) { $options += '--pal-480p' }
         if ($Ally) { $options += '--ally' }
         if ($Mouse) { $options += '--mouse' }

@@ -9,6 +9,7 @@ import tempfile
 import zipfile
 
 from synthetic_disc import am, image
+from wheel_race import calibration_steps, script_text
 
 
 def main():
@@ -111,6 +112,15 @@ def main():
     if not (data / "local/portable/env.ps1").is_file():
         raise RuntimeError("Missing portable environment after repair")
     print("PASS remembered image, repair, runner reuse, settings and quick state retention")
+    script.write_text(script_text(calibration_steps() + [(32, "axis 0 lefty -16936 4"),
+                                                        (40, "axis 0 righty 32767 4")]))
+    env["PS2_PAD_SCRIPT"] = str(script)
+    run(target, "--direct", "--controller-layout", "wheel", "--frame-limit", "50")
+    read("wheel", "4000 cross", "lt 0 rt 128", "8000 square", "lt 255 rt 0",
+         "stopped after 50 frames", "[window] closed")
+    if not (player / "wheel.ini").read_text().startswith("wheel-v1 "):
+        raise RuntimeError("Missing saved wheel calibration")
+    print("PASS installed wheel layout, F6 calibration and proportional pedals")
 
 
 if __name__ == "__main__":

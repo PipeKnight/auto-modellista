@@ -19,7 +19,7 @@ internal sealed class Launcher : Form
     const string Title = "Auto Modellista";
     const string Help = "AutoModellista.exe [--disc ISO_OR_ZIP] [--data-dir PATH] [--direct | --prepare | --inspect-disc]\n" +
         "  [--fullscreen | --windowed | --headless] [--frame-limit N] [--render-scale 1..4] [--aspect RATIO]\n" +
-        "  [--controller-layout classic|racing-triggers] [--mouse] [--ally] [--pal-480p]\n" +
+        "  [--controller-layout classic|racing-triggers|wheel] [--mouse] [--ally] [--pal-480p]\n" +
         "  [--install FOLDER] [--shortcut PATH.lnk] [--version]\n";
     static readonly string Exe = Assembly.GetExecutingAssembly().Location;
     static string Data = Environment.GetEnvironmentVariable("RECOMPLAUNCHER_DATA") ??
@@ -186,15 +186,21 @@ internal sealed class Launcher : Form
         DragDrop += delegate(object s, DragEventArgs e) {
             if (!running) disc.Text = ((string[])e.Data.GetData(DataFormats.FileDrop))[0];
         };
-        string[] labels = { "Racing triggers", "Mouse steering", "Fullscreen", "US Ally preset", "PAL 480p" };
-        string[] switches = { "-Racing", "-Mouse", "-Fullscreen", "-Ally", "-Pal480p" };
+        string[] labels = { "Racing triggers", "Mouse steering", "Fullscreen", "US Ally preset", "PAL 480p", "Wheel (F6)" };
+        string[] switches = { "-Racing", "-Mouse", "-Fullscreen", "-Ally", "-Pal480p", "-Wheel" };
+        var boxes = new Dictionary<string, CheckBox>();
         for (int i = 0; i < labels.Length; ++i) {
             string flag = switches[i];
             var box = new CheckBox { Text = labels[i], Checked = flags.Contains(flag), AutoSize = true,
                 Location = new Point(26 + (i % 3) * 195, 91 + (i / 3) * 30) };
             box.CheckedChanged += delegate {
-                if (box.Checked) flags.Add(flag); else flags.Remove(flag);
+                if (box.Checked) {
+                    if (flag == "-Wheel") boxes["-Racing"].Checked = false;
+                    if (flag == "-Racing") boxes["-Wheel"].Checked = false;
+                    flags.Add(flag);
+                } else flags.Remove(flag);
             };
+            boxes.Add(flag, box);
             actions.Controls.Add(box);
         }
         TextAt(actions, "W / S   Gas / brake       A / D   Steer       Space   Handbrake       C   Camera\r\n" +
@@ -285,7 +291,10 @@ internal sealed class Launcher : Form
                     case "--pal-480p": options.Add("-Pal480p"); break;
                     case "--controller-layout":
                         string layout = next();
+                        options.Remove("-Racing");
+                        options.Remove("-Wheel");
                         if (layout == "racing-triggers") options.Add("-Racing");
+                        else if (layout == "wheel") options.Add("-Wheel");
                         else if (layout != "classic") throw new ArgumentException("Unknown controller layout");
                         break;
                     default:

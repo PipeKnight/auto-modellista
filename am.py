@@ -385,7 +385,9 @@ def main():
     display.add_argument("--fullscreen", action="store_true")
     display.add_argument("--windowed", action="store_true", help="ignore saved fullscreen for this session")
     display.add_argument("--headless", action="store_true")
-    parser.add_argument("--racing", action="store_true", help="analog LT/RT brake and throttle")
+    controls = parser.add_mutually_exclusive_group()
+    controls.add_argument("--racing", action="store_true", help="analog LT/RT brake and throttle")
+    controls.add_argument("--wheel", action="store_true", help="SDL wheel and pedals; calibrate with F6")
     parser.add_argument("--progressive", action="store_true", help="Ally steering curve")
     parser.add_argument("--pal-480p", action="store_true", help="480p when selecting 60 Hz on SLES-51191")
     parser.add_argument("--metric", action="store_true")
@@ -409,8 +411,8 @@ def main():
         parser.error("--steam, --container and --native require Linux")
     if args.steam and args.action != "play":
         parser.error("--steam requires play")
-    if args.classic and (not args.steam or args.ally or args.racing):
-        parser.error("--classic requires Steam mode without --ally or --racing")
+    if args.classic and (not args.steam or args.ally or args.racing or args.wheel):
+        parser.error("--classic requires Steam mode without --ally, --racing or --wheel")
     nested = HOST == "linux" and os.getenv("AM_CONTAINER_BUILD") == "1" and args.action == "build"
     if args.container and (nested or args.action not in ("build", "prepare", "play")):
         parser.error("--container requires build, prepare or play with an ISO")
@@ -506,7 +508,7 @@ def main():
     env = dict(os.environ, PS2_VU_CXX=cxx, PS2_EE_CXX=cxx, PS2_VU_LIVE=str(work / "vu"),
                PS2_EE_LIVE=str(work / "ee"), PS2_WINDOW_TITLE="Auto Modellista",
                PS2_ENHANCED_SETTINGS=str(data / "graphics.ini"),
-               PS2_PAD_PROFILE="racing-triggers" if args.racing else "classic",
+               PS2_PAD_PROFILE="wheel" if args.wheel else "racing-triggers" if args.racing else "classic",
                AM_STEERING="progressive" if args.progressive else "direct",
                AM_METRIC="1" if args.metric else "0",
                AM_PAL_480P="1" if args.pal_480p else "0",

@@ -12,6 +12,7 @@
 #include "ps2/system.hpp"
 #include "window.hpp"
 #include "keymap.hpp"
+#include "wheel.hpp"
 #include "enhanced_settings.hpp"
 
 #include <SDL.h>
@@ -144,6 +145,8 @@ void axis(int n, SDL_GameControllerAxis a, int value) {
 void trigger(int n, SDL_GameControllerAxis a, int value) { axis(n, a, std::min(value * 2 - 32768, 32767)); }
 
 void remap_controls(bool racing) {
+    const auto file = std::filesystem::current_path() / ("pad-test-" + std::to_string(SDL_GetPerformanceCounter()) + ".ini");
+    load_input_file(ps2::os::utf8(file));
     const auto tap = [](SDL_GameControllerButton control) {
         button(0, control, true);
         button(0, control, false);
@@ -177,9 +180,14 @@ void remap_controls(bool racing) {
     focus(true);
     check(!buttons(poll_state(0)), "controls held on return stay blocked");
     trigger(0, SDL_CONTROLLER_AXIS_TRIGGERRIGHT, 0);
-    axis(0, SDL_CONTROLLER_AXIS_LEFTX, 0);
     button(0, SDL_CONTROLLER_BUTTON_A, false);
     button(0, SDL_CONTROLLER_BUTTON_X, false);
+    pump();
+    check(poll_state(0)[7] == 128, "held steering stays neutral after releasing the buttons");
+    axis(0, SDL_CONTROLLER_AXIS_LEFTX, 0);
+    axis(0, SDL_CONTROLLER_AXIS_LEFTX, -32768);
+    check(poll_state(0)[7] == 0, "steering resumes after centering");
+    axis(0, SDL_CONTROLLER_AXIS_LEFTX, 0);
     trigger(0, SDL_CONTROLLER_AXIS_TRIGGERRIGHT, 8192);
     check(std::abs(poll_state(0)[racing ? 15 : 20] - 64) <= 1, "analog trigger pressure survives remap and refocus");
     button(0, SDL_CONTROLLER_BUTTON_X, true);
@@ -197,6 +205,139 @@ void remap_controls(bool racing) {
     button(0, SDL_CONTROLLER_BUTTON_BACK, false);
     tap(SDL_CONTROLLER_BUTTON_A);
     check(!buttons(poll_state(0)), "physical menu chord and resume do not leak a remapped button");
+    button(0, SDL_CONTROLLER_BUTTON_BACK, true);
+    unplug(0);
+    plug(0);
+    pump();
+    check(!buttons(poll_state(0)), "replacing a controller in one poll cancels pending Select");
+    focus(false);
+    const auto stamp = std::filesystem::last_write_time(file);
+    std::ofstream(file) << "pad_cross = y\npad_triangle = none\n";
+    std::filesystem::last_write_time(file, stamp + std::chrono::seconds(2));
+    focus(true);
+    button(0, SDL_CONTROLLER_BUTTON_Y, true);
+    check(buttons(poll_state(0)) == 0x4000, "focus return reloads edited bindings and none from disk");
+    button(0, SDL_CONTROLLER_BUTTON_Y, false);
+    std::filesystem::remove(file);
+}
+
+void wheel_controls() {
+    const auto file = std::filesystem::current_path() / ("wheel-test-" + std::to_string(SDL_GetPerformanceCounter()) + ".ini");
+    wheel::load(file);
+    const int base = SDL_JoystickAttachVirtual(SDL_JOYSTICK_TYPE_WHEEL, 3, 5, 0);
+    int pedals = SDL_JoystickAttachVirtual(SDL_JOYSTICK_TYPE_THROTTLE, 2, 0, 0);
+    auto *w = SDL_JoystickOpen(base), *p = SDL_JoystickOpen(pedals);
+    check(w && p, "virtual wheel and separate pedals");
+    if (!w || !p) return;
+    pump();
+    set_up_pad(0);
+    const auto key = [](SDL_Scancode code = SDL_SCANCODE_F6) {
+        SDL_Event e{};
+        e.type = SDL_KEYDOWN;
+        e.key.keysym.scancode = code;
+        SDL_PushEvent(&e);
+        pump();
+    };
+    const auto move = [](SDL_Joystick *device, int index, int value) {
+        SDL_JoystickSetVirtualAxis(device, index, static_cast<Sint16>(value));
+        pump();
+    };
+    const auto steer = [&] {
+        key();
+        key();
+        move(w, 2, 32767); key();
+        move(w, 2, -32768); key();
+        move(w, 2, 0);
+    };
+    const auto press = [&](int index, bool down) {
+        SDL_JoystickSetVirtualButton(w, index, down);
+        pump();
+    };
+    move(p, 0, 32767);
+    move(p, 1, -32768);
+    steer();
+    move(p, 0, -32768); key();
+    move(p, 0, 32767);
+    move(p, 1, 32767); key();
+    for (int i = 0; i < 5; ++i) {
+        press(i, true);
+        press(i, false);
+        if (i == 0) {
+            press(i, true);
+            press(i, false);
+            check(wheel::step == 6, "duplicate paddle rejected");
+        }
+    }
+    check(wheel::ready && !wheel::armed && !buttons(poll_state(0)), "wizard completion waits for released pedals");
+    move(p, 1, -32768);
+    wheel::load(file);
+    pump();
+    check(wheel::armed && poll_state(0)[7] == 128, "saved settings restored and centered");
+    for (const auto &[raw, expected] : {std::pair{600,128}, {32767,0}, {-32768,255}, {0,128}}) {
+        move(w, 2, raw);
+        check(poll_state(0)[7] == expected, "inverted steering %d -> %d", raw, expected);
+    }
+    move(p, 0, 0);
+    move(p, 1, 0);
+    auto state = poll_state(0);
+    check(state[1] == 0x79 && buttons(state) == 0xc000 && state[15] == 124 && state[16] == 124 &&
+          !state[19] && !state[20], "simultaneous independent pedals with no shoulder pressure");
+    press(3, true);
+    check(poll_state(0)[15] == 255 && poll_state(0)[16] == 124, "digital Cross overrides gas only");
+    press(3, false);
+    check(poll_state(0)[15] == 124, "partial pressure restored");
+    set_up_pad(0, false);
+    auto analog = [] { return exchange(0, {1, 0x42, 0, 0, 0, 0, 0, 0, 0}); };
+    using ps2::iop::sio2::polled_pedal;
+    check(analog()[1] == 0x73 && polled_pedal(0, false) == 124 && polled_pedal(0, true) == 124, "mode 73 partial gas and brake");
+    move(p, 0, -32768);
+    move(p, 1, 32767);
+    check(buttons(analog()) == 0xc000 && polled_pedal(0, false) == 255 && polled_pedal(0, true) == 255, "mode 73 full gas and brake");
+    move(p, 0, 32767);
+    move(p, 1, -32768);
+    check(!buttons(analog()) && !polled_pedal(0, false) && !polled_pedal(0, true), "mode 73 release");
+    set_up_pad(0);
+    for (int i = 0; i < 5; ++i) {
+        constexpr int bits[] = {10,11,13,14,3};
+        press(i, true);
+        check(buttons(poll_state(0)) == (1 << bits[i]), "paddle/menu button %d", i);
+        press(i, false);
+    }
+    key(); key(); key();
+    check(wheel::step == 1, "stationary axis rejected");
+    key(SDL_SCANCODE_ESCAPE);
+    check(wheel::ready && wheel::step < 0, "cancel keeps calibration");
+    move(p, 0, -32768);
+    SDL_JoystickClose(p);
+    SDL_JoystickDetachVirtual(pedals);
+    pump();
+    check(!buttons(poll_state(0)) && !wheel::armed, "disconnect releases throttle");
+    pedals = SDL_JoystickAttachVirtual(SDL_JOYSTICK_TYPE_THROTTLE, 2, 0, 0);
+    p = SDL_JoystickOpen(pedals);
+    pump();
+    check(!wheel::armed && !buttons(poll_state(0)), "reconnected pedals require idle first");
+    move(p, 0, 32767);
+    move(p, 1, -32768);
+    move(p, 1, 32767);
+    check(wheel::armed && poll_state(0)[16] == 255, "brake restored on reconnect");
+    SDL_JoystickClose(p);
+    SDL_JoystickDetachVirtual(pedals);
+    pump();
+    steer();
+    move(w, 1, 32767); key();
+    move(w, 1, -32768); key();
+    for (int i = 0; i < 5; ++i) key();
+    move(w, 1, 0);
+    move(w, 1, 32767);
+    check(buttons(poll_state(0)) == 0x4000 && poll_state(0)[15] == 255, "combined throttle");
+    move(w, 1, -32768);
+    check(buttons(poll_state(0)) == 0x8000 && poll_state(0)[16] == 255, "combined brake");
+    SDL_JoystickClose(w);
+    SDL_JoystickDetachVirtual(base);
+    pump();
+    check(!buttons(poll_state(0)) && poll_state(0)[7] == 128, "wheel unplug returns neutral");
+    wheel::close();
+    std::filesystem::remove(file);
 }
 
 void graphics_controls() {
@@ -305,6 +446,12 @@ int main(int argc, char **argv) {
     for (int i = 0; i < SDL_NumJoysticks(); ++i)
         std::printf("note: a real controller is connected (%s); the checks below assume it is idle\n", SDL_JoystickNameForIndex(i));
     ps2::iop::sio2::reset();
+    if (wheel::enabled()) {
+        wheel_controls();
+        SDL_Quit();
+        std::printf("wheel test: %d checks, %d failed\n", g_checks, g_failed);
+        return g_failed ? 1 : 0;
+    }
     pump();
 
     std::printf("port 1 with no controller (the keyboard drives it)\n");

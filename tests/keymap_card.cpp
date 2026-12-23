@@ -55,6 +55,10 @@ int main() {
     keymap::parse("pad_cross = guide\npad_start = bogus\npad_left_up = x\n", loaded, problems);
     check(problems.size() == 3 && loaded.pad[keymap::Cross] == SDL_CONTROLLER_BUTTON_X,
           "invalid or reserved bindings do not displace a valid mapping");
+    keymap::parse("pad_cross = none\n", loaded, problems);
+    check(problems.size() == 3 && loaded.pad[keymap::Cross] == SDL_CONTROLLER_BUTTON_INVALID &&
+          has(keymap::with_pad(text, loaded, keymap::Cross), "pad_cross = none"),
+          "unbound controller button persists as none");
     keymap::restore_default_inputs(loaded, changed);
     check(loaded.pad[keymap::Cross] == SDL_CONTROLLER_BUTTON_A && loaded.pad[keymap::Square] == SDL_CONTROLLER_BUTTON_X,
           "reset restores default pad buttons");

@@ -631,6 +631,13 @@ void machine_state(state::Stream &s) {
     iop::state(s);
     sif::state(s);
     s.tag("end");
+    // Both F8 and --load-state restore SIO2, but the live input cache
+    // belongs to the host. Even an unchanged neutral pad must replace
+    // the saved controls at the next latch with recording disabled.
+    if (s.loading() && g_options.live_pads) {
+        std::lock_guard<std::mutex> hold(g_pad_lock);
+        g_pad_dirty = 3;
+    }
 }
 
 }

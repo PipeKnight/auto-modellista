@@ -92,6 +92,7 @@ struct Options {
     std::function<std::string(std::size_t lines)> first_log;   // ... and its first lines
     std::function<void()> on_exit;                             // the window run is about to end the process
     // recording and replaying of the controller ports (docs/replay.md)
+    bool live_pads = false;                                    // restore current host controls after loading a state
     bool auto_record = false;                                  // a window run records by itself (the host sets it; PS2_RECORD=0 or --no-record turns it off)
     std::string record_path;                                   // --record <file>: record from the start of this run into that file
     std::string replay_path;                                   // --replay <file>: play a recording headless and check it

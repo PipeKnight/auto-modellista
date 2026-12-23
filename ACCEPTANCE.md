@@ -57,11 +57,12 @@ See [validation](VALIDATION.md) for the private US disc route and
 - [ ] 10. Easy Setup: warm and drain EE/VU work, compatible cache identity, cold/warm runs, file locks, interrupted setup, missing cache entry, safe retry. Never touch the player card in setup.
   - [x] Wait for pending EE and VU compilation, including late arrivals. Cancel cleanly on normal exit.
   - [x] Private setup profile, content and build identity, validated completion record, safe recovery and lock.
-  - [ ] US and PAL warmup runs and repeat checks with a missing library, an interruption and preserved player files.
-- [ ] 11. Disc coverage: alternate layouts/revisions, custom loader, valid and malformed ZIP, asset source and cache invalidation.
+  - [x] Cold US and PAL warmup. Linux US recovery with interruption, missing library, marker and damaged batch.
+  - [ ] Repeat repair and player-file checks on both real Windows builds.
+- [x] 11. Disc coverage: alternate layouts/revisions, custom loader, valid and malformed ZIP, asset source and cache invalidation.
   - [x] Both real discs; alternate revisions without address hooks; loader and ELF validation.
   - [x] ZIP integrity, ambiguous entries, archive tables and truncated payloads.
-  - [ ] Verify asset bytes at runtime against the selected image, including a change with identical boot code.
+  - [x] Verify asset bytes at runtime against the selected image, including a change with identical boot code.
   - [x] Detect altered translations, regenerate on changed inputs and preserve unchanged outputs.
 
 ## Shared PS2 requirements
@@ -72,7 +73,7 @@ See [validation](VALIDATION.md) for the private US disc route and
   - [x] Update the in-game control guide and README.
   - [ ] Physical device check (only the synthetic Xbox bus enumerated locally).
 - [ ] 13. F6 wheel calibration, split/combined and inverted axes, separate USB pedals, paddles, menus. Virtual matrix, race, reconnect and hardware results.
-  - [ ] Wire the common wheel input into the launcher, F6 wizard and guest pad protocol.
+  - [x] Wire the common wheel input into the launcher, F6 wizard and guest pad protocol.
   - [ ] Check the eight virtual layouts, saved calibration and hotplug behavior.
   - [ ] Match steering, partial/full pedals, release and reconnect in both races.
   - [ ] Record physical base, pedals and driver separately.
@@ -144,3 +145,8 @@ See [validation](VALIDATION.md) for the private US disc route and
 - 2026-12-23 — 10: Windows US, PAL and synthetic runners passed EE drain, classic/racing SIO2 and graphics controls (4/4 each). On the rebuilt synthetic runner, `3yj35l6_` passed lock, interruption, retry, warm reuse, matching stop, invalid completion record and unchanged player profile.
 - 2026-12-23 — 11: Windows portable Python, 10/10 disc parser checks, `disc_selection.py` passed with both private ISOs and the translator. Validated 1,094 US and 896 PAL AFS entries. Checked changed ELF, missing and malformed AFS, custom/ambiguous loaders, hook restrictions, CRC errors, truncated ZIP, asset-only changes, import repair, and regenerated a damaged same-size translation.
 - 2026-12-23 — 10: [Actions 4b9d540](https://github.com/PipeKnight/auto-modellista/actions/runs/51213543028): Windows 25/25, Linux 24/24 and arm64 24/24 including the Finder bundle. All three synthetic entry points passed first preparation and reuse. Also passed locally through the installed Windows form in `m6_qtgh5`.
+- 2026-12-23 — 10: Windows cold preparation passed, US 2100 frames / 17 VU programs, PAL 2250 / 12. Linux US `2heaflmh` passed lock, failed compiler, interruption, cache repair and warm replay with unchanged player files. See [measurements](VALIDATION.md#easy-setup).
+- 2026-12-23 — 11: [Actions a3aa287](https://github.com/PipeKnight/auto-modellista/actions/runs/51214796549) passed all three hosts. Linux US `0521od_w` matched 90 distinct first sectors through Arcade.
+- 2026-12-23 — 12–13: Windows US passed 71 classic and 87 racing virtual pad checks, 59 graphics controls and 27 wheel checks. Common `wheel-qa/Test-SdlWheel.cpp` passed all 185 checks in eight layouts. Linux initially linked a stale window object lacking wheel support. Rebuild with refreshed inputs required.
+- 2026-12-23 — 11: Windows PAL `y9pcd5hd` matched 110 distinct first sectors and sampled all three AFS payloads. Linux `disc-input` passed three A/B/A reads with an identical boot ELF, image name, LBA and size.
+- 2026-12-23 — 12–13: Linux rebuilt with refreshed inputs, 6/6 CTest, `ku2jrk8c` passed remapping, keyboard fallback and reconnect. US `wheel-ysrbnw1u` exposed a stale throttle on loading a state with recording disabled. Neutral SDL, but the car still requested 127/127 at +125. Check release separately from the game's 12-unit ramp.

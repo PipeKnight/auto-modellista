@@ -21,7 +21,8 @@ inline void limit(std::uint32_t car, bool brake) {
 #else
     constexpr unsigned players = 0x5105c0, driver = 0x6e0;
 #endif
-    static const bool racing = ps2::os::env("PS2_PAD_PROFILE") == "racing-triggers";
+    static const auto profile = ps2::os::env("PS2_PAD_PROFILE");
+    static const bool racing = profile == "racing-triggers" || profile == "wheel";
     if (!racing || car < 0x100000 || car > ps2::kRamSize - driver - 2) return;
     const unsigned port = ps2::ld8(car + driver);
     if (port > 1 || ps2::ld8(car + driver + 1) || ps2::ld32(players + port * 4) != car) return;
