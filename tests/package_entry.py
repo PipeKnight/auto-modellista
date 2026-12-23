@@ -47,7 +47,7 @@ def main():
     disc = folder / "test disc.iso"
     disc.write_bytes(image(am.PAL))
     pad = folder / "input.txt"
-    pad.write_text("0 plug 0\n12 key 0 F5 2\n24 key 0 F8 2\n")
+    pad.write_text("0 plug 0\n4 key 0 F11 2\n12 key 0 F5 2\n24 key 0 F8 2\n")
     env = {k: v for k, v in os.environ.items() if not k.startswith(("SDL_", "PS2_", "RECOMPLAUNCHER_"))}
     env.update(SDL_VIDEODRIVER="dummy", SDL_AUDIODRIVER="dummy", PS2_GS="software",
                PS2_ONE_THREAD="1", PS2_SDL_RENDERER="1", PS2_PAD_SCRIPT=str(pad),
@@ -83,7 +83,8 @@ def main():
     options = [arg for key, index in (("display", 2), ("aspect", 2), ("render-scale", 4),
                                       ("controller-layout", 1)) for arg in settings[key][index]["args"]]
     output = run("start", *options, "--frame-limit", "50")
-    for marker in ("started fullscreen", "PS2_SCALE=3", "Saved (F5)", "Loaded (F8)",
+    for marker in ("started fullscreen", "switched to windowed", "PS2_SCALE=3",
+                   "PS2_PAD_PROFILE=racing-triggers", "--aspect 16:9", "Saved (F5)", "Loaded (F8)",
                    "stopped after 50 frames", "[window] closed"):
         assert marker in output, (marker, output[-1500:])
     log_dir = Path(expand(spec["folders"]["logs"][0]["path"]))
@@ -92,12 +93,17 @@ def main():
     player, = saves.glob(am.PAL + "-*")
     assert (player / "keys.ini").is_file() and (player / "graphics.ini").is_file()
     assert str(player / "memorycard.ps2") in output
-    assert all(p.suffix in (".ps2", ".ini", ".bin") for p in player.iterdir())
+    assert all(p.suffix in (".ps2", ".ini", ".bin") or p.name == "memorycard.ps2.lock" for p in player.iterdir())
     assert list(data.rglob("*.state")) and not list(saves.rglob("*.state"))
+    # The synthetic program never writes a card. Seed one from the test's
+    # own F5 card snapshot so the second launch must open a restored card.
+    card, = data.rglob("*.state.ps2")
+    assert card.stat().st_size == 8650752
+    shutil.copyfile(card, player / "memorycard.ps2")
     backup = folder / "backup"
     saves.rename(backup)
     shutil.copytree(backup, saves)
-    before = {p: p.read_bytes() for p in player.iterdir()}
+    before = {p: p.read_bytes() for p in player.iterdir() if p.suffix != ".lock"}
     pad.write_text("0 plug 0\n")
     assert "Verified warm cache" in run("prepare")
     assert "stopped after 15 frames" in run("start", "--frame-limit", "15")

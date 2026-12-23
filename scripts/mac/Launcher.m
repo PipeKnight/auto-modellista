@@ -40,7 +40,9 @@ static int launch(NSArray<NSString *> *args, NSString *work, NSFileHandle *log, 
     else [env removeObjectForKey:@"AM_FINDER_READY"];
     task.environment = env;
     task.executableURL = [NSURL fileURLWithPath:@"/usr/bin/python3"];
-    task.arguments = [@[@"-I", @"-B", [root stringByAppendingPathComponent:@"am.py"]]
+    BOOL packaged = [args.firstObject hasPrefix:@"--"] && ![args.firstObject isEqualToString:@"--help"];
+    NSString *script = packaged ? @"scripts/desktop.py" : @"am.py";
+    task.arguments = [@[@"-I", @"-B", [root stringByAppendingPathComponent:script]]
                        arrayByAddingObjectsFromArray:args];
     if (log) task.standardOutput = task.standardError = log;
     NSError *error = nil;
@@ -80,6 +82,10 @@ int main(int argc, const char **argv) {
         NSFileManager *fm = NSFileManager.defaultManager;
         BOOL cli = argc > 1 && strncmp(argv[1], "-psn_", 5) != 0;
         NSString *work = cli ? NSProcessInfo.processInfo.environment[@"AM_WORK_DIR"] : nil;
+        if (cli && strncmp(argv[1], "--", 2) == 0) {
+            for (int i = 2; i + 1 < argc; ++i)
+                if (strcmp(argv[i], "--data-dir") == 0) work = [NSString stringWithUTF8String:argv[i+1]];
+        }
         if (!work.length) work = [NSHomeDirectory() stringByAppendingPathComponent:
                                   @"Library/Application Support/Auto Modellista"];
         if (!cli) {

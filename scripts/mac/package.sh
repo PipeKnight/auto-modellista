@@ -21,8 +21,9 @@ app="$stage/Auto Modellista.app"
 contents="$app/Contents"
 res="$contents/Resources"
 mkdir -p "$contents/MacOS" "$contents/Frameworks" "$res/source" "$stage/mount"
-git archive HEAD -- CMakeLists.txt am.py LICENSE ally cmake host recomp runtime scripts/disc.py scripts/warmup.py \
+git archive HEAD -- CMakeLists.txt am.py LICENSE ally cmake host recomp runtime scripts/disc.py scripts/warmup.py scripts/desktop.py \
     'tests/*.cpp' | tar -xf - -C "$res/source"
+cp recomplauncher.json "$res/"
 if [[ ! -f local/darwin/third_party/wgpu-native/lib/libwgpu_native.a ]]; then
     AM_DEPS=local/darwin/third_party bash scripts/fetch_wgpu.sh
 fi

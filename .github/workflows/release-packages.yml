@@ -1,0 +1,112 @@
+name: Release packages
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Three-part desktop version
+        type: string
+        required: true
+        default: '0.1.3'
+
+permissions:
+  contents: read
+env:
+  VERSION: ${{ inputs.version }}
+  AM_JOBS: "3"
+  HOMEBREW_NO_AUTO_UPDATE: '1'
+  HOMEBREW_NO_INSTALL_UPGRADE: '1'
+
+jobs:
+  packages:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { system: windows, os: windows-2025 }
+          - { system: linux, os: ubuntu-24.04 }
+          - { system: macos, os: macos-15 }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+      - name: Windows portable, installation, upgrade and Easy Setup
+        if: runner.os == 'Windows'
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          python -B scripts/windows/package.py --version 0.1.0 --out local/old
+          python -B scripts/windows/package.py --version "$env:VERSION" --out local/release
+          foreach ($exe in Get-ChildItem local/release/*.exe) {
+            if ($exe.VersionInfo.ProductVersion -ne $env:VERSION) { throw 'Wrong product version' }
+          }
+          python -B tests/windows_entry.py local/old/AutoModellista.exe --update local/release/AutoModellista.exe --parent "$env:RUNNER_TEMP"
+          $dirs = @(Get-ChildItem -LiteralPath $env:RUNNER_TEMP -Directory | Where-Object Name -Like 'AM *')
+          if ($dirs.Count -ne 1) { throw 'Expected one clean install' }
+          $tools = Join-Path $dirs[0].FullName 'Game/AutoModellistaData/local/portable'
+          python -B tests/package_entry.py "local/release/AutoModellista-v$env:VERSION-Windows-x64.zip" --version "$env:VERSION" --parent "$env:RUNNER_TEMP" --tools "$tools"
+      - name: Linux AppImage and extracted tarball
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang ninja-build libsdl2-dev squashfs-tools
+          bash scripts/linux/package.sh "$VERSION" local/release
+          tar -xzf local/release/*.tar.gz -C "$RUNNER_TEMP"
+          python3 -B tests/package_entry.py local/release/*.AppImage --version "$VERSION" --parent "$RUNNER_TEMP"
+          python3 -B tests/package_entry.py "$RUNNER_TEMP/AutoModellista/AppRun" --version "$VERSION" --parent "$RUNNER_TEMP"
+      - name: Apple Silicon disk image and read-only launch
+        if: runner.os == 'macOS'
+        run: |
+          brew install ninja
+          bash scripts/mac/dmg.sh "$VERSION" local/release
+      - name: Verify the exact inventory on the build host
+        shell: bash
+        run: |
+          python=python3
+          if [[ $RUNNER_OS == Windows ]]; then python=python; fi
+          "$python" -B scripts/release.py "${{ matrix.system }}" "$VERSION" local/release
+          git diff --exit-code HEAD
+      - uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f
+        with:
+          name: ${{ matrix.system }}
+          path: local/release/*
+          if-no-files-found: error
+          retention-days: 14
+  verify:
+    needs: packages
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      attestations: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          path: release
+      - name: Check platform receipts, version, commit and launcher profile
+        run: |
+          python3 -B scripts/release.py combine "$VERSION" release
+          (cd release && sha256sum --strict -c SHA256SUMS)
+          curl -fsSL --retry 3 https://recomplauncher.com/schema/recomplauncher.json -o schema.json
+          python3 -m pip install jsonschema==4.25.1
+          python3 -c 'import json, jsonschema; jsonschema.validate(json.load(open("recomplauncher.json")),json.load(open("schema.json")))'
+      - uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f
+        with:
+          name: desktop-${{ github.sha }}
+          path: |
+            release/*.exe
+            release/*.zip
+            release/*.AppImage
+            release/*.tar.gz
+            release/*.dmg
+            release/SHA256SUMS
+          if-no-files-found: error
+          retention-days: 30
+      - name: Attest the six tested assets
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6
+        with:
+          subject-checksums: release/SHA256SUMS
