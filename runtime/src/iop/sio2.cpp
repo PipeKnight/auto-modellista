@@ -2,6 +2,7 @@
 
 #include "hw.hpp"
 #include "iop.hpp"
+#include "ps2/am_pedals.hpp"
 #include "ps2/os.hpp"
 #include "ps2/system.hpp"
 
@@ -51,6 +52,7 @@ struct Pad {
 constexpr std::uint8_t kLibpadMotors[6] = {0x00, 0x01, 0xFF, 0xFF, 0xFF, 0xFF};
 
 struct Feel {
+    std::uint8_t polled[2] = {};
     std::uint8_t motors[6] = {0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
     std::uint8_t pressure[16] = {0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
     std::atomic<std::uint16_t> rumble{0};
@@ -179,6 +181,12 @@ void controller(int port, std::size_t at, std::uint32_t out_size) {
         break;
     case 0x42: {
         data();
+        // Mode 73 has no pressure bytes. Sample at the same instant as
+        // the digital bits, never by polling SDL from the guest thread.
+        for (int i = 0; i < 2; ++i) {
+            const int bit = 14 + i;
+            f.polled[i] = p.mode == kAnalog && !p.config && (p.buttons & (1u << bit)) ? f.pressure[bit] : 0;
+        }
         std::uint8_t small = 0, large = 0;
         for (std::size_t i = 0; i < 6 && 3 + i < in.size(); ++i) {
             if (f.motors[i] == 0x00) small = in[3 + i] & 1u;
@@ -736,6 +744,7 @@ void reset() {
     g_pads[0].connected = g_plugged[0];
     g_pads[1].connected = g_plugged[1];
     for (Feel &f : g_feel) {
+        f.polled[0] = f.polled[1] = 0;
         std::fill(std::begin(f.motors), std::end(f.motors), 0xFF);
         f.rumble.store(0);
     }
@@ -999,7 +1008,13 @@ void set_pressure(int pad, int button, std::uint8_t value) {
 }
 
 void set_connected(int pad, bool connected) {
-    if (pad >= 0 && pad < 2) g_pads[pad].connected = g_plugged[pad] = connected;
+    if (pad < 0 || pad >= 2) return;
+    g_pads[pad].connected = g_plugged[pad] = connected;
+    if (!connected) g_feel[pad].polled[0] = g_feel[pad].polled[1] = 0;
+}
+
+std::uint8_t polled_pedal(unsigned port, bool brake) {
+    return port < 2 && g_pads[port].mode == kAnalog ? g_feel[port].polled[brake] : 0;
 }
 
 std::uint16_t rumble(int pad) { return pad >= 0 && pad < 2 ? g_feel[pad].rumble.load(std::memory_order_relaxed) : 0; }
@@ -1022,6 +1037,7 @@ void state(ps2::state::Stream &s) {
         g_pads[0].connected = g_plugged[0];
         g_pads[1].connected = g_plugged[1];
         for (Feel &f : g_feel) {
+            f.polled[0] = f.polled[1] = 0;
             std::copy(std::begin(kLibpadMotors), std::end(kLibpadMotors), f.motors);
             f.rumble.store(0);
         }

@@ -187,8 +187,32 @@ def pal_video_hook(generated):
     unit.write_text('#include "ps2/am_video.hpp"\n' + text, encoding="utf-8")
 
 
+def pedal_hooks(generated, variant):
+    # Digital pad ramp joins in accel_function and brake_func. Both
+    # sites must exist exactly once even if the translator splits units.
+    gas, brake = {"us": (0x249D20, 0x24BF2C), "pal": (0x2913D4, 0x293460)}[variant]
+    hooks = {f"L_{gas:08X}:": (16, "false"), f"L_{brake:08X}:": (17, "true")}
+    found = set()
+    for unit in generated.glob("unit_*.cpp"):
+        text = unit.read_text(encoding="utf-8")
+        for label, (register, is_brake) in hooks.items():
+            if label not in text:
+                continue
+            if label in found or text.count(label) != 1:
+                raise ValueError(f"Ambiguous {variant} pedal hook {label}")
+            found.add(label)
+            text = text.replace(label, f"{label}\n    am_pedals::limit(c.r[{register}].w[0], {is_brake});")
+        if "am_pedals::limit(" in text:
+            unit.write_text('#include "ps2/am_pedals.hpp"\n' + text, encoding="utf-8")
+    if found != hooks.keys():
+        raise ValueError(f"Missing {variant} pedal hook: {sorted(hooks.keys() - found)}")
+
+
 def generate(tool, boot, generated, variant):
-    hooks = b"am-pal-video-v1" if variant == "pal" else b"am-profile-hooks-v1"
+    hooks = {"pal": b"am-pal-video-v1", "us": b"am-profile-hooks-v1", "generic": b"generic"}[variant]
+    pedals = variant != "generic" and boot.name in (US, PAL)
+    if pedals:
+        hooks += b"-pedals-v1"
     stamp = hashlib.sha256(tool.read_bytes() + hooks).hexdigest()
     marker = generated / "complete"
     if marker.is_file():
@@ -203,6 +227,8 @@ def generate(tool, boot, generated, variant):
             profile_hooks(stage)
         elif variant == "pal":
             pal_video_hook(stage)
+        if pedals:
+            pedal_hooks(stage, variant)
         if not (stage / "table.cpp").exists() or not list(stage.glob("unit_*.cpp")):
             raise ValueError("Incomplete translation")
         (stage / "complete").write_text("\n".join([stamp] + [f"{p.name}:{p.stat().st_size}" for p in stage.iterdir()]))

@@ -8,6 +8,7 @@
 
 #define SDL_MAIN_HANDLED
 #include "iop/sio2.hpp"
+#include "ps2/am_pedals.hpp"
 #include "ps2/system.hpp"
 #include "window.hpp"
 #include "enhanced_settings.hpp"
@@ -73,10 +74,10 @@ std::vector<std::uint8_t> poll_state(int port, std::uint8_t small = 0, std::uint
 std::uint16_t buttons(const std::vector<std::uint8_t> &a) { return static_cast<std::uint16_t>(~(a[3] | (a[4] << 8))); }
 
 // what a game's pad library does at start: config mode, analog and locked, all pressures on, motors 0 and 1, config off
-void set_up_pad(int port) {
+void set_up_pad(int port, bool pressure = true) {
     exchange(port, {0x01, 0x43, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00});
     exchange(port, {0x01, 0x44, 0x00, 0x01, 0x03, 0x00, 0x00, 0x00, 0x00});
-    exchange(port, {0x01, 0x4F, 0x00, 0xFF, 0xFF, 0x03, 0x00, 0x00, 0x00});
+    if (pressure) exchange(port, {0x01, 0x4F, 0x00, 0xFF, 0xFF, 0x03, 0x00, 0x00, 0x00});
     exchange(port, {0x01, 0x4D, 0x00, 0x00, 0x01, 0xFF, 0xFF, 0xFF, 0xFF});
     exchange(port, {0x01, 0x43, 0x00, 0x00, 0x5A, 0x5A, 0x5A, 0x5A, 0x5A});
 }
@@ -332,6 +333,52 @@ int main(int argc, char **argv) {
     }
 
     if (racing) {
+        using ps2::iop::sio2::polled_pedal;
+        set_up_pad(0, false);
+        const auto analog = [] { return exchange(0, {1, 0x42, 0, 0, 0, 0, 0, 0, 0}); };
+        trigger(0, SDL_CONTROLLER_AXIS_TRIGGERRIGHT, 16384);
+        trigger(0, SDL_CONTROLLER_AXIS_TRIGGERLEFT, 8192);
+        const auto a = analog();
+        check(a[1] == 0x73 && buttons(a) == 0xc000 && std::abs(polled_pedal(0, false) - 128) <= 1 &&
+              std::abs(polled_pedal(0, true) - 64) <= 1 && !polled_pedal(1, false), "mode 73: both analog demands, port 1 only");
+#if defined(AM_US) || defined(AM_PAL)
+        // A synthetic car with the stock Cross/Square bindings. Exercise
+        // the same entry points that are inserted into the local translation.
+        constexpr unsigned car = 0x600000, pad = 0x601000;
+#ifdef AM_US
+        constexpr unsigned players = 0x53f170, driver = 0x6f0;
+#else
+        constexpr unsigned players = 0x5105c0, driver = 0x6e0;
+#endif
+        ps2::st32(players, car);
+        ps2::st32(car + driver - 28, pad);
+        ps2::st32(pad + 8, 0x110);
+        ps2::st8(car + 298, 12);
+        ps2::st8(car + 299, 127);
+        am_pedals::limit(car, false);
+        am_pedals::limit(car, true);
+        check(ps2::ld8(car + 298) == 12 && ps2::ld8(car + 299) == 32, "retain throttle rise and cap brake independently");
+        ps2::st8(car + 298, 127);
+        ps2::st8(car + driver + 1, 1);
+        am_pedals::limit(car, false);
+        check(ps2::ld8(car + 298) == 127, "automatic driver ignores partial pedal");
+        ps2::st8(car + driver + 1, 0);
+        ps2::st32(pad + 8, 0x100);
+        am_pedals::limit(car, false);
+        check(ps2::ld8(car + 298) == 127, "inactive accelerator action left alone");
+        ps2::st32(pad + 8, 0x110);
+        am_pedals::limit(car, false);
+        check(std::abs(ps2::ld8(car + 298) - 64) <= 1, "human player: cap held throttle at half travel");
+#endif
+        button(0, SDL_CONTROLLER_BUTTON_A, true);
+        check(polled_pedal(0, false) < 255, "pressure changes only at the guest poll");
+        analog();
+        check(polled_pedal(0, false) == 255, "mode 73: digital Cross takes precedence");
+        button(0, SDL_CONTROLLER_BUTTON_A, false);
+        trigger(0, SDL_CONTROLLER_AXIS_TRIGGERLEFT, 0);
+        trigger(0, SDL_CONTROLLER_AXIS_TRIGGERRIGHT, 0);
+        check(!buttons(analog()) && !polled_pedal(0, false) && !polled_pedal(0, true), "mode 73: both released");
+        set_up_pad(0);
         trigger(0, SDL_CONTROLLER_AXIS_TRIGGERRIGHT, 16384);
         button(0, SDL_CONTROLLER_BUTTON_A, true);
         const auto combined = poll_state(0);
@@ -339,6 +386,7 @@ int main(int argc, char **argv) {
         button(0, SDL_CONTROLLER_BUTTON_A, false);
         const auto trigger_only = poll_state(0);
         check(buttons(trigger_only) == (1u << 14) && std::abs(trigger_only[15] - 127) <= 2, "releasing face button restores trigger pressure");
+        check(!polled_pedal(0, false), "mode 79 uses its own pressure bytes");
         trigger(0, SDL_CONTROLLER_AXIS_TRIGGERRIGHT, 0);
         trigger(0, SDL_CONTROLLER_AXIS_TRIGGERLEFT, 8192);
         button(0, SDL_CONTROLLER_BUTTON_X, true);
