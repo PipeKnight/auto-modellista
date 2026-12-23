@@ -21,11 +21,12 @@ the following observations. Keep the hardware logs, states and disc data local.
 | 21 | RecompLauncher Developer Hub | Verify the listed repository and version, date, Launcher Features score ≥5/6 and any missing features. The private draft has no verified card. |
 
 **Release status:** item 20 records the signed `a475df0` draft. The
-last locally tested game code is `5f7b53d`. Its [native](https://github.com/PipeKnight/auto-modellista/actions/runs/51263715088)
-and [package](https://github.com/PipeKnight/auto-modellista/actions/runs/51263768993)
+last locally tested game code is `5f7b53d`. The `5e8159f` packaging update adds
+the macOS launcher ZIP. Its [native](https://github.com/PipeKnight/auto-modellista/actions/runs/51277622857)
+and [package](https://github.com/PipeKnight/auto-modellista/actions/runs/51277657737)
 jobs were blocked by GitHub billing before the first step on all three
-platforms. The next release needs a fresh build including the macOS
-launcher ZIP. Verify all seven downloads and the detached attestation,
+platforms. Rerun both jobs once billing is restored.
+Verify all seven downloads and the detached attestation,
 compare the ZIP to the DMG, retest Metal and repeat
 the signed launcher tests before refreshing the private draft.
 
@@ -334,3 +335,4 @@ the signed launcher tests before refreshing the private draft.
 - 2026-12-23 — 21: the [Developer Hub games page](https://recomplauncher.com/dev?view=games) now loads in the in-app browser. It shows “Developer Sign In” and “Sign in with GitHub”. Owner sign-in is required to inspect `PipeKnight/auto-modellista` v0.1.3. Score and missing features remain unverified.
 - 2026-12-23 — 21: authenticated as PipeKnight. No Auto Modellista entry among 11 games or 11 submissions. `v0.1.3` has no card, so score and missing features are unknown. The [submission form](https://recomplauncher.com/submit) requires public Git sources and reads release assets. GitHub reports a private repository and one unpublished draft.
 - 2026-12-23 — 21: the form specifies a ZIP of the macOS app. Added it alongside the DMG to the release inventory, signing and verification steps. [Local archive checks](VALIDATION.md#desktop-release-checks) preserved 329 files and four symlinks and rejected seven invalid variants.
+- 2026-12-23 — 20/21: synthetic seven-package combination passed all seven checksum checks. Release run `51277657737` on `5e8159f` executed zero steps on Windows, Linux and macOS. GitHub reported a payment or spending-limit block on each job. Native ZIP validation, signatures and submission remain pending.
