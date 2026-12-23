@@ -454,6 +454,13 @@ reached the same frame and cycle count, and closed normally. The two
 DMG, dispatch `check-dmg.yml` with the successful package run ID while
 its artifact is available. That check requires a Metal device.
 
+[Run 51252622499](https://github.com/PipeKnight/auto-modellista/actions/runs/51252622499)
+verified the `a475df0` DMG from run 51248091399 and tested it read-only.
+The synthetic program ran on Metal. All 32 pictures at each of 1×, 3×
+and 4× matched synchronous readback (0, 16 and 16 packed). The regular
+scale transition and four allocation/shader failure cases below passed
+with exact VRAM, CLUT and depth on the paravirtual adapter.
+
 On the **private Mac with the game**, run:
 
 ```sh
@@ -592,6 +599,31 @@ failure ran once without opening the card. The frame-5 failure ran once
 with the requested compiler and one card open. This confirms the recovery
 policy; it does not prove that the NVIDIA fault itself is gone.
 
+### Vulkan device loss
+
+The earlier `inspect` package hit `Parent device is lost` in
+`wgpuSurfaceGetCurrentTexture` at US frame 93 (RTX 4070, 621.47). Three
+unmodified restarts passed. A private Vulkan layer reproduced the same
+stack, frame and EE PC `0x1010` on the `a475df0` ZIP runner by returning
+`VK_ERROR_DEVICE_LOST` on acquire after 91 presents. Returning that error
+instead on present 91 caused the subsequent `wgpuTextureRelease` to abort.
+Both returned `0xc0000409`. This injected a return value for a single
+process, not a graphics adapter reset. The original cause remains unknown.
+
+The earlier runner failed at the same two APIs with a one-frame later
+injection. Relinking it with a diagnostic `AllowSpontaneous` device-lost
+callback confirmed registration but neither path called it before the
+native library aborted. The recoverable *surface* tests above don't cover
+this. A retry after entering the game would lose unsaved progress.
+
+Private `vkloss-dlb7cduy`: the control, relaunch after both failures,
+and `PS2_SDL_RENDERER=1` with both faults enabled all reached 310 frames /
+1,525,678,148 cycles with a populated Garage Life card. The SDL path kept
+Vulkan for GS work and used SDL Direct3D for output, with zero Vulkan
+swapchains and zero injected calls. All five runs preserved the 8,650,752
+card bytes. This checks an existing card with no pending writes, not a
+crash during a save. The workaround does not fix a lost device.
+
 ### Proportional pedals
 
 `python tests/race_pedals.py WORK --disc ISO --virtual` on Windows Vulkan.
@@ -695,6 +727,30 @@ down throttle by 12 per tick, so read neutral after the ramp has finished.
 F5, releases the controller and presses F8 without recording. The input
 must remain released and the restored car must return to zero demand.
 
+For a private controller check, set `PS2_PAD_LOG=1`, select the layout
+and enter a race. Use direct steering (disable progressive steering);
+for wheel mode calibrate with F6 first. Turn fully both ways. Squeeze
+each trigger or pedal separately through half to full in one stroke,
+release both, center the steering and exit. Run
+`python tests/input_session.py PROFILE LOG` with `classic`,
+`racing-triggers` or `wheel`. The check requires a guest analog poll,
+the expected button masks and a return to neutral after both releases.
+`--scripted` is for the built-in virtual controller. An unscripted log
+alone does not identify hardware; record the device, driver, actual
+steering, braking and acceleration separately.
+
+Linux `game-nCx0NVf7`: used the runner and 130 VU programs from the
+`a475df0` AppImage preparation with an isolated X11 window and Linux
+`uinput` devices. No `PS2_PAD_SCRIPT`; evdev supplied axes to SDL 2.30.
+Each US replay ran 4790 → 5000 / 24,577,970,176 cycles on llvmpipe with
+10 logged port changes. Classic sent R2/L2 and kept pedal demand zero.
+Racing triggers and the F6-calibrated wheel both sent Cross/Square at
+128, 255 and release. Guest demands reached 64, 127 and 0 for each pedal.
+Both had speeds 96.705 and 103.850 km/h at +88/+108. The subsequent
+braking overlapped a speed drop on the classic route too; use the matched
+straight-line controls above to quantify braking. Revalidated all three
+logs after a separate shell wrapper error following the last process exit.
+
 ### USB feedback
 
 `wheel-feedback` exercises the OHCI endpoint and effect mixer with mock
@@ -703,6 +759,15 @@ results: 42 and 44 checks passed. The simulated 5% output reached ±1638,
 with an 80 ms driver effect and a stale-command limit of 200 ms. The
 `wheel-off` and `wheel-trace` tests observe zero opens even if the guest
 has already supplied a nonzero command. No hardware was driven.
+
+Linux `test-c93A8vo8` used the real host wheel code, SDL 2.30 haptics
+and a kernel `uinput` device advertising `FF_CONSTANT` under Xvfb. The
+test supplied synthetic commands at the mixer output and read the kernel
+upload, play, stop and erase requests. At 5%, the five played levels were
++1638, −1638, +1638, −1638, +1638. Inversion reversed all five signs.
+All uploads specified 80 ms. Each pass observed stops after neutral,
+staleness, F7 and suspension, and two erasures. This verifies driver
+requests, not mechanical force or its direction on a particular wheel.
 
 Use `python tests/wheel_trace.py WORK --disc ISO` for a cold, trace-only
 run. A loaded state from an input-only run has no attached USB device.
@@ -1336,6 +1401,47 @@ extracted AppRun with `APPDIR` and no `APPIMAGE`) produced 310 frames and
 1,525,678,116 cycles on WebGPU/Vulkan llvmpipe. No compilation on repeat;
 runner SHA-256, inode and modification time and `keys.ini` hash unchanged.
 The ARM64 DMG tests used a synthetic disc on macOS 15.
+
+### RecompLauncher integration
+
+The declared profile commands from the Windows ZIP ran against the
+real US disc in `windows-a475df0`. Cold preparation took 1,428.9 s
+including the runner build (tools already available). It stopped at
+5010 / 24,627,122,176 cycles with both compilers drained. A second call
+verified the cache in 5.2 s. Play loaded 130 vector programs from 15
+files and reached 310 / 1,525,678,116 in a window on RTX 4070 Vulkan.
+No rebuilds during reuse or Play. Checked logs, keys, identical receipt,
+26 SHA-256 digests and runner `75ec60f63102a5ac…` after play.
+
+Windows `installed-Crk9b3` used an isolated portable 0.90.0-beta.70
+library with the extracted Actions ZIP, a Developer build and a separate
+installed test entry. The picker rejected SLPM-66212 and accepted US
+and PAL. An invalid synthetic disc failed at `setup_copy` with
+`wrong-input game`. A valid synthetic disc completed setup; the installed
+entry had no Developer warnings after Play. `recent_log` found all five
+60-frame / 353,894,520-cycle runs: fullscreen racing triggers 3× 16:9
+with F5/F8, classic 1× 4:3, F6 wheel Low Spec 16:10, mouse Auto 21:9,
+then mouse again after restore. Both gamepad layouts and the wheel
+reported 128 and 255 on both triggers or pedals.
+
+`backup_now` archived just `graphics.ini`, `keys.ini` and the test card
+seeded from the F5 sidecar (11,408-byte ZIP), then also `keys-mouse.ini`
+and `wheel.ini` (11,890-byte ZIP). Checked every path, CRC and byte.
+No ISO, compiled code or quick state. Replaced the files in the isolated
+profile with test text; `restore_backup` restored all three, then all
+five byte-for-byte, including the 8,650,752-byte card. The next Play
+still used mouse steering and the same card.
+
+Linux `test-pbhytMVr`: the extracted `a475df0` AppImage prepared US on
+the native Linux filesystem. Preparation ended at 5010 / 24,627,122,176
+cycles with EE and VU drained. The receipt matched `easy-setup.json`
+byte-for-byte; all 26 cache hashes and the runner hash verified after
+play. A warm check reused the cache. With an isolated installed record,
+RecompLauncher 0.90.0-beta.70 `--play auto-modellista-qa --handoff`
+started `AppRun` with 130 compiled VU programs, WebGPU/Vulkan llvmpipe,
+windowed 1× 16:9 and racing triggers. F5/F8, logs and separate saves
+passed, ending at 310 / 1,525,678,116. The Linux 0.95.0-beta.2 test
+used a synthetic disc and checked virtual triggers through disconnect.
 
 ## Open checks
 

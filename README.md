@@ -102,6 +102,19 @@ cache. If it stops early, see `easy-setup.log` in the same disc folder.
 Only code encountered on this route is warmed; new scenes can still compile
 while you play.
 
+If a Windows Vulkan launch stops with `Parent device is lost` in
+`wgpuSurfaceGetCurrentTexture` or `wgpuTextureRelease`, try opening
+PowerShell in the game folder and running:
+
+```powershell
+$env:PS2_SDL_RENDERER = '1'
+.\AutoModellista.exe
+```
+
+This sends the picture to the window through SDL. Open the EXE normally
+to use the default path again. The workaround avoids the Vulkan display
+surface; it cannot recover a failed GPU or resume an interrupted session.
+
 ## Controls and settings
 
 - Default: classic controller, 4:3, 1×. `--racing` maps RT to pressure-sensitive

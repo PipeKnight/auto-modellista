@@ -23,7 +23,7 @@ See [validation](VALIDATION.md) for the private US disc route and
 - [ ] 04. Apple Silicon: Finder `.app` with SDL dependencies and user-local preparation. Verify on a Mac with a disc; keep compiled game code private.
   - [x] Ad hoc signed bundle, pinned SDL2, local build, synthetic ISO and ZIP, Launch Services window and signature check on arm64.
   - [x] Check the packaged synthetic boot on Metal when `MTLCopyAllDevices` reports a device.
-  - [ ] Retest the signed release DMG on Metal, including scale changes and asynchronous readback.
+  - [x] Retest the signed release DMG on Metal, including scale changes and asynchronous readback.
   - [ ] Private game ISO on a local Apple Silicon Mac with Metal; [test command](VALIDATION.md#apple-silicon-bundle).
 - [x] 05. Graphics: F10 controller navigation, F3, F2, CRT-Lottes Fast/Lottes/Hyllian, CAS, persistence, filter reset. Check 1–4×, aspect switching 4:3/16:9/16:10/21:9/32:9, 1440p/4K, fullscreen/windowed, movies, mirrors, shadows, glass, distant geometry and backend recovery.
   - [x] Virtual controls, persisted settings and fullscreen overrides, eight offscreen shader profiles at both output sizes.
@@ -74,6 +74,8 @@ See [validation](VALIDATION.md) for the private US disc route and
   - [x] SIO2 checks for focus, release, simultaneous controls, keyboard fallback and reconnect on both layouts.
   - [x] Verify neutral controls after F8 with recording disabled.
   - [x] Update the in-game control guide and README.
+  - [x] Validate logged steering and both pressure strokes on the US and PAL grids, including negative controls.
+  - [x] Drive a US race with a Linux kernel virtual pad and wheel through SDL and verify guest pressure after F6.
   - [ ] Physical device check (only the synthetic Xbox bus enumerated locally).
 - [ ] 13. F6 wheel calibration, split/combined and inverted axes, separate USB pedals, paddles, menus. Virtual matrix, race, reconnect and hardware results.
   - [x] Wire the common wheel input into the launcher, F6 wizard and guest pad protocol.
@@ -85,6 +87,8 @@ See [validation](VALIDATION.md) for the private US disc route and
   - [x] Trace actual USB requests on both discs. Separate initialization from race output.
   - [x] Check the in-game Driving Force / GT Force switch on both discs.
   - [x] Compare matched on/off race traces and guest speed for both regions.
+  - [x] Check the actual Linux SDL haptic driver against an isolated kernel virtual device.
+  - [ ] Trace a cold US race through the host to the virtual Linux force-feedback device.
   - [ ] Physical steering base, force response and safe stop.
 - [x] 15. Audit sibling fixes against this backend, including GPU queue, texture cache, reads, sprite batching, vector/field accuracy, audio startup, pause, frame timer, log shutdown and diagnostics. Reproduce relevant defects before porting fixes.
   - [x] Queue allocation failure, wrap and spill; upload cache adjacency, in-flight overlap and wrap.
@@ -124,8 +128,10 @@ See [validation](VALIDATION.md) for the private US disc route and
   - [x] Prepare a 1024 px icon and three 1920×1080 racing screenshots for review outside the packages.
   - [x] Check the actual launcher Developer tab report, US/PAL image picks and unrelated disc rejection.
   - [x] Launch the extracted AppImage through native Linux RecompLauncher with settings and F5/F8.
-  - [ ] Verify the real US ISO with the downloaded Windows ZIP and Linux launcher.
-  - [ ] Verify save backup/restore and log discovery through RecompLauncher.
+  - [x] Verify the real US ISO through Linux RecompLauncher using the downloaded AppImage.
+  - [x] Verify the real US ISO with the downloaded Windows ZIP, including cold setup and warm launch.
+  - [ ] Run the real US ISO via Windows RecompLauncher.
+  - [x] Verify save backup/restore and log discovery through RecompLauncher.
   - [ ] Verify the actual Developer Hub card, published version, date, score and missing features.
 
 ## Progress log
@@ -259,3 +265,10 @@ See [validation](VALIDATION.md) for the private US disc route and
 - 2026-12-23 — 21: Windows `installed-mJLLuR` reached `done` on a synthetic ISO. RecompLauncher declined Play while another QA copy of AutoModellista.exe was running. Linux RecompLauncher 0.90.0-beta.70 `--play` with the extracted Actions AppImage, isolated installed record and synthetic disc passed 60 frames / 353,894,520 cycles, WebGPU/Vulkan, 16:9 windowed 1×, racing triggers, F5/F8, log and separate save directory.
 - 2026-12-23 — 04: [Apple Silicon job 158311211449](https://github.com/PipeKnight/auto-modellista/actions/runs/51251336173/job/158311211449) at `23f101e` passed 49/49 twice and started the synthetic disc on Apple Paravirtual device via Metal. WebGPU window closed normally at 3 frames / 17,694,726 cycles.
 - 2026-12-23 — 21: isolated native Linux RecompLauncher 0.95.0-beta.2 `test-bnvg75vd` passed the same 60-frame fixture, including partial and full Cross/Square pressure on the virtual controller, unplug, receipt, F5/F8, log and separate saves.
+- 2026-12-23 — 04: [DMG retest 51252622499](https://github.com/PipeKnight/auto-modellista/actions/runs/51252622499) verified the signed `a475df0` artifact from run 51248091399, mounted it read-only and passed on Apple Paravirtual Metal. 96/96 display comparisons, 32 packed; all five scale/rollback tests passed. No game assets sent to the runner.
+- 2026-12-23 — 12–13: `controls-qdgj1t95` checked six virtual US/PAL Suzuka sessions in `grid-v1`, 11 port changes per session. All 30 incomplete or misclassified controls rejected. An older runner without the wizard failed the wheel check as expected.
+- 2026-12-23 — 21: [Linux launcher](VALIDATION.md#recomplauncher-integration) `test-pbhytMVr` passed US windowed 16:9 1×, 130 VU, F5/F8, 310 frames / 1,525,678,116 cycles. Verified the runner, 26 cache digests and exact receipt.
+- 2026-12-23 — 12–14: kernel virtual gamepad and F6 wheel `game-nCx0NVf7` passed all three US replay checks on the packaged Linux runner. `test-c93A8vo8` recorded signed ±1638 and 80 ms effects with both polarities through SDL and Linux uinput.
+- 2026-12-23 — 05/20: [injected device loss](VALIDATION.md#vulkan-device-loss) reproduced the Vulkan abort on frame 93 with the downloaded Windows build. No early callback in a separate probe. The SDL presentation workaround passed; card bytes unchanged in all five runs. Spontaneous device-loss cause and in-session recovery remain open.
+- 2026-12-23 — 20–21: downloaded Windows ZIP `windows-a475df0` finished US preparation in 1,428.9 s, verified reuse in 5.2 s, and ran windowed RTX 4070 Vulkan in 10.0 s. 310 / 1,525,678,116, no compilation on either repeat. Independently verified the completion receipt, all 26 cache digests and runner.
+- 2026-12-23 — 21: Windows `installed-Crk9b3` passed the actual launcher commands on the synthetic disc. Five clean exits and recent logs, four control schemes, two ZIPs verified and restored (3 then 5 files), exact card and INIs, successful relaunch. No warnings in the installed entry after Play.
