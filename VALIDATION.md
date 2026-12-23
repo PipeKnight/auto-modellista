@@ -1587,6 +1587,36 @@ All five scale and rollback cases passed, including allocation and shader
 faults at boot and in play. This was the build-host check; the follow-up
 workflow requires a signed download.
 
+### Bounded state reader — local packages
+
+GitHub Actions blocked all [native jobs](https://github.com/PipeKnight/auto-modellista/actions/runs/51261586579)
+and [package jobs](https://github.com/PipeKnight/auto-modellista/actions/runs/51261600164)
+for `3beb200f0b60f5036a4b6e2974bf4d92f26be9e2` before their first steps.
+The following checks are local only. Do not mix these files with the
+earlier DMG or provenance.
+
+Windows `rk59pbmh`: built 0.1.3 from a clean Git archive. Verified the
+installer payload, all 252 support files, ZIP and platform receipt. The
+packaged commands passed input rejection, cold and warm preparation,
+settings, F5/F8, logs, backup, restore and reuse with the synthetic disc.
+`--inspect-disc` also recognized the real US and PAL ISO files by their
+full expected ELF hashes.
+
+Linux `pack-bounds-rGaOsyAk`: rebuilt on the native WSL filesystem.
+AppImage `7sxhaycw` and tarball `uqxhjnf9` each passed the same packaged
+CLI tests, including F5/F8, setup reuse and restored files. Compared the
+extracted AppImage to the tar tree and all 250 embedded sources to the
+Git archive. Rechecked the platform receipts and `SHA256SUMS.local`
+after transfer. Local 0.1.3 builds:
+
+| Package | Bytes | SHA-256 |
+|---|---:|---|
+| Windows portable | 1,213,952 | `b34a4a09200601ba4a9b38426244102ebfbace4172465d5a03f5efa7f6c2b2b3` |
+| Windows setup | 1,222,656 | `4cec1df342c6034e7b86e4db97aba598d36cd1c5f4bf3b122724cebe01334691` |
+| Windows ZIP | 1,185,173 | `064c18c29de39f6c1ab1b6f440fc81bbc93feb12ea011eeea62183db0c645c70` |
+| Linux AppImage | 2,025,976 | `f4b68b68f2261de1185815be8dcf74ccc1fc1cf3a46add5f28b82f9dce3f0235` |
+| Linux tar.gz | 1,079,588 | `104450fa49a46ea31a7e93a99bbdffc9bd9a65d6e6a3ca1764d16027ef234096` |
+
 ### RecompLauncher integration
 
 For `b68eb83`, Windows `upgrade-b68eb83-8qv_kk28` warmed the US ISO
@@ -1603,6 +1633,24 @@ and 24,000 SPU2 stereo frames. The device and heard taps matched for
 the final cycles to another live launch failed (24,627,121,548 versus
 24,627,121,747). The pad recordings had the same inputs but started
 with different RTC values.
+
+Windows `rtc-race-xh66km0u` isolated the clock difference on `3beb200`.
+Using the same 52 input records, original card and F5/F8 requests,
+`--rtc 1798003387` reproduced the original 2,146 telemetry updates and
+24,627,121,747 cycles. `--rtc 1798005389` reproduced the second run's
+2,150 updates and 24,627,121,548 cycles. Both matched all 328 recorded
+checkpoints through F5 and neither dropped samples or ran dry. The
+second run also matched all 4,030,944 SPU2 stereo frames from the
+downloaded launcher run byte for byte.
+
+Linux `upgrade-x5Zvvurg` recovered from an interrupted setup. The
+`b68eb83` AppImage and tarball matched after extraction, reused the
+same runner and US preparation, and retained `keys.ini`. Both reached
+310 frames / 1,525,678,116 cycles via Vulkan llvmpipe and WebGPU.
+`test-FWzT3R5g` launched the extracted AppImage through RecompLauncher
+beta.70 with the same result, 130 VU programs, analog triggers, virtual
+unplug, F5/F8 and separate settings and logs. The runner, preparation
+record and all 26 cache files verified.
 
 The declared profile commands from the Windows ZIP ran against the
 real US disc in `windows-a475df0`. Cold preparation took 1,428.9 s

@@ -152,6 +152,9 @@ surface; it cannot recover a failed GPU or resume an interrupted session.
   a snapshot of the card at F5. Keep using the game's own save option for
   career progress. This build reads quick-state versions 4–11; states it
   writes need a version 11 reader to restore the reverb history.
+  If F8 reports an unusable quick save, close the game and move the newest
+  `.state` and its matching sidecar files out of `player/states/`. F8 will
+  then try the next most recent save.
 - `--scale auto` (Windows EXE `--render-scale auto`, PowerShell `-Scale auto`)
   starts at 2× and drops to 1× once if two consecutive one-second windows
   run more than 3% over the frame budget. Opening F1/F10 or a stall over
