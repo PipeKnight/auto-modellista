@@ -1683,6 +1683,40 @@ after transfer. Local 0.1.3 builds:
 
 ### RecompLauncher integration
 
+The local `5f7b53d` US packages also ran from disc boot to Suzuka in
+RecompLauncher beta.70 with the same scripted steering and pedal layout.
+Both launchers used Vulkan at 1×, 16:9 and SDL dummy audio. The pace on
+llvmpipe is not representative of a hardware GPU.
+
+| Host / trial | RTC | Final cycles at 5010 | Peak km/h | F5 / F8 ms | Matching device / heard frames | Wall seconds for 83.98 s |
+|---|---:|---:|---:|---:|---:|---:|
+| Windows RTX 4070 `installed-voovmK` | 1798007119 | 24,627,122,150 | 110.807 | 34 / 89 | 4,030,464 | 85.52 |
+| Linux llvmpipe `race-JL9QMkFw` | 1798007052 | 24,627,122,792 | 110.549 | 97 / 116 | 5,576,704 | 120.54 |
+
+Each run produced 4,030,944 SPU2 stereo frames, no dropped pictures,
+no underruns and no dropped samples. After F8 at 4950 restored 4920,
+all 120 telemetry updates and 24,000 stereo frames repeated exactly
+within each run. Both pedals registered 64 → 127 → 0. Both hosts kept
+their settings and verified 26 cached files against the setup receipt.
+Windows also preserved all 31 existing save and state files, reused its
+warm cache and returned a clean `dev_check` after Play.
+
+The two live recordings used the same initial card. Of 52 input records,
+four menu button releases occurred one frame later on Linux (1968, 2128,
+2448 and 4048). The RTC values also differed. These live launches test
+each host's restore consistency; compare systems with a single recording.
+
+Local `5f7b53d` Linux `upgrade-rwm8v53D` and `test-CZSTcnY4`:
+preparation of the US disc finished at 5010 / 24,627,122,176 cycles,
+drained EE and VU and verified 26 cache files. The AppImage, tarball
+and extracted AppImage via RecompLauncher beta.70 each reached 310 /
+1,525,678,116 cycles on Vulkan llvmpipe with 130 VU programs loaded.
+The launcher run restored frame 12, exercised partial and full triggers
+and unplug, and closed with zero underruns and drops. The 5.34 s of
+audio took 12.39 s on this software GPU. After closing, the original
+`keys.ini`, updated runner (`e08b1c54…`), preparation record and launcher
+receipt still matched.
+
 Local `3beb200` Windows ZIP, `installed-mgBeLM` (beta.70): US setup
 completed through `setup_copy`, then verified its warm cache. Play
 reached Suzuka at 110.549 km/h and stopped at 5010 / 24,627,121,590
