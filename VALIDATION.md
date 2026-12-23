@@ -1655,6 +1655,20 @@ attestation for attempt 2 covers all seven packages. Each passed local
 to the platform artifacts tested above. The macOS ZIP also contained
 exactly the expected 247 tracked files in `Contents/Resources/source`.
 
+[Retest 51284037287](https://github.com/PipeKnight/auto-modellista/actions/runs/51284037287)
+verified the downloaded Mac bundles. On attempt 2 the signed app passed
+49/49 checks, Metal, all five scale/rollback cases, and a RecompLauncher
+beta.70 launch from the extracted ZIP with 60 synthetic frames / 353,894,520
+cycles. The app signature passed again after exit.
+
+Published [v0.1.3](https://github.com/PipeKnight/auto-modellista/releases/tag/v0.1.3)
+as a GitHub prerelease at 2026-12-23 08:40:31 UTC. Verified the public tag
+and re-downloaded all nine assets anonymously from GitHub. All sizes and
+SHA-256 values matched. The two additional files were `SHA256SUMS`
+(`36d24659ab3f90f512a14c7b70307a92f95ef17a454ab639e4162323d966d771`)
+and `provenance.jsonl`
+(`c05cfbae75a31cd5926d0cffe10d53d7017e98dffe713281c3e781f78f2f34cb`).
+
 | Platform receipt file | Bytes | SHA-256 |
 |---|---:|---|
 | AutoModellista-Setup.exe | 1,218,048 | `c5088cacccc83f159270e753b3e21fb718d01abd5306e0928162106d22247b70` |

@@ -18,16 +18,14 @@ the following observations. Keep the hardware logs, states and disc data local.
 | 12 | Physical gamepad | [Two layout logs](VALIDATION.md#live-controls-and-wheel), model and driver, steering, pedal response, neutral after reconnect. |
 | 13 | Wheel base and pedals | F6 calibration, both paddles, partial and full strokes, reconnect while held, release and resume; record device models and driver. |
 | 14 | Force-capable wheel | [Host F7 procedure](README.md#controls-and-settings): no startup force, observable response in a race, stop on F7 and on focus loss. Record gain and direction. |
-| 21 | RecompLauncher Developer Hub | Verify the listed repository and version, date, Launcher Features score ≥5/6 and any missing features. The draft has no verified card. |
+| 21 | RecompLauncher Developer Hub | Verify the listed repository and version, date, Launcher Features score ≥5/6 and any missing features. No card for v0.1.3 on 2026-12-23. |
 
-**Release status:** the repository is public. The unpublished `a475df0`
-draft predates the audio, state reader and shutdown fixes. The public
-`57d3e5a` candidate includes the macOS launcher ZIP in both the
-[native test revision](https://github.com/PipeKnight/auto-modellista/actions/runs/51278870907)
-and [package revision](https://github.com/PipeKnight/auto-modellista/actions/runs/51278870176).
-All seven platform packages match the signed set. The
-[downloaded Mac retest](https://github.com/PipeKnight/auto-modellista/actions/runs/51284037287)
-checks both bundles, Metal and launch through an isolated library.
+**Release status:** [Alpha v0.1.3](https://github.com/PipeKnight/auto-modellista/releases/tag/v0.1.3)
+published on 2026-12-23 at `57d3e5a`. [Native CI](https://github.com/PipeKnight/auto-modellista/actions/runs/51278870907),
+[packaging and attestations](https://github.com/PipeKnight/auto-modellista/actions/runs/51278870176)
+and the [downloaded Mac retest](https://github.com/PipeKnight/auto-modellista/actions/runs/51284037287)
+passed. All seven packages, checksums and provenance were verified from
+the public release without authentication. RecompLauncher listing pending.
 
 ## Baseline
 
@@ -160,7 +158,7 @@ checks both bundles, Metal and launch through an isolated library.
   - [x] Resolve the F8 device gap reproduced on the launcher race. Compare the same input with and without loading, including the chip and device taps.
   - [x] Check the three platform receipts, build-host Metal results and all six downloads for the F8 audio candidate.
   - [x] Add a macOS launcher ZIP with the signed app and setup profile at the root; test archive layout and framework links.
-  - [ ] Verify the new ZIP in Actions and through RecompLauncher on Apple Silicon.
+  - [x] Verify the new ZIP in Actions and through RecompLauncher on Apple Silicon.
   - [x] Verify replacement packages and repeat the in-launcher race on the signed Windows download.
   - [x] Verify save backup/restore and log discovery through RecompLauncher.
   - [ ] Verify the actual Developer Hub card, published version, date, score and missing features.
@@ -345,3 +343,7 @@ checks both bundles, Metal and launch through an isolated library.
 - 2026-12-23 — 20/21: Linux `test-XSvEzBko` and `race-azj0T7VZ` passed from the extracted GitHub AppImage with the US disc. Suzuka reached 5010 frames with no drops or underruns. F8 matched 120 telemetry updates and 24,000 stereo frames. Restored and verified the test library.
 - 2026-12-23 — 20/21: rerun `158410352263` passed on Apple Silicon. Both Mac packages passed setup, play and restore. Independent extraction matched 329 files and four links. Verified [all seven platform receipt hashes](VALIDATION.md#public-candidate-57d3e5a).
 - 2026-12-23 — 20/21: GitHub job `158417195719` passed. Verified 7/7 attestations locally against `57d3e5a` and the release workflow, and 9/9 files against Actions artifact `17641302186`. All seven packages matched the tested platform files byte for byte, including the Windows race executable. Matched 252 Windows, 250 Linux and 247 Mac source files to Git.
+- 2026-12-23 — 20/21: GitHub cancelled the first downloaded Mac retest (`158418448836`) before assigning a runner. No test steps executed. Retried the same workflow and artifact (`51284037287`, attempt 2).
+- 2026-12-23 — 04/21: Mac job `158428711787` passed the mounted DMG, ZIP, 49/49 tests, synthetic Metal, all five scale/rollback tests and RecompLauncher beta.70 handoff with settings, triggers, logs and F5/F8. The 60-frame synthetic run does not cover a retail disc.
+- 2026-12-23 — 20: published desktop Alpha `v0.1.3` at 08:40:31 UTC. The public tag points to `57d3e5a6d573c2e604b6e1ab102267a38238acdb`. All nine public downloads matched the verified set.
+- 2026-12-23 — 21: Developer Hub still had 11 other games and no card for `PipeKnight/auto-modellista` v0.1.3. Score and missing features unknown. The submission form detected all three setup profiles and recognized disc checks, Easy Setup, four settings and save backups. Selected the macOS ZIP instead of the automatically suggested DMG. Submission not sent.
