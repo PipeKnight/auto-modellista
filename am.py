@@ -31,7 +31,8 @@ US_LAYOUT = "62d6380687050d425b0e3d5e58a2c54ec23909ef9ed8be816428edc7d1036c80"
 PAL_LAYOUT = "73a89cdd8d555a7fd3a22d3dd86d79783439cd8356b71e87481c3a30a72c1525"
 CHECKS = ["ps2aspecttest", "ps2padtest", "ps2savetest", "ps2eeliveupgradetest", "am-vu-drain", "am-profile", "am-steering",
           "ps2enhancedsettingstest", "ps2enhancedmenutest", "ps2crttest",
-          "ps2imagetest", "ps2keycardtest", "ps2displaylinestest", "ps2discinputtest"]
+          "ps2imagetest", "ps2keycardtest", "ps2displaylinestest", "ps2discinputtest",
+          "am-wheel-feedback", "am-wheel-motor"]
 if HOST == "windows":
     CHECKS.append("am-compiler-handles")
 
@@ -388,6 +389,8 @@ def main():
     controls = parser.add_mutually_exclusive_group()
     controls.add_argument("--racing", action="store_true", help="analog LT/RT brake and throttle")
     controls.add_argument("--wheel", action="store_true", help="SDL wheel and pedals; calibrate with F6")
+    parser.add_argument("--wheel-ffb", metavar="MODE", help="trace or 1–20 percent; requires --wheel, F7 to arm")
+    parser.add_argument("--wheel-invert", action="store_true", help="reverse the configured wheel force")
     parser.add_argument("--progressive", action="store_true", help="Ally steering curve")
     parser.add_argument("--pal-480p", action="store_true", help="480p when selecting 60 Hz on SLES-51191")
     parser.add_argument("--metric", action="store_true")
@@ -407,6 +410,10 @@ def main():
     extra = argv[split+1:]
     if "--disc" in extra:
         parser.error("Choose the asset disc with the ISO argument, not a second --disc")
+    if args.wheel_ffb is not None and (not args.wheel or args.wheel_ffb not in ("trace", *map(str, range(1, 21)))):
+        parser.error("--wheel-ffb requires --wheel and either trace or an integer from 1 to 20")
+    if args.wheel_invert and args.wheel_ffb in (None, "trace"):
+        parser.error("--wheel-invert requires a numeric --wheel-ffb level")
     if (args.container or args.native or args.steam) and HOST != "linux":
         parser.error("--steam, --container and --native require Linux")
     if args.steam and args.action != "play":
@@ -509,6 +516,7 @@ def main():
                PS2_EE_LIVE=str(work / "ee"), PS2_WINDOW_TITLE="Auto Modellista",
                PS2_ENHANCED_SETTINGS=str(data / "graphics.ini"),
                PS2_PAD_PROFILE="wheel" if args.wheel else "racing-triggers" if args.racing else "classic",
+               PS2_WHEEL_FFB=args.wheel_ffb or "0", PS2_WHEEL_FFB_INVERT="1" if args.wheel_invert else "0",
                AM_STEERING="progressive" if args.progressive else "direct",
                AM_METRIC="1" if args.metric else "0",
                AM_PAL_480P="1" if args.pal_480p else "0",

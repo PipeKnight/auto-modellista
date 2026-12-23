@@ -146,6 +146,15 @@ Release both pedals after reconnecting. To adjust the dead zone or the
 steering range, close the game and edit the two percentages on the first
 line (`wheel-v1 3 100`): dead zone 0–20, steering range 25–100.
 
+Force feedback is **off by default**. `--wheel --wheel-ffb trace` logs
+guest USB commands without opening a motor. The experimental numeric
+mode accepts 1–20 percent, e.g. `--wheel --wheel-ffb 5` or, on the
+Windows EXE, `--direct --controller-layout wheel --wheel-ffb 5`.
+`--wheel-invert` reverses direction. F7 arms the motor only after
+initialization with steering centered and pedals released; press F7
+again to stop. Pause, focus loss and disconnect also disarm it.
+Physical output has not been verified. See the [test scope](VALIDATION.md#usb-feedback).
+
 ## Local builds and disc revisions
 
 Use `am.py play` for headless tests. It enables live translation of code

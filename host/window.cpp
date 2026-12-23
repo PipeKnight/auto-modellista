@@ -58,6 +58,7 @@
 #include "ps2/hitch.hpp"
 #include "ps2/os.hpp"
 #include "wheel.hpp"
+#include "wheel_force.hpp"
 #include "ps2/pace.hpp"
 #include "ps2/video.hpp"
 #include "stretch.hpp"
@@ -195,7 +196,7 @@ void refresh_title() {
     if (!g_game_title.empty()) title = g_game_title + "   |   " + title;
     if (wheel::enabled()) {
         const auto hint = wheel::title();
-        title = hint.empty() ? title + " | Wheel F6" : hint;
+        title = hint.empty() ? title + " | Wheel F6" + wheel_force::status() : hint;
     }
     SDL_SetWindowTitle(g_window, title.c_str());
 }
@@ -915,6 +916,7 @@ void poll_port(int port) {
     } else {
         rumble(port);  // while the game waits its rumble is not sent again, so it stops after 200 ms
     }
+    if (use_wheel) wheel_force::poll(g_window, suspended || g_block_input[port], pressed, lx, r2, l2);
     static std::uint64_t last[2] = {~0ull, ~0ull};
     const std::uint64_t state = pressed | (static_cast<std::uint64_t>(rx) << 16) | (static_cast<std::uint64_t>(ry) << 24) | (static_cast<std::uint64_t>(lx) << 32) |
                                 (static_cast<std::uint64_t>(ly) << 40) | (static_cast<std::uint64_t>(l2) << 48) | (static_cast<std::uint64_t>(r2) << 56);
@@ -1108,6 +1110,7 @@ void menu_show_again() {
 
 void open_menu(const char *why, bool enhanced_menu = false) {
     if (g_menu.is_open()) return;
+    wheel_force::stop();
     reload_keys_if_changed();
     g_note_text.clear();
     g_key_note.clear();
@@ -1642,6 +1645,7 @@ void poll() {
     while (timed_poll_event(e)) {
         window_stage("handling a window event");
         const EventTimer event_timer{e.type};
+        if (wheel_force::event(e, g_window, g_focus_lost || g_menu.is_open() || g_block_input[0])) continue;
         if (e.type == SDL_QUIT) {
             ps2::flush_memory_card();  // right away: a save made a moment ago must not wait for the emulation to wind down
             ps2::halt("window closed");
@@ -2184,6 +2188,7 @@ void finish_audio() {
 }
 
 void finish_window() {
+    wheel_force::stop();
     finish_audio();
 #ifdef PS2_GPU
     ps2::gs::gpu::detach_surface();

@@ -169,7 +169,8 @@ const char *sharp_2d_word(int sharp) {
 std::string with_sharp_2d(const std::string &file_text, int sharp) { return with_line(file_text, "sharp2d", std::string("sharp_2d = ") + sharp_2d_word(sharp)); }
 
 bool is_reserved(int input) {
-    return input == SDL_SCANCODE_F1 || input == SDL_SCANCODE_F2 || input == SDL_SCANCODE_F3 || input == SDL_SCANCODE_F5 || input == SDL_SCANCODE_F6 || input == SDL_SCANCODE_F8 ||
+    return input == SDL_SCANCODE_F1 || input == SDL_SCANCODE_F2 || input == SDL_SCANCODE_F3 ||
+           input == SDL_SCANCODE_F5 || input == SDL_SCANCODE_F6 || input == SDL_SCANCODE_F7 || input == SDL_SCANCODE_F8 ||
            input == SDL_SCANCODE_F9 || input == SDL_SCANCODE_F10 || input == SDL_SCANCODE_F11;
 }
 
@@ -396,7 +397,7 @@ std::string default_file_text() {
         "# Keys are written the English way: Space, Enter, Esc, Tab, Left Shift, Left Ctrl, Backspace, Up, Down, A, B, 1, 2, ...\n"
         "# and mean the place on the keyboard, whatever is printed there: on a German keyboard 'Z' is the key labelled Y.\n"
         "# Mouse: Left Mouse, Right Mouse, Middle Mouse, Mouse X1 and Mouse X2 (the two side buttons), Wheel Up, Wheel Down.\n"
-        "# F1, F2, F3, F5, F6, F8, F9, F10 and F11 belong to the program (menu, picture look, performance, save, wheel setup, load,\n"
+        "# F1, F2, F3, F5, F6, F7, F8, F9, F10 and F11 belong to the program (menu, picture look, performance, save, wheel setup, force, load,\n"
         "# problem report, enhanced menu and full screen). On some laptops they need the Fn key.\n"
         "# A line that cannot be read is ignored and written to the log (logs folder); the rest still works.\n"
         "\n";
@@ -469,6 +470,7 @@ std::string card_text(const Config &c, bool auto_modellista_pal) {
             "F3  Performance statistics\n"
             "F5  Quick save\n"
             "F6  Calibrate wheel (wheel layout)\n"
+            "F7  Toggle wheel force (when configured)\n"
             "F8  Quick load\n"
             "F9  Report\n"
             "F10 Enhanced settings\n"

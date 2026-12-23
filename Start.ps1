@@ -3,6 +3,8 @@ param(
     [switch]$Check,
     [switch]$Racing,
     [switch]$Wheel,
+    [string]$WheelFfb,
+    [switch]$WheelInvert,
     [switch]$Pal480p,
     [switch]$Ally,
     [switch]$Mouse,
@@ -53,6 +55,8 @@ try {
         $options = @('--remember')
         if ($Racing) { $options += '--racing', '--progressive' }
         if ($Wheel) { $options += '--wheel' }
+        if ($WheelFfb) { $options += '--wheel-ffb', $WheelFfb }
+        if ($WheelInvert) { $options += '--wheel-invert' }
         if ($Pal480p) { $options += '--pal-480p' }
         if ($Ally) { $options += '--ally' }
         if ($Mouse) { $options += '--mouse' }

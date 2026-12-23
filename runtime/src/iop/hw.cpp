@@ -1,4 +1,5 @@
 #include "hw.hpp"
+#include "wheel_usb.hpp"
 
 #include "iop.hpp"
 #include "kernel.hpp"
@@ -109,6 +110,7 @@ struct Dma {
 };
 Dma g_dma[14];
 std::uint32_t g_ohci[0x18];
+wheel_usb::Controller wheel_bus{g_ohci, g_ram, kRamSize};
 
 int dma_channel(std::uint32_t a, std::uint32_t &reg) {
     if (a >= 0x1F801080u && a < 0x1F8010F0u) {
@@ -145,6 +147,10 @@ void start_dma(unsigned ch) {
 
 }
 
+void poll_wheel(std::uint64_t time) {
+    if (wheel_usb::enabled() && wheel_bus.tick(time)) raise_interrupt(22);
+}
+
 void reset() {
     kernel::register_job(kernel::kJobDmaDone, [](const kernel::Job &j) { dma_done(j.a); });
     g_istat = g_imask = g_dicr = g_dicr2 = 0;
@@ -162,6 +168,7 @@ void reset() {
     spu2::reset();
     sio2::reset();
     std::memset(g_ohci, 0, sizeof g_ohci);
+    wheel_bus.reset();
 }
 
 void soft_reset() {
@@ -169,6 +176,7 @@ void soft_reset() {
     g_ictrl = 1;
     std::memset(g_dma, 0, sizeof g_dma);
     std::memset(g_ohci, 0, sizeof g_ohci);
+    wheel_bus.reset();
     spu2::restart_ticks();
 }
 
@@ -235,6 +243,10 @@ void dma_progress(unsigned ch, std::uint32_t madr) {
 }
 
 std::uint32_t ohci_read(std::uint32_t a) {
+    if (wheel_usb::enabled()) {
+        auto i = (a - 0x1F801600u) >> 2;
+        if (i == 13 || i == 14 || i == 21 || i == 22) return wheel_bus.read(i);
+    }
     const std::uint32_t reg = (a - 0x1F801600u) >> 2;
     switch (reg) {
     case 0x00: return 0x110u;
@@ -248,6 +260,10 @@ std::uint32_t ohci_read(std::uint32_t a) {
 void ohci_write(std::uint32_t a, std::uint32_t v) {
     const std::uint32_t reg = (a - 0x1F801600u) >> 2;
     if (reg >= 0x18) return;
+    if (wheel_usb::enabled()) {
+        wheel_bus.write(reg, v);
+        if (reg == 2 || reg == 21 || reg == 22) return;
+    }
     if (reg == 0x03) g_ohci[reg] &= ~v;
     else if (reg == 0x05) g_ohci[0x04] &= ~v;
     else if (reg == 0x04) g_ohci[reg] |= v;
@@ -400,6 +416,7 @@ void state(ps2::state::Stream &s) {
     s.map(g_regs);
     s.pod(g_dma);
     s.pod(g_ohci);
+    if (s.loading() && wheel_usb::enabled()) wheel_bus.restore();
     s.pod(g_scratchpad);
 }
 

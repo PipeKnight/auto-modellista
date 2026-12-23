@@ -589,6 +589,55 @@ the rejected files and the Ally original survived as exact `.previous`
 copies. Every supplied card stayed byte-identical with zero page writes
 and block erases; the graphics file was unchanged throughout.
 
+### Live controls and wheel
+
+Run `ctest --test-dir WORK/build -R 'pad|keymap|graphics-controls|wheel'`
+and `python tests/window_startup.py WORK --disc ISO`. The latter runs
+the quick menu, saves the X/A swap, then checks simultaneous input
+and keyboard fallback with a controller removed in a second process.
+The native pad tests also edit the key file with the window unfocused,
+replace a controller while Select is pending, and require neutral sticks
+until the held input is released. Linux US `window-qa-rjlnefdz` passed.
+
+Run `python tests/wheel_race.py WORK --disc ISO` with the matching private
+`qa/rolling.state`. This uses a virtual joystick, F6 and raw stick axes for
+pedals. It reloads calibration in two more processes. With `--no-record`,
+the saved Cross button originally stayed held even when the host was idle:
+US `wheel-ysrbnw1u` and `wheel-0cqbwjy4` reached 143.238 km/h at +125,
+PAL `wheel-5qqr3bkc` reached 173.691 at +155. Recording had masked the
+problem by applying both ports on its first frame. State restoration now
+requests the current inputs at the next frame boundary in windowed play,
+independently of recording. Headless replay still owns its own inputs.
+
+Linux US `wheel-1ehn2ebm`, 2026-12-23. Speeds are km/h. The game ramps
+down throttle by 12 per tick, so read neutral after the ramp has finished.
+
+| Frames after load | Input | Straight | With steering | No input |
+|---:|---|---:|---:|---:|
+| 52 | 64/127 gas | 106.374 | 103.500 | 101.028 |
+| 74 | Full gas | 111.969 | 111.343 | 97.968 |
+| 90 | Unplugged | 112.559 | 110.554 | 95.294 |
+| 137 | Full brake after reconnect | 72.567 | 69.399 | 87.449 |
+| 155 | Released | 66.238 | 43.681 | 84.450 |
+
+`python tests/live_restore.py WORK --disc ISO` saves under power with
+F5, releases the controller and presses F8 without recording. The input
+must remain released and the restored car must return to zero demand.
+
+### USB feedback
+
+`wheel-feedback` exercises the OHCI endpoint and effect mixer with mock
+IOP RAM. `wheel-motor` replaces all SDL haptic calls. Windows standalone
+results: 42 and 44 checks passed. The simulated 5% output reached ±1638,
+with an 80 ms driver effect and a stale-command limit of 200 ms. The
+`wheel-off` and `wheel-trace` tests observe zero opens even if the guest
+has already supplied a nonzero command. No hardware was driven.
+
+Use `python tests/wheel_trace.py WORK --disc ISO` for a cold, trace-only
+run. A loaded state from an input-only run has no attached USB device.
+Check the IN reports, guest speed and the time of each output separately;
+blocked calibration commands do not demonstrate racing force feedback.
+
 ## Open checks
 
 Test full race completion, audio timing, persistent career saves

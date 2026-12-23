@@ -22,6 +22,7 @@
 #include "ps2/state.hpp"
 #include "ps2/state_request.hpp"
 #include "ps2/system.hpp"
+#include "ps2/wheel_feedback.hpp"
 #include "ps2/video.hpp"
 #ifdef AM_US
 #include "../../ally/ally_game.hpp"
@@ -264,6 +265,10 @@ void latch_pads() {
         g_pad_dirty = 0;
     }
     quick::pads_hook(pads, apply);
+    // Headless trace replays present the same inputs to the game's USB
+    // driver. Physical force output exists only on the SDL window thread.
+    if (!g_options.live_pads && wheel_usb::gain() < 0 && (apply & 1))
+        wheel_usb::input = wheel_usb::pad_axes(pads[0].buttons, pads[0].axes[2], pads[0].cross, pads[0].square);
     for (int p = 0; p < 2; ++p) {
         if (!(apply & (1u << p))) continue;
         iop::sio2::set_buttons(p, pads[p].buttons);

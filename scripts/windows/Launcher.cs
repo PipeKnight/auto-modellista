@@ -20,6 +20,7 @@ internal sealed class Launcher : Form
     const string Help = "AutoModellista.exe [--disc ISO_OR_ZIP] [--data-dir PATH] [--direct | --prepare | --inspect-disc]\n" +
         "  [--fullscreen | --windowed | --headless] [--frame-limit N] [--render-scale 1..4] [--aspect RATIO]\n" +
         "  [--controller-layout classic|racing-triggers|wheel] [--mouse] [--ally] [--pal-480p]\n" +
+        "  [--wheel-ffb trace|1..20] [--wheel-invert]\n" +
         "  [--install FOLDER] [--shortcut PATH.lnk] [--version]\n";
     static readonly string Exe = Assembly.GetExecutingAssembly().Location;
     static string Data = Environment.GetEnvironmentVariable("RECOMPLAUNCHER_DATA") ??
@@ -289,6 +290,14 @@ internal sealed class Launcher : Form
                     case "--mouse": options.Add("-Mouse"); break;
                     case "--ally": options.Add("-Ally"); break;
                     case "--pal-480p": options.Add("-Pal480p"); break;
+                    case "--wheel-ffb":
+                        string gain = next();
+                        int percent;
+                        if (gain != "trace" && (!Int32.TryParse(gain, out percent) || percent < 1 ||
+                            percent > 20 || percent.ToString() != gain)) throw new ArgumentException("Expected trace or 1 to 20");
+                        options.Add("-WheelFfb " + gain);
+                        break;
+                    case "--wheel-invert": options.Add("-WheelInvert"); break;
                     case "--controller-layout":
                         string layout = next();
                         options.Remove("-Racing");
