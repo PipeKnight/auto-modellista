@@ -4,6 +4,7 @@
 #include "overlay.hpp"
 #include "setup.hpp"
 #include "tiles.hpp"
+#include "upload_ring.hpp"
 #include "ps2/crash.hpp"
 #include "ps2/hitch.hpp"
 #include "ps2/os.hpp"
@@ -118,6 +119,9 @@ std::uint32_t field_base(std::uint32_t field) { return g_copy_words + (field & 1
 
 bool g_timestamps = false;
 std::uint32_t g_vendor_id = 0;  // PCI vendor id of the chosen adapter (0x8086 Intel), 0 when unknown
+#ifdef _WIN32
+bool g_limit_readback = false;
+#endif
 WGPUQuerySet g_queries = nullptr;
 WGPUBuffer g_query_resolve = nullptr, g_query_read = nullptr;
 bool g_query_pending = false, g_query_ready = false;
@@ -918,13 +922,7 @@ bool cache_insert(std::uint64_t key, const std::uint8_t *bytes, std::size_t n, s
         g_cache_ring.pop_front();
         return true;
     };
-    if (g_cache_head + words > kCacheWords) {
-        while (!g_cache_ring.empty() && g_cache_ring.front().offset >= g_cache_head)
-            if (!evict_front()) return false;
-        g_cache_head = 0;
-    }
-    while (!g_cache_ring.empty() && g_cache_ring.front().offset < g_cache_head + words)
-        if (!evict_front()) return false;
+    if (!reserve_upload(g_cache_ring, g_cache_head, words, kCacheWords, evict_front)) return false;
     offset = g_cache_head;
     std::uint32_t *to = g_cache_copy.data() + offset;
     to[words - 1] = 0;
@@ -3984,10 +3982,18 @@ static bool open_backend([[maybe_unused]] std::uint32_t backends, const char *na
     }
     bool selected_dx12 = false;
     g_vendor_id = 0;
+#ifdef _WIN32
+    g_limit_readback = false;
+#endif
     WGPUAdapterInfo info = WGPU_ADAPTER_INFO_INIT;
     if (wgpuAdapterGetInfo(adapter, &info) == WGPUStatus_Success) {
         selected_dx12 = info.backendType == WGPUBackendType_D3D12;
         g_vendor_id = info.vendorID;
+#ifdef _WIN32
+        g_limit_readback = (selected_dx12 || info.backendType == WGPUBackendType_Vulkan) &&
+                           info.vendorID == 0x8086 && info.adapterType == WGPUAdapterType_IntegratedGPU &&
+                           os::env("PS2_GPU_LIMIT_READBACK") != "0";
+#endif
         const char *api = info.backendType == WGPUBackendType_Vulkan ? "Vulkan" : info.backendType == WGPUBackendType_D3D12 ? "Direct3D 12" : info.backendType == WGPUBackendType_Metal ? "Metal" : "other";
         const bool software = info.adapterType == WGPUAdapterType_CPU;
         if (software && !software_ok)
@@ -5689,20 +5695,51 @@ struct Copy {
     std::uint64_t size = 0, order = 0;
     std::uint32_t width = 0, height = 0;
     bool busy = false, ready = false;
+#ifdef _WIN32
+    WGPUSubmissionIndex submitted = 0;
+#endif
 };
 Copy g_copies[3];
 std::uint64_t g_copy_order = 0;
 
 bool display_async(const DisplaySource &src, std::vector<std::uint32_t> &rgba, std::uint32_t &width, std::uint32_t &height) {
     post::drain();
+#ifdef _WIN32
+    if (g_dx12_compiler && g_vendor_id == 0x10de) {
+        static const bool bound = os::env("PS2_GPU_LIMIT_READBACK") != "0";
+        g_limit_readback = bound && g_scale >= 3;
+    }
+#endif
 #ifdef __EMSCRIPTEN__
     wgpuInstanceProcessEvents(g_instance);
 #else
     wgpuDevicePoll(g_device, false, nullptr);
+#ifdef _WIN32
+    if (g_limit_readback) {
+        // Full SDL ring: wait for the oldest copy, never the entire device.
+        Copy *oldest = nullptr;
+        for (Copy &c : g_copies) {
+            if (c.ready || !c.busy) {
+                oldest = nullptr;
+                break;
+            }
+            if (!oldest || c.order < oldest->order) oldest = &c;
+        }
+        if (oldest) wgpuDevicePoll(g_device, true, &oldest->submitted);
+    }
+#endif
 #endif
     Copy *newest = nullptr;
     for (Copy &c : g_copies)
         if (c.ready && (!newest || c.order > newest->order)) newest = &c;
+    const auto draw_picture = [&]() {
+        flush_all();
+        const std::uint32_t param = display_params(src, 0);
+        push_display(src, 0, param);
+        submit();
+    };
+    const bool overlap = newest && g_scale >= 3 && post::enabled();
+    if (overlap) draw_picture();
     if (newest) {
         const std::uint64_t bytes = static_cast<std::uint64_t>(newest->width) * newest->height * 4;
         const void *mapped = wgpuBufferGetConstMappedRange(newest->buffer, 0, bytes);
@@ -5712,6 +5749,8 @@ bool display_async(const DisplaySource &src, std::vector<std::uint32_t> &rgba, s
             width = newest->width;
             height = newest->height;
         }
+        // A worker-side poll can mark another copy ready.
+        if (overlap) post::drain();
         for (Copy &c : g_copies)
             if (c.ready && c.order <= newest->order) {
                 wgpuBufferUnmap(c.buffer);
@@ -5729,14 +5768,19 @@ bool display_async(const DisplaySource &src, std::vector<std::uint32_t> &rgba, s
             slot->size = bytes;
             slot->buffer = make_buffer(bytes, WGPUBufferUsage_MapRead | WGPUBufferUsage_CopyDst);
         }
-        flush_all();
-        const std::uint32_t param = display_params(src, 0);
-        push_display(src, 0, param);
-        submit();
+        if (!overlap) {
+            draw_picture();
+            // The display pass must reach the queue before the copy.
+            post::drain();
+        }
         WGPUCommandEncoder enc = wgpuDeviceCreateCommandEncoder(g_device, nullptr);
         wgpuCommandEncoderCopyBufferToBuffer(enc, g_scratch, 0, slot->buffer, 0, bytes);
         WGPUCommandBuffer cmd = wgpuCommandEncoderFinish(enc, nullptr);
+#ifdef _WIN32
+        slot->submitted = wgpuQueueSubmitForIndex(g_queue, 1, &cmd);
+#else
         wgpuQueueSubmit(g_queue, 1, &cmd);
+#endif
         wgpuCommandBufferRelease(cmd);
         wgpuCommandEncoderRelease(enc);
         slot->busy = true;

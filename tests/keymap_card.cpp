@@ -62,5 +62,12 @@ int main() {
     keymap::restore_default_inputs(loaded, changed);
     check(loaded.pad[keymap::Cross] == SDL_CONTROLLER_BUTTON_A && loaded.pad[keymap::Square] == SDL_CONTROLLER_BUTTON_X,
           "reset restores default pad buttons");
+    problems.clear();
+    text = keymap::with_headroom(keymap::with_headroom(text, 3), 9);
+    keymap::parse(text, loaded, problems);
+    check(problems.empty() && loaded.headroom_db == 9 && !has(text, "mix_headroom_db = 3") && has(text, "# user note"),
+          "headroom change replaces the old value without altering user notes");
+    keymap::parse("mix_headroom_db = -3\nmix_headroom_db = 13\n", loaded, problems);
+    check(problems.size() == 2 && loaded.headroom_db == 9, "invalid headroom cannot boost or replace the last valid value");
     return failures ? 1 : 0;
 }

@@ -5,6 +5,7 @@
 #include "kernel.hpp"
 #include "../load_stats.hpp"
 #include "ps2/os.hpp"
+#include "ps2/mix_headroom.hpp"
 
 #include "ps2/state.hpp"
 
@@ -623,6 +624,35 @@ void tick() {
     std::int32_t sum[2][kBatch][2] = {}, wet[2][kBatch][2] = {}, echo[2][kBatch][2] = {};
     std::int16_t rings[2][8][kBatch] = {};
     static std::int32_t last_echo[2][2] = {};
+    // Optional 100 ms dry-mix windows. Read the actual contribution after
+    // routing, pitch, ADSR and volume without changing any mixer state.
+    static const bool trace_voices = os::env("PS2_VOICE_TRACE") == "1";
+    static unsigned batches = 0, window = 0;
+    struct VoiceSample { int peak; unsigned active, starts, last_ssa, pitch; };
+    static VoiceSample levels[2][24] = {};
+    // Optional dry bus, e.g. PS2_VOICE_BUS=0:0-11. Check both channels
+    // after summation. A loud neighbouring voice can mask a bank dropout.
+    struct Bus {
+        int core = -1, first = 0, last = 0;
+        unsigned quiet = 0, longest = 0;
+        unsigned active = 0, gain = 0, pitched = 0;
+        int peak[2] = {};
+    };
+    static Bus bus = [] {
+        Bus b;
+        const std::string value(os::env("PS2_VOICE_BUS"));
+        char extra;
+        if (std::sscanf(value.c_str(), "%1d:%2d-%2d%c", &b.core, &b.first, &b.last, &extra) != 3 ||
+            b.core < 0 || b.core > 1 || b.first < 0 || b.last < b.first || b.last >= 24) b.core = -1;
+        return b;
+    }();
+    // Count batches rather than voices. A newly keyed sample may be
+    // running at zero register volume during a bank change. Sweeps are
+    // potentially audible, even if the current sweep level is zero.
+    bool running = false, gain = false, pitched = false;
+    std::int32_t bank[kBatch][2];
+    if (trace_voices && bus.core >= 0) std::memset(bank, 0, sizeof bank);
+
     static const bool count = std::getenv("PS2_SPU2_COUNT") != nullptr;
     static std::uint64_t ticks = 0, active = 0, phases[5] = {};
     for (int c = 0; c < 2; ++c) {
@@ -638,8 +668,32 @@ void tick() {
                 ++active;
                 ++phases[v.phase];
             }
+            std::int32_t previous[kBatch][2];
+            if (trace_voices && active_voice) {
+                std::memcpy(previous, sum[c], sizeof previous);
+                auto &level = levels[c][i];
+                if (bus.core == c && i >= bus.first && i <= bus.last) {
+                    running = true;
+                    gain |= (v.voll | v.volr) != 0;
+                    pitched |= v.pitch != 0;
+                }
+                ++level.active;
+                level.starts += v.key_on;
+                level.last_ssa = v.ssa;
+                level.pitch = v.pitch;
+            }
             render_voice(v, static_cast<unsigned>(i), route, sum[c], wet[c], i == 1 ? rings[c][2] : i == 3 ? rings[c][3] : nullptr,
                          (non >> i) & 1u ? noise : nullptr);
+            if (trace_voices && active_voice) {
+                auto &peak = levels[c][i].peak;
+                if (bus.core == c && i >= bus.first && i <= bus.last)
+                    for (unsigned n = 0; n < kBatch; ++n)
+                        for (int ch = 0; ch < 2; ++ch)
+                            bank[n][ch] += sum[c][n][ch] - previous[n][ch];
+                for (unsigned n = 0; n < kBatch; ++n)
+                    for (int ch = 0; ch < 2; ++ch)
+                        peak = std::max(peak, std::abs(sum[c][n][ch] - previous[n][ch]));
+            }
         }
         for (unsigned n = 0; n < kBatch; ++n) {
             rings[c][4][n] = clamp16(sum[c][n][0]);
@@ -659,11 +713,14 @@ void tick() {
         }
     }
     std::int32_t peak_pre[2] = {}, peak_out = 0;  // for the problem report: the loudest sample before and after the master volume
+    static ps2::mix::Gain envelope;
+    envelope.begin(ps2::mix::headroom_db.load(std::memory_order_relaxed));
     for (unsigned n = 0; n < kBatch; ++n) {
         std::int32_t mix[2] = {};
         for (int c = 0; c < 2; ++c) {
             peak_pre[c] = std::max({peak_pre[c], std::abs(sum[c][n][0]), std::abs(sum[c][n][1])});
-            const std::int32_t l = sum[c][n][0] * master(g_cores[c].mvol[0]) >> 15, r = sum[c][n][1] * master(g_cores[c].mvol[1]) >> 15;
+            const auto l = ps2::mix::master_sample(sum[c][n][0], master(g_cores[c].mvol[0]));
+            const auto r = ps2::mix::master_sample(sum[c][n][1], master(g_cores[c].mvol[1]));
             if (!c) {
                 rings[1][0][n] = clamp16(l);
                 rings[1][1][n] = clamp16(r);
@@ -671,9 +728,47 @@ void tick() {
             mix[0] += l;
             mix[1] += r;
         }
-        out[n * 2] = clamp16(mix[0]);
-        out[n * 2 + 1] = clamp16(mix[1]);
+        const int gain = envelope.advance();
+        out[n * 2] = clamp16(ps2::mix::attenuate(mix[0], gain));
+        out[n * 2 + 1] = clamp16(ps2::mix::attenuate(mix[1], gain));
         peak_out = std::max({peak_out, std::abs(static_cast<std::int32_t>(out[n * 2])), std::abs(static_cast<std::int32_t>(out[n * 2 + 1]))});
+    }
+    if (trace_voices && bus.core >= 0) {
+        bus.active += running * kBatch;
+        bus.gain += gain * kBatch;
+        bus.pitched += pitched * kBatch;
+        for (unsigned n = 0; n < kBatch; ++n) {
+            const int l = std::abs(bank[n][0]), r = std::abs(bank[n][1]);
+            bus.peak[0] = std::max(bus.peak[0], l);
+            bus.peak[1] = std::max(bus.peak[1], r);
+            bus.quiet = std::max(l, r) < 128 ? bus.quiet + 1 : 0;
+            bus.longest = std::max(bus.longest, bus.quiet);
+        }
+    }
+    if (trace_voices && ++batches == 4800 / kBatch) {
+        ++window;
+        if (bus.core >= 0) {
+            std::fprintf(stderr, "[bus] %u %d:%d-%d %d %d %u\n", window, bus.core, bus.first,
+                         bus.last, bus.peak[0], bus.peak[1], bus.longest);
+            std::fprintf(stderr, "[bus-state] %u %d:%d-%d %u %u %u\n", window, bus.core, bus.first,
+                         bus.last, bus.active, bus.gain, bus.pitched);
+            bus.active = bus.gain = bus.pitched = 0;
+            bus.peak[0] = bus.peak[1] = 0;
+            bus.longest = 0;  // keep quiet across window boundaries
+        }
+        char line[3072];
+        int used = std::snprintf(line, sizeof line, "[voice] %u", window);
+        for (int c = 0; c < 2; ++c) {
+            for (int i = 0; i < 24; ++i) {
+                auto &x = levels[c][i];
+                if (x.active && used > 0 && static_cast<unsigned>(used) + 60 < sizeof line)
+                    used += std::snprintf(line + used, sizeof line - used, " %d.%d:%05X,%u,%u,%u,%d", c, i, x.last_ssa, x.pitch, x.active, x.starts, x.peak);
+                x = {};
+            }
+        }
+        // One write keeps messages from other threads out of a window.
+        std::fprintf(stderr, "%s\n", line);
+        batches = 0;
     }
     note_batch(peak_pre, peak_out);
     write_rings(0, rings[0]);

@@ -6,6 +6,7 @@
 #include <cstring>
 #include <cstdio>
 #include <cstdlib>
+#include <new>
 #include <chrono>
 #include <ctime>
 
@@ -113,7 +114,32 @@ void post(Type type, std::uint32_t arg0, std::uint32_t arg1, const void *data, s
 
 void Ring::start(std::size_t capacity) {
     while (capacity & (capacity - 1)) capacity &= capacity - 1;   // a power of two (8 MiB for the drawing thread, 32 MiB for the vector-unit thread), so a position is a mask away
-    buffer_ = std::make_unique<std::uint8_t[]>(capacity);
+    // Keep the ring inactive until allocation succeeds. Messages larger
+    // than a quarter of the reduced ring already travel via post_spilled.
+    const auto requested = capacity;
+    for (unsigned attempt = 1; ; ++attempt) {
+        buffer_.reset(new (std::nothrow) std::uint8_t[capacity]());
+        if (buffer_) break;
+        std::fprintf(stderr, "[queue] Could not allocate %zu bytes for the command ring (attempt %u/4)\n", capacity, attempt);
+#ifdef _WIN32
+        MEMORYSTATUSEX memory{};
+        memory.dwLength = sizeof(memory);
+        if (GlobalMemoryStatusEx(&memory))
+            std::fprintf(stderr, "[queue] Available physical %llu MiB, available commit %llu MiB\n",
+                         memory.ullAvailPhys >> 20, memory.ullAvailPageFile >> 20);
+#endif
+        if (attempt == 4) {
+            std::fprintf(stderr, "[queue] Startup failed. Free some memory and restart the game.\n");
+            std::fflush(stderr);
+            std::_Exit(EXIT_FAILURE);
+        }
+        if (capacity > (4u << 20)) capacity /= 2;
+#ifdef _WIN32
+        Sleep(25u << (attempt - 1));
+#endif
+    }
+    if (capacity != requested)
+        std::fprintf(stderr, "[queue] Reduced command ring from %zu to %zu bytes\n", requested, capacity);
     capacity_ = capacity;
     mask_ = capacity - 1;
     spill_above_ = capacity / 4;

@@ -94,6 +94,9 @@ while you play.
   To edit by hand, use SDL button names, e.g. `pad_cross = x` and
   `pad_square = a`. Use `none` to remove a digital binding. Return to the
   window to reload. Analog triggers still follow the selected layout.
+- F10 → General → Audio headroom reduces loud peaks before clipping.
+  Start at 3 dB if loud sounds distort. The default is 0 dB. The setting
+  takes effect immediately and is saved as `mix_headroom_db` in `keys.ini`.
 - F1 quick menu, F3 performance, F5/F8 quick save/load, F10 graphics, F11
   fullscreen. F2 cycles picture styles. On a controller hold Select and press
   L3 to open graphics; use the shoulder buttons for tabs and the D-pad to
@@ -190,6 +193,9 @@ nemesis2000's PCSX2 patches; continuous US projection adapted from the PAL
 approach. PAL progressive video is adapted from PeterDelta's conditional
 480p patch. Pressure, input recording, background card writes and SDL wheel
 calibration (patch `9cb8f04`) adapted from PipeKnight's Sega Rally 2006 backend.
+The same backend supplied USB feedback, queue recovery, readback ordering,
+sound pacing, mixer headroom, frame timer and log shutdown fixes. Their
+regressions include fixtures from PipeKnight's shared PS2 QA suite.
 See [MIT license](LICENSE) and [IPU notice](runtime/src/ipu/NOTICE).
 Third-party libraries retain their own licenses. Unofficial project, unaffiliated
 with Capcom or Sony.

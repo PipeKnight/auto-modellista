@@ -105,8 +105,13 @@ std::size_t Stretcher::pull(std::int16_t *out, std::size_t frames, double tempo)
 bool Stretcher::step(double tempo) {
     const std::int64_t head = static_cast<std::int64_t>(this->head());
     const std::int64_t nom = static_cast<std::int64_t>(std::floor(nom_));
-    const std::int64_t lo = std::max<std::int64_t>(0, nom - kSeek), hi = nom + kSeek;
-    if (hi + kHop > head || cont_ + kHop > head) return false;
+    // Keep a full hop after each candidate for the next crossfade. Near
+    // starvation, search the available part of the window while the producer
+    // catches up. The nominal position and the oldest retained sample still
+    // bound the search, even if the device continues after the game stops.
+    const std::int64_t lo = std::max<std::int64_t>(0, nom - kSeek);
+    const std::int64_t hi = std::min(nom + kSeek, head - 2 * kHop);
+    if (hi < lo || cont_ + kHop > head) return false;
 
     // mono sums: the candidate region [lo, hi + kHop) and the reference [cont_, cont_ + kHop)
     const std::int64_t span = hi + kHop - lo;
@@ -213,7 +218,7 @@ namespace ps2sound {
 
 namespace {
 
-constexpr double kTrimSeconds = 0.3;   // a level that is off is brought back over this long
+constexpr double kTrimSeconds = 0.9;   // correct the queue gradually across frame-sized bursts
 constexpr double kLevelTau = 0.12;     // smoothing of the level the controller looks at (it climbs and falls by 13 ms with every burst)
 constexpr double kFloorMs = Stretcher::lookahead() * 1000.0 / kRate + 4.0;  // below this waiting a step may not be possible
 constexpr double kHealthy = 0.98;      // a game that makes this much sound per second of running time needs no stretching
@@ -302,8 +307,17 @@ double SoundPipe::choose_tempo(double now, double waiting_ms) {
     if (last >= 0.0 && now - last > kHeld) return 1.0;  // the game is held (a window dragged, a message box): what is left plays out at the plain speed
     double s = 1.0;
     if (rate < kHealthy) s = rate + (level_ms_ - config_.target_ms) / 1000.0 / kTrimSeconds;
-    // do not plan to use more than what is waiting lasts for until the longest recent frame is done
-    if (gap > 0.0) s = std::min(s, std::max(0.0, waiting_ms - kFloorMs) / 1000.0 / gap);
+    // A blocked frame is invisible to frame_gap_ until the producer returns.
+    // Allow the observed frame interval plus 2 ms of jitter. A steady 40 FPS
+    // producer is on time at 25 ms. Never wait beyond two PAL frames.
+    const double overdue = std::clamp(gap + 0.002, 0.022, 0.040);
+    if (last >= 0.0 && now - last > overdue && waiting_ms < config_.pace_ms) {
+        const double usable = std::max(0.0, waiting_ms - kFloorMs);
+        s = std::min(s, usable / 100.0);
+    }
+    // Limit the historical reserve to two PAL frames. Retaining a single
+    // long pause for the entire history window builds up audible latency.
+    if (gap > 0.0) s = std::min(s, std::max(0.0, waiting_ms - kFloorMs) / 1000.0 / std::min(gap, 0.040));
     s = std::max(s_min, std::min(1.0, s));
     if (!stretcher_.stretching() && s > kEnter) s = 1.0;
     return s;
@@ -328,6 +342,23 @@ void SoundPipe::render(std::int16_t *out, std::size_t frames, double now, void (
             fade_in_ = true;
         }
     }
+    if (menu_hold_.load(std::memory_order_acquire)) {
+        // Preserve the queue, playback position and genuine starvation counters.
+        // Leave the device and UI tones running and keep the heard tap in time.
+        std::fill_n(out, frames * 2, std::int16_t{0});
+        if (last_live_) {
+            const auto count = std::min(frames, kFade);
+            for (std::size_t i = 0; i < count; ++i)
+                for (int ch = 0; ch < 2; ++ch)
+                    out[2 * i + ch] = static_cast<std::int16_t>(last_[ch] * (1.0 - (i + 1.0) / count));
+            last_live_ = false;
+        }
+        if (playing_) fade_in_ = true;
+        last_render_ = now;
+        if (overlay) overlay(out, frames);
+        if (playing_) heard_tap.add(out, frames);
+        return;
+    }
     const double waiting_ms = stretcher_.waiting() / (kRate / 1000.0);
     const double dt = last_render_ >= 0.0 ? std::max(0.0, now - last_render_) : 0.0;
     last_render_ = now;
@@ -339,7 +370,12 @@ void SoundPipe::render(std::int16_t *out, std::size_t frames, double now, void (
     if (!config_.stretch) {
         made = stretcher_.pull(out, frames, 1.0);
     } else {
-        if (starved_ && waiting_ms >= config_.restart_ms) {
+        // The first window upload may still be blocking the producer after
+        // three frames. Prime to the normal pacing limit once, then use the
+        // shorter refill target after underruns. Never raise the pace limit.
+        const double ready_ms = playing_ ? config_.restart_ms
+                                         : std::max(config_.restart_ms, std::min(config_.pace_ms, 80.0));
+        if (starved_ && waiting_ms >= ready_ms) {
             starved_ = false;
             if (playing_) fade_in_ = true;
         }
@@ -374,11 +410,12 @@ void SoundPipe::render(std::int16_t *out, std::size_t frames, double now, void (
             for (std::size_t i = 0; i < std::min(frames, kFade); ++i)
                 for (int ch = 0; ch < 2; ++ch) out[i * 2 + ch] = static_cast<std::int16_t>(std::lrintf(static_cast<float>(last_[ch]) * (1.0f - (static_cast<float>(i) + 1.0f) / kFade)));
         }
-        last_live_ = made == frames;  // a fade (above) already brought the sound to zero when it ended inside this block
-        if (made > 0) {
-            last_[0] = out[(made - 1) * 2];
-            last_[1] = out[(made - 1) * 2 + 1];
-        }
+    }
+    // Both playback modes need the last stereo sample to fade into a hold.
+    last_live_ = made && made == frames;
+    if (last_live_) {
+        last_[0] = out[(made - 1) * 2];
+        last_[1] = out[(made - 1) * 2 + 1];
     }
     // "ran dry": a piece of sound that ended because there was no more (inside this block, or exactly at the end of the one before)
     std::uint64_t dry = 0;

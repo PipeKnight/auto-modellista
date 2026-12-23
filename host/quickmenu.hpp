@@ -14,7 +14,7 @@ namespace quickmenu {
 
 enum class Command {
     none, resume, save, load, look, scale, sharp_2d, fullscreen, keys, quit,
-    aspect, vsync, performance_overlay, restore_defaults,
+    aspect, vsync, performance_overlay, restore_defaults, headroom,
     image_filter, sharpening, reset_image,
     crt_profile, crt_scanline, crt_mask, crt_curvature, crt_brightness, crt_sharpness, reset_crt,
     hud_mode, hud_margin, reset_hud,
@@ -28,6 +28,7 @@ struct Values {
     std::string look;       // "Sharp + smooth edges"
     int scale_now = 1;      // the inner resolution the game runs at
     int scale_next = 1;     // the one written in keys.ini for the next start
+    int headroom_db = 0;
     bool scale_locked = false;  // PS2_SCALE is set: keys.ini does not count
     int sharp_now = 1, sharp_next = 1;  // the 2D art filter (0 soft, 1 sharp, 2 sharpest): this run's, and keys.ini's for the next start
     bool sharp_locked = false;  // PS2_SHARP_2D is set

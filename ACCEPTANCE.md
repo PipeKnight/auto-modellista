@@ -83,8 +83,8 @@ See [validation](VALIDATION.md) for the private US disc route and
   - [ ] Trace actual USB requests on both discs. Separate initialization from race output.
   - [ ] Physical steering base, force response and safe stop.
 - [ ] 15. Audit sibling fixes against this backend, including GPU queue, texture cache, reads, sprite batching, vector/field accuracy, audio startup, pause, frame timer, log shutdown and diagnostics. Reproduce relevant defects before porting fixes.
-  - [ ] Queue allocation failure, wrap and spill; upload cache adjacency, in-flight overlap and wrap.
-  - [ ] Audio startup, frame gaps, cadence, menu hold and drain.
+  - [x] Queue allocation failure, wrap and spill; upload cache adjacency, in-flight overlap and wrap.
+  - [x] Audio startup, frame gaps, cadence, menu hold and drain.
   - [ ] GS reads, sprite batching, readback and presentation; compare race captures and guest state.
   - [ ] VU0, VIF, field accuracy and sound mixing; check compatibility with existing states.
   - [ ] Frame timer, shutdown, timing counters and diagnostic capture.
@@ -165,3 +165,8 @@ See [validation](VALIDATION.md) for the private US disc route and
 - 2026-12-23 — 14: Linux US `usb-s12bdkg2`, 7/7 CTest. Blocked the startup sweep; found 60 non-idle signed commands at speed before the scripted turns. Idle +1 reproduced a continuously refreshed effect in mock check 8. After filtering ±1 at the motor, 49/49 passed.
 - 2026-12-23 — 15 baseline `0ccf00b`: a failed queue allocation escaped on attempt one and the second adjacent GPU cache entry forced submission. The 5.4 s menu test consumed 254,880 frames of silence in each mode. Shared virtual cadence and stall suites reported 22 and 85 failures respectively.
 - 2026-12-23 — 12: Linux US `live-restore-v7ohzoe6` passed on the same recorded state as the failed Windows control. After F8 at +56 restored +22, throttle dropped from 127 at +23 to zero at +34, without another Cross press.
+- 2026-12-23 — 12–14: [CI 0ccf00b](https://github.com/PipeKnight/auto-modellista/actions/runs/51218847268) passed 31/31 on Windows, 30/30 on Linux and macOS arm64, including a second run from the app. Hardware force remains unverified.
+- 2026-12-23 — 15: Windows queue retry passed three failures, exhausted on the fourth. Corrected cache accepted 16 adjacent entries, protected in-flight data, passed wrap and 50,000 randomized insertions. Linux queue stress passed 5,000,000 messages with zero errors or lost wakeups. Menu hold now produces zero silent frames and underruns. Cadence and stall suites passed on Windows and Linux.
+- 2026-12-23 — 15: closing a duplicated log writer timed out at 8 s before the fix. Afterward the complete 262,841 bytes including a partial final line matched stderr. The optional Windows frame timer passed all seven simulated paths; paired timings were mixed, so it remains opt-in.
+- 2026-12-23 — 15: repeated GS color reads returned 31/31/31 instead of 31/7d/c3 on Linux. A delayed Windows submit worker raced the display copy in 12/32 cases before the fix, 0/32 afterward. SPU2 master multiplication produced −61,075 rather than +69,997 for a loud input of 70,000. Regression tests and private race comparisons in progress.
+- 2026-12-23 — 15: Linux `av-second` passed 14/14 plus VIF, VU, SPU2 and decode-cache checks. Current GS reads returned 31/7d/c3; forcing the former cache reproduced the stale bytes. F8 released throttle at +34. Windows virtual shutdown exposed an abrupt step to zero without stretching. Retaining the last stereo pair fixed the fade in both modes. Initial playback passed 80 queue/mode combinations, with the original stall counter still active during play.

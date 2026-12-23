@@ -9,6 +9,7 @@
 #define SDL_MAIN_HANDLED
 #include "iop/sio2.hpp"
 #include "ps2/am_pedals.hpp"
+#include "ps2/mix_headroom.hpp"
 #include "ps2/system.hpp"
 #include "window.hpp"
 #include "keymap.hpp"
@@ -341,6 +342,8 @@ void wheel_controls() {
 }
 
 void graphics_controls() {
+    const auto file = std::filesystem::current_path() / ("av-test-" + std::to_string(SDL_GetPerformanceCounter()) + ".ini");
+    load_input_file(ps2::os::utf8(file));
     const auto key = [](SDL_Scancode code) {
         SDL_Event e{};
         e.type = SDL_KEYDOWN;
@@ -405,6 +408,19 @@ void graphics_controls() {
     key(SDL_SCANCODE_F3);
     check(enhanced::load() && !s.performance_overlay && s.crt_profile == 0 && s.image_filter == 0 && s.look == 0,
           "CRT reset, image reset and overlay off persisted independently");
+    key(SDL_SCANCODE_F10);
+    tap(SDL_CONTROLLER_BUTTON_LEFTSHOULDER);
+    tap(down);
+    for (int db : {3, 6, 9, 12, 0}) {
+        tap(right);
+        check(ps2::mix::headroom_db.load() == db, "live audio headroom %d dB", db);
+    }
+    tap(SDL_CONTROLLER_BUTTON_DPAD_LEFT);
+    key(SDL_SCANCODE_F10);
+    ps2::mix::headroom_db.store(0);
+    load_input_file(ps2::os::utf8(file));
+    check(ps2::mix::headroom_db.load() == 12, "headroom wraps backwards and survives reload");
+    std::filesystem::remove(file);
 }
 
 struct Expect {

@@ -161,6 +161,10 @@ std::string with_look(const std::string &file_text, int look) { return with_line
 
 std::string with_scale(const std::string &file_text, int scale) { return with_line(file_text, "scale", "scale = " + std::to_string(scale)); }
 
+std::string with_headroom(const std::string &text, int db) {
+    return with_line(text, "mixheadroomdb", "mix_headroom_db = " + std::to_string(db));
+}
+
 const char *sharp_2d_word(int sharp) {
     static const char *const kWords[] = {"soft", "sharp", "sharpest"};
     return kWords[sharp >= 0 && sharp <= 2 ? sharp : 1];
@@ -318,6 +322,14 @@ void parse(const std::string &text, Config &config, std::vector<std::string> &pr
             else bad("scale is 1, 2, 3 or 4, ignored");
             continue;
         }
+        if (name == "mixheadroomdb") {
+            int found = -1;
+            for (int db = 0; db <= 12; db += 3)
+                if (value == std::to_string(db)) found = db;
+            if (found < 0) bad("mix_headroom_db expects 0, 3, 6, 9 or 12, ignored");
+            else config.headroom_db = found;
+            continue;
+        }
         if (name == "sharp2d") {
             const std::string v = squash(value);
             int found = -1;
@@ -429,6 +441,8 @@ std::string default_file_text() {
         "\n# The inner resolution: 1, 2, 3 or 4 times the console's (sharper, and more work for the graphics chip). Used when the game\n"
         "# starts; the quick menu (F1) writes it here. The environment variable PS2_SCALE, when it is set, wins over this line.\n"
         "# scale = 1\n"
+        "# Reduce loud peaks before clipping (0, 3, 6, 9 or 12 dB).\n"
+        "# mix_headroom_db = 0\n"
         "\n# Text, icons and menus drawn at the console's own size, when the inner resolution is above 1: soft (plain bilinear, as\n"
         "# before), sharp (the default: each texel keeps its colour, its edges stay smooth) or sharpest. Used when the game starts;\n"
         "# the quick menu (F1) writes it here. PS2_SHARP_2D (0, 1, 2), when it is set, wins over this line.\n"

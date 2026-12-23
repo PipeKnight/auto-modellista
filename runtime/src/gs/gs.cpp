@@ -1599,7 +1599,13 @@ void read_image(std::uint8_t *data, std::uint32_t qwords) {
     // the ceiling go missing while the camera moves).
     const std::uint32_t spsm = static_cast<std::uint32_t>(key.buf >> 24) & 0x3Fu;
     const bool depth = spsm == PSMZ32 || spsm == PSMZ24 || spsm == PSMZ16 || spsm == PSMZ16S;
-    if (!depth) {
+    // The guest can replace and read the same rectangle twice before the
+    // next VBlank. A recent download is not proof the bytes are current.
+    static const bool allow_delayed_color = [] {
+        const char *exact = std::getenv("PS2_EXACT_GS_READS");
+        return exact && std::strcmp(exact, "0") == 0;
+    }();
+    if (!depth && allow_delayed_color) {
         std::lock_guard lock(g_cache_mutex);
         const auto it = std::find_if(g_download_cache.begin(), g_download_cache.end(), [&](const CachedDownload &c) { return c.key == key; });
         if (it != g_download_cache.end() && it->data.size() == bytes && frames_run() - it->frame <= kCacheFrames) {
@@ -1614,7 +1620,7 @@ void read_image(std::uint8_t *data, std::uint32_t qwords) {
     const std::uintptr_t target = reinterpret_cast<std::uintptr_t>(data);
     queue::post(queue::kDownload, qwords, 0, &target, sizeof target);
     while (g_downloads.load() == seen) queue::wait(g_downloads, seen);
-    remember(key, data, bytes);
+    if (!depth && allow_delayed_color) remember(key, data, bytes);
 }
 
 void note_transfer(std::uint32_t reg, std::uint64_t value) {

@@ -9,6 +9,7 @@
 #include "ps2/system.hpp"
 #include "ps2/ee_live.hpp"
 #include "ps2/vu_live.hpp"
+#include "ps2/mix_headroom.hpp"
 
 #ifdef _WIN32
 #define NOMINMAX
@@ -95,6 +96,7 @@ SDL_MetalView g_metal_view = nullptr;
 SDL_Renderer *g_renderer = nullptr;
 SDL_Texture *g_texture = nullptr;
 SDL_AudioDeviceID g_audio = 0;
+ps2sound::PlaybackGate g_audio_start;
 ps2sound::SoundPipe *g_pipe = nullptr;  // the game's sound: pushed by the emulation thread, played (and stretched) by the device thread, host/stretch.hpp
 // the keyboard drives the first controller port along with the first game controller, a second one is player 2
 SDL_GameController *g_pads[2] = {};
@@ -589,6 +591,7 @@ void load_keys() {
     if (have) keymap::parse(text, config, problems);
     for (const std::string &p : problems) std::fprintf(stderr, "[keys] %s, %s\n", g_keys_path.c_str(), p.c_str());
     g_keys = config;
+    ps2::mix::headroom_db.store(config.headroom_db, std::memory_order_relaxed);
     if (!g_look_forced) g_look = std::clamp(enhanced::settings().look, 0, keymap::kLookCount - 1);
     g_keys.look = g_look;
     ps2::set_video_options(static_cast<std::uint32_t>(g_look));
@@ -1016,6 +1019,7 @@ void menu_paint(bool show_again = true) {
     v.look = keymap::look_name(g_look);
     v.scale_now = g_scale_now;
     v.scale_next = g_scale_next;
+    v.headroom_db = g_keys.headroom_db;
     v.scale_locked = g_scale_locked;
     v.sharp_now = g_sharp_now;
     v.sharp_next = g_sharp_next;
@@ -1287,6 +1291,11 @@ void menu_command(quickmenu::Command c, int step) {
         set_notice("Resolution " + std::to_string(g_scale_next) + "x" + (g_scale_next == g_scale_now ? "" : ": used when the game starts the next time"));
         std::fprintf(stderr, "[menu] resolution %dx for the next start (this run: %dx)\n", g_scale_next, g_scale_now);
         break;
+    case Command::headroom:
+        g_keys.headroom_db = (g_keys.headroom_db + step * 3 + 15) % 15;
+        ps2::mix::headroom_db.store(g_keys.headroom_db, std::memory_order_relaxed);
+        rewrite_keys_file([](const std::string &t) { return keymap::with_headroom(t, g_keys.headroom_db); }, "audio headroom");
+        break;
     case Command::sharp_2d:
         if (g_sharp_locked) {
             set_notice("Text and menus are set by PS2_SHARP_2D; remove it to choose here");
@@ -1397,6 +1406,9 @@ void menu_command(quickmenu::Command c, int step) {
     }
     case Command::restore_defaults: {
         enhanced::restore_defaults();
+        g_keys.headroom_db = 0;
+        ps2::mix::headroom_db.store(0, std::memory_order_relaxed);
+        rewrite_keys_file([](const std::string &t) { return keymap::with_headroom(t, 0); }, "audio headroom");
         enhanced::save();
         const enhanced::Settings &s = enhanced::settings();
         if (!ps2::g_options.aspect_forced) {
@@ -1778,20 +1790,65 @@ bool audio_paced() {
 
 constexpr double kSteerMs = 90.0;  // the sound the clock-paced game keeps waiting for the device: enough that a device taking large blocks does not dip it under the stretcher's gap guard (~45 ms with a 20 ms frame), which would stretch the sound for no reason
 
-// Waits until the performance counter reaches `target`: sleeps while more than 2 ms are left, then spins, for a frame edge within
-// a few microseconds (SDL_Delay alone wakes up to a millisecond late, which is the unevenness this is meant to remove).
+#if defined(_WIN32) && defined(CREATE_WAITABLE_TIMER_HIGH_RESOLUTION)
+// Keep the guest clock and audio correction unchanged. Sleep most of the
+// remaining interval and let the existing loop handle the final fraction.
+static bool wait_for_frame_timer(double left_ms) {
+    if (left_ms < 1.05 || left_ms > 25.0) return false;
+    struct Timer {
+        HANDLE handle = ps2::os::env("PS2_FRAME_TIMER") != "1" ? nullptr :
+            CreateWaitableTimerExW(nullptr, nullptr, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION,
+                                   TIMER_MODIFY_STATE | SYNCHRONIZE);
+        unsigned timeouts = 0;
+        Timer() {
+            if (handle) std::fprintf(stderr, "[window] High resolution frame timer (PS2_FRAME_TIMER=1)\n");
+        }
+        void disable() {
+            if (handle) CloseHandle(handle);
+            handle = nullptr;
+        }
+        ~Timer() { disable(); }
+    };
+    static thread_local Timer timer;
+    if (!timer.handle) return false;
+    LARGE_INTEGER due{};
+    due.QuadPart = -static_cast<LONGLONG>((left_ms - 0.80) * 10000.0);
+    if (!SetWaitableTimer(timer.handle, &due, 0, nullptr, nullptr, FALSE)) {
+        timer.disable();
+        return false;
+    }
+    const DWORD status = WaitForSingleObject(timer.handle, static_cast<DWORD>(left_ms + 2.0));
+    if (status == WAIT_OBJECT_0) {
+        timer.timeouts = 0;
+    } else if (status != WAIT_TIMEOUT || ++timer.timeouts >= 3) {
+        std::fprintf(stderr, "[window] Frame timer unavailable, using SDL waits\n");
+        timer.disable();
+    }
+    // Even on timeout the clock advanced. Recompute the remaining interval.
+    return true;
+}
+#endif
+// Always check the performance counter again. Keep the original coarse
+// sleep and yield loop when no high resolution timer is available.
 void wait_until(std::uint64_t target) {
     const std::uint64_t frequency = SDL_GetPerformanceFrequency();
     for (;;) {
         const std::uint64_t now = SDL_GetPerformanceCounter();
         if (now >= target) return;
         const double left_ms = static_cast<double>(target - now) * 1000.0 / static_cast<double>(frequency);
+#if defined(_WIN32) && defined(CREATE_WAITABLE_TIMER_HIGH_RESOLUTION)
+        if (wait_for_frame_timer(left_ms)) continue;
+#endif
         if (left_ms > 2.0) SDL_Delay(static_cast<Uint32>(left_ms - 1.5));
         else std::this_thread::yield();
     }
 }
 
 void pace() {
+    // The first blocking readback can land after five frames. Keep the first
+    // samples queued until that present returns, then resume normal pacing.
+    // Always release before the queue can reach the clock pacing ceiling.
+    if (g_audio && g_audio_start.remaining && g_audio_start.present(g_pipe->queued_ms())) SDL_PauseAudioDevice(g_audio, 0);
     if (no_limit()) return;
     static bool stuck = false;  // the device took no sound for a second; the clock paces the game until it takes some again
     if (g_audio && !audio_paced() && !stuck) {
@@ -1987,10 +2044,12 @@ void on_vblank() {
     if (g_frame_log.file) g_frame_log.frame(0.0, 0.0, queued_ms());
     if (g_menu.is_open()) {  // the quick menu: this thread is the window's too, so it answers the window while the game waits
         const double since = audio_seconds();
+        if (g_pipe) g_pipe->hold_menu_audio(true);
         while (g_menu.is_open()) {
             poll();
             SDL_Delay(10);
         }
+        if (g_pipe) g_pipe->hold_menu_audio(false);
         if (g_pipe) g_pipe->note_wait(audio_seconds() - since);  // the wait is no slowness of the game: no stretched sound after it
         g_last = 0;
     }
@@ -2000,7 +2059,9 @@ void on_vblank() {
 void hold_for_menu() {
     if (!g_menu_hold.load(std::memory_order_acquire)) return;
     const double since = audio_seconds();
+    if (g_pipe) g_pipe->hold_menu_audio(true);
     while (g_menu_hold.load(std::memory_order_acquire)) std::this_thread::sleep_for(std::chrono::milliseconds(2));
+    if (g_pipe) g_pipe->hold_menu_audio(false);
     if (g_pipe) g_pipe->note_wait(audio_seconds() - since);  // the wait is no slowness of the game: no stretched sound after it
     g_last = 0;
 }
@@ -2132,6 +2193,7 @@ void audio_callback(void *, Uint8 *stream, int length) {
         ps2::crash::enter_thread(ps2::crash::Thread::Sound);
     }
     ps2::crash::test_poll(ps2::crash::Thread::Sound);
+    if (ps2::halted()) g_pipe->drain(static_cast<std::size_t>(length) / 4);
     g_pipe->render(reinterpret_cast<std::int16_t *>(stream), static_cast<std::size_t>(length) / 4, audio_seconds(), mix_beep);
 }
 
@@ -2170,6 +2232,9 @@ void finish_audio() {
         SDL_CloseAudioDevice(g_audio);  // the device thread stops here
         g_audio = 0;
         write_audio_dumps();
+        if (const auto shutdown_frames = g_pipe->shutdown_frames())
+            std::fprintf(stderr, "[audio] %.3f s of device callbacks after the final buffer drained during shutdown\n",
+                         static_cast<double>(shutdown_frames) / 48000.0);
         const ps2sound::PipeStats s = g_pipe->stats();
         const double wall = s.first >= 0.0 ? s.last - s.first : 0.0;
         std::fprintf(stderr, "[audio] the device got %.2f s of sound in %.2f s; the queue ran dry %llu times (about %.2f s of silence in between), %llu samples dropped\n",
@@ -2364,7 +2429,8 @@ bool open_window(bool fullscreen) {
         }
         std::fprintf(stderr, "[audio] %s\n", config.stretch ? "when the game runs slower than real time its sound is played slower, with the same pitch (PS2_AUDIO_STRETCH=0 switches that off)"
                                                           : "stretching is off: the sound is played as it comes, with silence where the game was too slow");
-        SDL_PauseAudioDevice(g_audio, 0);
+        if (g_audio_start.open(config.stretch, audio_paced(), no_limit(), ps2::os::env("PS2_AUDIO_WAIT_VIDEO") != "0"))
+            SDL_PauseAudioDevice(g_audio, 0);
         ps2::set_audio_sink(queue_audio);
     } else {
         std::fprintf(stderr, "[audio] no sound device: %s\n", SDL_GetError());

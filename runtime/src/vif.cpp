@@ -413,6 +413,14 @@ void unpack(int unit, std::uint32_t cmd, const std::uint32_t *data, const Ctx &c
     std::uint32_t cycle = 0;
     std::uint8_t *mem = dry ? g_dry_run : vu_data(unit);
     const std::uint32_t wrap = vu_qwords(unit);
+    // One-row fill consumes no input. Every lane selects ROW; only the
+    // low mask byte applies because the write cycle restarts each row.
+    if (cl == 0 && wl == 1 && (!masked || (u.mask & 255u) == 0x55u)) {
+        for (std::uint32_t n = 0; n < num; ++n)
+            std::memcpy(mem + ((addr + n) & (wrap - 1)) * 16, u.row, 16);
+        u.num = 0;
+        return;
+    }
     if (!masked && !(wl > cl) && !(vn == 3 && vl == 3)) {
         kFastUnpack[u.mode][vl][vn][usn ? 1 : 0](mem, wrap - 1, addr, wl, cl - wl, reinterpret_cast<const std::uint8_t *>(data), num, u.row);
         u.num = 0;

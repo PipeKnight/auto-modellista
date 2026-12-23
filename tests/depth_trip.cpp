@@ -188,7 +188,21 @@ int main(int argc, char **argv) {
             if (gs::render_pending([](const gs::DisplayRegs &) {}, 8.0) == Rendered::idle) gs::queue::render().wait_for_work(4);
         }
     });
-    if (argc > 1 && std::string(argv[1]) == "timing") {
+    bool ok = true;
+    if (argc > 1 && std::string(argv[1]) == "color") {
+        // The guest overwrites and immediately reads the same rectangle.
+        // No VBlank separates the two requests; both must see current VRAM.
+        constexpr unsigned bytes = kWidth * kHeight * 4;
+        for (auto value : {0x31, 0x7d, 0xc3}) {
+            std::memset(ram(kBuffer), value, bytes);
+            load(kBuffer, 0, gs::PSMCT32, 0, 0, kWidth, kHeight);
+            transfer(bitbltbuf(0, kWidth / 64, gs::PSMCT32, 0, 0, 0), 0, 0, kWidth, kHeight, 1);
+            auto *out = ram(0x00300000);
+            gs::read_image(out, bytes / 16);
+            std::printf("GS color read: expected %02x got %02x\n", value, out[0]);
+            if (std::memcmp(out, ram(kBuffer), bytes)) ok = false;
+        }
+    } else if (argc > 1 && std::string(argv[1]) == "timing") {
         const int rounds = argc > 2 ? std::atoi(argv[2]) : 200;
         setup(gs::PSMZ32);
         memory_sum(gs::PSMZ32);
@@ -211,5 +225,5 @@ int main(int argc, char **argv) {
     stop = true;
     gs::queue::render().wake();
     render.join();
-    return 0;
+    return ok ? 0 : 1;
 }

@@ -98,6 +98,21 @@ private:
     std::vector<std::int16_t> data_;
 };
 
+// The emulation thread releases a paused device after the initial pictures,
+// or earlier if the queue approaches the clock pacing limit.
+struct PlaybackGate {
+    unsigned remaining = 0;
+    bool open(bool stretch, bool audio_paced, bool unlimited, bool wait_video) {
+        remaining = stretch && !audio_paced && !unlimited && wait_video ? 6 : 0;
+        return remaining == 0;
+    }
+    bool present(double queued_ms) {
+        if (!remaining || (--remaining && queued_ms < 135.0)) return false;
+        remaining = 0;
+        return true;
+    }
+};
+
 class SoundPipe {
 public:
     explicit SoundPipe(const PipeConfig &config = {});
@@ -114,11 +129,21 @@ public:
     bool full() const { return queued_ms() > pace_limit_ms_; }
     // The tempo now: 1 plays as made, 0.5 twice as slow.
     double tempo() const { return tempo_.load(std::memory_order_relaxed); }
+    // Stop consuming queued samples only while the producer waits for the menu.
+    void hold_menu_audio(bool held) { menu_hold_.store(held, std::memory_order_release); }
     // Drop what is waiting (a state was loaded); the device thread does it before its next block.
     void flush() { flush_.store(true, std::memory_order_relaxed); }
 
     // ---- device thread. Fills `frames` frames. `overlay` (may be null) is applied to the whole block, before the taps see it.
     void render(std::int16_t *out, std::size_t frames, double now, void (*overlay)(std::int16_t *, std::size_t) = nullptr);
+    // Called only after the producer has halted. A card flush or window
+    // teardown can outlive the last sample. Fade without counting a stall.
+    void drain(std::size_t frames) {
+        if (!shutdown_frames_ && queued_ms() > frames * 1000.0 / kRate + 5.0) return;
+        shutdown_frames_ += frames;
+        hold_menu_audio(true);
+    }
+    std::uint64_t shutdown_frames() const { return shutdown_frames_; }
 
     PipeStats stats() const;
     const PipeConfig &config() const { return config_; }
@@ -126,6 +151,7 @@ public:
     Tap device_tap, heard_tap;
 
 private:
+    std::atomic<bool> menu_hold_{false};
     double choose_tempo(double now, double waiting_ms);
     void fade(std::int16_t *lr, std::size_t frames, bool in);
 
@@ -153,6 +179,7 @@ private:
     std::uint64_t pushed_ = 0, dropped_ = 0;
 
     // device thread only
+    std::uint64_t shutdown_frames_ = 0;
     double level_ms_ = -1.0, last_render_ = -1.0;
     bool starved_ = true, playing_ = false, fade_in_ = false, prev_complete_ = false, last_live_ = false;
     std::int16_t last_[2] = {0, 0};

@@ -232,6 +232,7 @@ public:
 #endif
         read_fd_ = fds[0];
         write_fd_ = fds[1];
+        stop_at_ = 0;
         active_ = true;
         thread_ = std::thread([this] { pump(); });
         if (!file_) std::fprintf(stderr, "[log] no log file could be made in %s or in the temporary folder: this log is not written to disk\n", ps2::os::utf8(folder).c_str());
@@ -274,15 +275,17 @@ public:
     // stderr goes straight to where it went before; the file is closed. Safe to call twice.
     void stop() {
         if (!active_) return;
-        flush(500);
+        std::fflush(stderr);
         active_ = false;
 #ifdef _WIN32
         _dup2(saved_, err_fd_);
         _setmode(err_fd_, _O_BINARY);
         SetStdHandle(STD_ERROR_HANDLE, reinterpret_cast<HANDLE>(_get_osfhandle(err_fd_)));
+        finish_stream();
         _close(write_fd_);
 #else
         dup2(saved_, 2);
+        finish_stream();
         close(write_fd_);
 #endif
         if (thread_.joinable()) thread_.join();
@@ -333,6 +336,7 @@ private:
     void pump() {
         ps2::crash::enter_thread(ps2::crash::Thread::Log);
         char buffer[8192];
+        std::string pending;
         ps2::crash::test_here("tee");
         for (;;) {
 #ifdef _WIN32
@@ -340,17 +344,35 @@ private:
 #else
             const ssize_t n = read(read_fd_, buffer, sizeof buffer);
 #endif
-            if (n <= 0) return;
-            std::string_view chunk(buffer, static_cast<std::size_t>(n));
-            for (;;) {
-                const std::size_t at = chunk.find(kMarker);
-                const std::string_view part = at == std::string_view::npos ? chunk : chunk.substr(0, at);
-                if (!part.empty()) record(part);
-                if (at == std::string_view::npos) break;
-                chunk.remove_prefix(at + sizeof kMarker - 1);
-                ++seen_;
+            if (n <= 0) {
+                if (!pending.empty()) record(pending);
+                return;
             }
+            pending.append(buffer, static_cast<std::size_t>(n));
+            std::string_view chunk(pending);
+            constexpr std::string_view marker(kMarker, sizeof kMarker - 1);
+            for (;;) {
+                const auto at = chunk.find(marker);
+                if (at == std::string_view::npos) break;
+                if (at) record(chunk.substr(0, at));
+                chunk.remove_prefix(at + marker.size());
+                const auto limit = stop_at_.load();
+                const auto seen = ++seen_;
+                if (limit && seen >= limit) return;
+            }
+            // A pipe read can split the marker. Retain only a possible prefix.
+            std::size_t keep = std::min(chunk.size(), marker.size() - 1);
+            while (keep && chunk.substr(chunk.size() - keep) != marker.substr(0, keep)) --keep;
+            if (chunk.size() > keep) record(chunk.substr(0, chunk.size() - keep));
+            pending.erase(0, pending.size() - keep);
         }
+    }
+
+    void finish_stream() {
+        // stderr is restored. Drain everything before this final marker, even
+        // when a child process still has a duplicate of the pipe writer.
+        stop_at_.store(++sent_);
+        put(write_fd_, kMarker, sizeof kMarker - 1);
     }
 
     void record(std::string_view part) {
@@ -381,7 +403,7 @@ private:
     std::string path_;
     std::thread thread_;
     std::mutex m_;
-    std::atomic<std::uint64_t> sent_{0}, seen_{0};
+    std::atomic<std::uint64_t> sent_{0}, seen_{0}, stop_at_{0};
     std::uint64_t written_ = 0;
     std::deque<std::string> ring_;
     std::vector<std::string> head_;

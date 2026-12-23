@@ -176,7 +176,7 @@ int Menu::count() const {
     case Section::performance: return 1;
     case Section::controls: return 2;
     case Section::saves: return 2;
-    case Section::general: return 2;
+    case Section::general: return 3;
     }
     return 1;
 }
@@ -274,7 +274,7 @@ Command Menu::choose() {
         case Section::controls: c = selected_ == 0 ? Command::keys : Command::change_keys; break;
         case Section::saves: c = selected_ == 0 ? Command::save : Command::load; break;
         case Section::general:
-            c = selected_ == 0 ? Command::restore_defaults : Command::resume;
+            c = selected_ == 0 ? Command::restore_defaults : selected_ == 1 ? Command::headroom : Command::resume;
             if (c == Command::restore_defaults && !settings_defaults_armed_) {
                 settings_defaults_armed_ = true;
                 return Command::none;
@@ -316,6 +316,7 @@ Command Menu::side() const {
             return commands[selected_];
         }
         case Section::performance: return Command::performance_overlay;
+        case Section::general: return selected_ == 1 ? Command::headroom : Command::none;
         default: return Command::none;
         }
     }
@@ -461,8 +462,9 @@ void Menu::draw_enhanced(int window_width, int window_height, const Values &v, P
         details = {"Normal memory-card saves and save-state formats are unchanged."};
         break;
     case Section::general:
-        lines = {settings_defaults_armed_ ? "Really restore defaults?  Enter / Cross again" : "Restore enhanced defaults", "Resume game"};
-        details = {"Settings save automatically.", "File: " + v.settings_path};
+        lines = {settings_defaults_armed_ ? "Really restore defaults?  Enter / Cross again" : "Restore enhanced defaults",
+                 "Audio headroom:  < " + std::to_string(v.headroom_db) + " dB >", "Resume game"};
+        details = {"Increase headroom if loud sounds distort. 0 dB keeps original volume.", "File: " + v.settings_path};
         break;
     }
 

@@ -32,7 +32,10 @@ PAL_LAYOUT = "73a89cdd8d555a7fd3a22d3dd86d79783439cd8356b71e87481c3a30a72c1525"
 CHECKS = ["ps2aspecttest", "ps2padtest", "ps2savetest", "ps2eeliveupgradetest", "am-vu-drain", "am-profile", "am-steering",
           "ps2enhancedsettingstest", "ps2enhancedmenutest", "ps2crttest",
           "ps2imagetest", "ps2keycardtest", "ps2displaylinestest", "ps2discinputtest",
-          "am-wheel-feedback", "am-wheel-motor"]
+          "am-wheel-feedback", "am-wheel-motor", "am-queue-memory", "am-upload-ring", "am-gs-read",
+          "menu_audio_test", "test_audio_cadence", "test_audio_stall", "am-mix-headroom",
+          "ps2viftest", "ps2vifunpacktest", "ps2vifdefertest", "ps2vuregtest",
+          "ps2spu2core0test", "ps2spustoppedtest", "ps2spu2summarytest", "ps2decodecachetest"]
 if HOST == "windows":
     CHECKS.append("am-compiler-handles")
 
