@@ -382,6 +382,42 @@ US WASAPI `a6zcyf54` matched all 164,864 device frames after F8. Linux
 `audio-e4zLlZsL` passed four save and audio tests and `cc043szm` verified
 the US card through recovery.
 
+On `3beb200`, `am.py check` passed 50/50 on Windows and 49/49 on Linux.
+The US `--recovery` controls `bmxcecue` (RTX 4070) and `yrd4arng`
+(llvmpipe) each matched their respective failed-load runs exactly.
+Cross-host comparisons also matched 24,184,754,176 cycles and the full
+SPU2 WAV. At frame 4920 the two Vulkan devices differed at 321 of 286,720
+pixels (mean absolute channel difference 0.1172). The same differences
+were present without F8.
+
+#### Headless exit during a live VU build
+
+The original Windows PAL `--recovery` run `f7bj_lsr` finished all
+eight replay checkpoints but hung on exit. The `ps2 live-vu` stack
+showed DLL initialization waiting in UCRT `_register_onexit_function`.
+The single-threaded host used to join its workers only from `atexit`.
+It now joins EE and VU before returning from `main`, after any requested
+setup drain, including when setup failed.
+
+Private A/B `exit-race-wvstljxw`: replay 5040–5170 with F5 at 5090,
+RTC 1797984000 and separate copies of the initial 26 VU libraries
+(114 programs). In both builds, use a test barrier immediately before
+`load_library(final_path, loaded)` in `vu_live.cpp`: signal that the
+library is ready and wait on the worker condition for `g->stopping`.
+After `emulate()` wait for the ready signal before leaving `main`.
+This forces the same DLL initialization to coincide with worker shutdown.
+With `3beb200` the process hit the 22 s timeout. The corrected host
+exited with status 0 in 2.173 s. Both matched all eight checkpoints,
+25,744,847,480 cycles, final RGB and the original SPU2 WAV.
+
+Without instrumentation, PAL `bmr9puyb` and Linux US `bum_nznx` passed
+`--recovery`, including the 64,000 stereo frames after restart and all
+three invalid states. PAL also matched the original run's RGB and WAV.
+Windows `exit-early-4usjme1m` returned 1 for a missing state and 5 for
+a missing replay, or 6 for either during setup. Neither failure reported
+a completed drain. `am.py check` passed 50/50 on Windows and 49/49 on
+Linux after the shutdown change.
+
 On Windows the US replay still lost F5 at 4795 while a slow VU compile
 outlasted the five-second rename retry. All 95 `save-files` checks had
 passed. To reproduce independently of disk speed, run `compiler-handles`
@@ -1618,6 +1654,24 @@ after transfer. Local 0.1.3 builds:
 | Linux tar.gz | 1,079,588 | `104450fa49a46ea31a7e93a99bbdffc9bd9a65d6e6a3ca1764d16027ef234096` |
 
 ### RecompLauncher integration
+
+Local `3beb200` Windows ZIP, `installed-mgBeLM` (beta.70): US setup
+completed through `setup_copy`, then verified its warm cache. Play
+reached Suzuka at 110.549 km/h and stopped at 5010 / 24,627,121,590
+cycles (RTC 1798006171). Both triggers gave 64 → 127 → 0. F5 at 4920
+took 17 ms and F8 at 4950 took 58 ms. All 120 repeated telemetry
+updates and 24,000 repeated stereo frames matched. Device and heard
+matched for 4,019,200 frames, with zero drops or underruns. Verified
+the runner, 26 cache digests, receipt and 24 pre-existing files under
+saves and states. `recent_log` worked and `dev_check` returned no
+warnings after Play.
+
+Local `3beb200` Linux `upgrade-lEbBPHx8` and `test-iKlP0qfi`: the US
+AppImage and tarball retained settings and shared one verified runner
+and 26 cache files. Both, and a third launch of the extracted AppImage
+from RecompLauncher beta.70, reached 310 / 1,525,678,116 cycles with
+130 VU programs, WebGPU and Vulkan llvmpipe. F5/F8, controls, saves and
+logs passed in the isolated launcher library.
 
 For `b68eb83`, Windows `upgrade-b68eb83-8qv_kk28` warmed the US ISO
 using an archive of the exact source commit. All 252 embedded files

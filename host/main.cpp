@@ -1062,6 +1062,15 @@ int main(int argc, char **argv) {
         log_machine();
         return run_threads_headless(emulate);
     }
+    // Join before the CRT runs exit callbacks, including on failed setup.
+    // On Windows a worker loading a new DLL can need the same onexit lock
+    // that the CRT holds while invoking our fallback atexit handlers.
+    struct StopLiveWorkers {
+        ~StopLiveWorkers() {
+            ps2::ee::live::shutdown();
+            ps2::vu::live::shutdown();
+        }
+    } stop_live_workers;
     const int result = emulate();
     if (ps2::os::env("AM_DRAIN_LIVE") == "1") {
         if (result || !ps2::g_options.max_frames || ps2::frames_run() != ps2::g_options.max_frames ||
