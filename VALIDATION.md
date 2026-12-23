@@ -1623,6 +1623,34 @@ All five scale and rollback cases passed, including allocation and shader
 faults at boot and in play. This was the build-host check; the follow-up
 workflow requires a signed download.
 
+### Headless shutdown fix — local packages
+
+The local candidate is `5f7b53d9d86b569e6d1cadf05c3c9c4038b1c5f4`.
+All three [native](https://github.com/PipeKnight/auto-modellista/actions/runs/51263715088)
+and [release](https://github.com/PipeKnight/auto-modellista/actions/runs/51263768993)
+jobs reported zero executed steps and a billing error; `verify` was skipped.
+The eight asset digests on the private `a475df0` draft still match the
+previous signed set.
+
+Windows `xn0p9wdo`: both EXEs reported 0.1.3. Verified the installer
+payload, Easy Setup ZIP and 252 embedded files against the Git archive.
+Both F8 fixes and the headless shutdown change were present. The packaged
+CLI passed input rejection, cold preparation with both workers drained,
+warm reuse, profile, settings, log, F5/F8, backup and restore checks.
+
+Linux `pack-bounds-XmSsqX7w`: AppImage `kpgmdr_3` and tarball `zn4rzvk2`
+passed the same packaged CLI checks on a synthetic disc. The two
+platform receipts and all five local checksums matched after transfer.
+Verified the exact 252 Windows and 250 Linux source files against Git.
+
+| Local package | Bytes | SHA-256 |
+|---|---:|---|
+| Windows portable | 1,214,464 | `2875af448c988a678337e613c5646d0976def0de6fa4cfd13b8dcf7fe9aeffa8` |
+| Windows setup | 1,223,168 | `8412bef29ca3a9afe425cd13c177761800fe851aa54fda062a232f702f9b0911` |
+| Windows ZIP | 1,185,385 | `dfdbaf6deb1b4e88ec28d420c39df3daac0eef7f26a2db06b6a10becf4e41401` |
+| Linux AppImage | 2,025,976 | `0492c674e23a2c7f25d4eea18d3a9838c60f4413005e719e62240e4beea577f7` |
+| Linux tar.gz | 1,079,800 | `c418eab9b903f1d7625e1eab0a0acc4680f9e6b6b2b928a5fc2df938ddc63488` |
+
 ### Bounded state reader — local packages
 
 GitHub Actions blocked all [native jobs](https://github.com/PipeKnight/auto-modellista/actions/runs/51261586579)

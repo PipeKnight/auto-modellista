@@ -20,6 +20,14 @@ the following observations. Keep the hardware logs, states and disc data local.
 | 14 | Force-capable wheel | [Host F7 procedure](README.md#controls-and-settings): no startup force, observable response in a race, stop on F7 and on focus loss. Record gain and direction. |
 | 21 | RecompLauncher Developer Hub | Verify the listed repository and version, date, Launcher Features score ≥5/6 and any missing features. The private draft has no verified card. |
 
+**Release status:** item 20 records the signed `a475df0` draft. The
+current code candidate is `5f7b53d`. Its [native](https://github.com/PipeKnight/auto-modellista/actions/runs/51263715088)
+and [package](https://github.com/PipeKnight/auto-modellista/actions/runs/51263768993)
+jobs were blocked by GitHub billing before the first step on all three
+platforms. Rerun these two IDs when Actions is available. Verify the six
+downloads and detached attestation, retest the DMG on Metal and repeat
+the signed launcher tests before refreshing the private draft.
+
 ## Baseline
 
 - [x] Enhanced core: all 150 tracked files from host, runtime, recomp and cmake present (140 unchanged ignoring line endings).
@@ -314,3 +322,6 @@ the following observations. Keep the hardware logs, states and disc data local.
 - 2026-12-23 — 02/20: `3beb200` passed `am.py check` locally on Windows (50/50) and Linux (49/49). US damaged-state tests matched each host's control exactly. Cross-host SPU2 WAV and cycles also matched; 321 frame pixels differed across GPUs in both control and rollback.
 - 2026-12-23 — 21: local `3beb200` [RecompLauncher checks](VALIDATION.md#recomplauncher-integration) passed with the US disc. Windows `installed-mgBeLM`: warm reuse, 110.549 km/h, exact repeated audio and telemetry, clean post-Play check. Linux `upgrade-lEbBPHx8` and `test-iKlP0qfi`: same cache and settings across AppImage, tarball and launcher.
 - 2026-12-23 — 02/10: fixed [headless exit during VU DLL loading](VALIDATION.md#headless-exit-during-a-live-vu-build). The synchronized PAL test timed out on `3beb200` and exited in 2.173 s with the fix, with identical replay results. PAL and Linux US recovery, four failed-start cases and all 99 local checks passed. Use the corrected revision for the next Actions builds.
+- 2026-12-23 — 20/21: rechecked all eight asset digests of the `a475df0` draft. `5f7b53d` US WASAPI `6ou0pk73` passed the device test: 77 ms F8, 166,912 device frames equal to the heard tap, 24,430,514,176 cycles and zero drops or underruns.
+- 2026-12-23 — 20: `xn0p9wdo` passed the local [Windows package checks](VALIDATION.md#headless-shutdown-fix--local-packages) at `5f7b53d`. Saved and verified 437 files from the prior launcher installation before updating.
+- 2026-12-23 — 20: Linux `kpgmdr_3` and `zn4rzvk2` passed packaged entry checks on `5f7b53d`. Verified both receipts, all five local SHA-256 values and both source inventories. Removed the four obsolete WSL build directories after preserving test evidence.
