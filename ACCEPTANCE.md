@@ -23,16 +23,16 @@ See [validation](VALIDATION.md) for the private US disc route and
 - [ ] 04. Apple Silicon: Finder `.app` with SDL dependencies and user-local preparation. Verify on a Mac with a disc; keep compiled game code private.
   - [x] Ad hoc signed bundle, pinned SDL2, local build, synthetic ISO and ZIP, Launch Services window and signature check on arm64.
   - [ ] Private game ISO on a local Apple Silicon Mac with Metal; [test command](VALIDATION.md#apple-silicon-bundle).
-- [ ] 05. Graphics: F10 controller navigation, F3, F2, CRT-Lottes Fast/Lottes/Hyllian, CAS, persistence, filter reset. Check 1–4×, aspect switching 4:3/16:9/16:10/21:9/32:9, 1440p/4K, fullscreen/windowed, movies, mirrors, shadows, glass, distant geometry and backend recovery.
+- [x] 05. Graphics: F10 controller navigation, F3, F2, CRT-Lottes Fast/Lottes/Hyllian, CAS, persistence, filter reset. Check 1–4×, aspect switching 4:3/16:9/16:10/21:9/32:9, 1440p/4K, fullscreen/windowed, movies, mirrors, shadows, glass, distant geometry and backend recovery.
   - [x] Virtual controls, persisted settings and fullscreen overrides, eight offscreen shader profiles at both output sizes.
   - [x] US Suzuka chase, bumper and rear views in motion; review shadows, car glass, side mirrors and distant cars.
   - [x] PAL movie framing, matched moving frames and unchanged cycle count.
   - [x] Five-aspect scale replay and US movie framing.
-  - [ ] Startup fault and swap-chain recovery on Windows.
+  - [x] Startup fault and swap-chain recovery on Windows.
     - [x] PAL Vulkan: all five processes closed; recovered window pixels and final capture matched the control.
     - [x] US Vulkan: control and four acquisition faults, window hashes, final capture and cleanup markers.
-    - [ ] US Direct3D 12: control and four acquisition faults.
-    - [ ] Windows: recover once during automatic adapter probe and shader setup; propagate forced backend and post-boot faults.
+    - [x] US Direct3D 12: control and four acquisition faults.
+    - [x] Windows: recover once during automatic adapter probe and shader setup; propagate forced backend and post-boot faults.
 
 ## Ally
 
@@ -55,6 +55,9 @@ See [validation](VALIDATION.md) for the private US disc route and
   - [ ] GUI launch, controller and keyboard/mouse checks, saved settings and remembered ISO.
   - [ ] Repair, relaunch and update without changing player data.
 - [ ] 10. Easy Setup: warm and drain EE/VU work, compatible cache identity, cold/warm runs, file locks, interrupted setup, missing cache entry, safe retry. Never touch the player card in setup.
+  - [ ] Wait for pending EE and VU compilation, including late arrivals. Cancel cleanly on normal exit.
+  - [ ] Private setup profile, content and build identity, validated completion record, safe recovery and lock.
+  - [ ] US and PAL warmup runs and repeat checks with a missing library, an interruption and preserved player files.
 - [ ] 11. Disc coverage: alternate layouts/revisions, custom loader, valid and malformed ZIP, asset source and cache invalidation.
 
 ## Shared PS2 requirements
@@ -116,3 +119,7 @@ See [validation](VALIDATION.md) for the private US disc route and
 - 2026-12-23 — 07 passed: `garage [QA] b0c66zbm` on US Vulkan. Eight cold processes; time 8441 → 11063, Ally 8764 → 11386. Frames 2480 and 2620 identical between restart and migration, including `ad`, red Viper and `AAAAA`. Both native fallback identities, settings and four exact backups verified. [Details](VALIDATION.md#us-garage-checkpoints).
 - 2026-12-23 — 08: real US WSL Ubuntu 24.04, Clang 18, 19/19 tests. Both `play.sh` runs reached 85 frames / 419,758,116 cycles, racing-triggers 3× fullscreen 16:9, Select + Start menu at 3 and Circle to resume, `player/memorycard.ps2`. First run translated the missing code at frame 60; second reused two libraries without rebuilding. Recorded cancelled EE optimization on exit for 10.
 - 2026-12-23 — 09: clean Windows PowerShell failed to autoload Get-FileHash. The .NET SHA-256 check restored the interrupted 282.9 MB tool setup and verified all five programs. MinGit then passed `/c/...` directly to Windows Python during wgpu verification; switched to binary stdin. Offscreen WinForms launch and missing-disc handling checked.
+- 2026-12-23 — 05: both US surface suites completed normally (`ica67g40` Vulkan and `kggsc1a6` Direct3D 12 / FXC). Ten successful exits; all readback and final-frame checks passed. DXC `_b9ntdn7` passed automatic probe and pipeline fallback and failure propagation. Rechecking FXC after a separate dummy SDL run ended with an access violation.
+- 2026-12-23 — 09: separate Windows installer `f8_p_fvj` installed and reinstalled the same byte-identical portable executable with a local shortcut.
+- 2026-12-23 — 05 passed: FXC `7rvah6qw` and DXC `bvbvirmo` passed both automatic recoveries, forced and frame-5 negative controls, and four dummy software window sessions each. The driver fault can still occur; recovery is limited to automatic D3D12 startup.
+- 2026-12-23 — 09: MinGit downloaded and checked all dependencies; CMake itself used a glob to identify Clang and generated a broken `CMakeCXXCompilerId.cpp` under `[QA]`. A junction without brackets correctly detected Clang 23.1.1. Added a per-install build alias for bracketed and long paths.

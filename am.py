@@ -135,7 +135,24 @@ def dependencies():
     return deps / "wgpu-native"
 
 
-def configure(build, cxx, *args):
+def build_root():
+    # CMake itself globs Compiler/*-DetermineCompiler.cmake below its
+    # executable path. Brackets in a portable install break compiler ID.
+    # Give CMake a stable, short spelling; the player paths stay physical.
+    if HOST != "windows" or ("[" not in str(ROOT) and len(str(ROOT)) < 80):
+        return ROOT
+    import _winapi
+    key = hashlib.sha256(os.fsencode(str(ROOT).casefold())).hexdigest()[:16]
+    link = Path(os.environ["LOCALAPPDATA"]) / "AutoModellista" / "paths" / key
+    link.parent.mkdir(parents=True, exist_ok=True)
+    if not os.path.lexists(link):
+        _winapi.CreateJunction(str(ROOT), str(link))
+    if not link.samefile(ROOT) or "[" in str(link):
+        raise ValueError(f"Cannot use build path {link}; choose a shorter folder without brackets")
+    return link
+
+
+def configure(root, build, cxx, *args):
     # CMake's implicit compiler-change reset drops the game-specific -D flags.
     # Start with a fresh cache instead when switching portable toolchains.
     cache = build / "CMakeCache.txt"
@@ -144,14 +161,14 @@ def configure(build, cxx, *args):
         settings = cache.read_text(encoding="utf-8")
         old = re.search(r"^CMAKE_CXX_COMPILER:\w+=(.+)$", settings, re.M)
         source = re.search(r"^CMAKE_HOME_DIRECTORY:INTERNAL=(.+)$", settings, re.M)
-        if (old and Path(old[1]) != Path(cxx)) or (source and Path(source[1]) != ROOT):
+        if (old and Path(old[1]) != Path(cxx)) or (source and Path(source[1]) != root):
             fresh = ["--fresh"]
     if MAC_APP:
         framework = ROOT.parent.parent / "Frameworks/SDL2.framework"
         if not (framework / "Headers/SDL.h").is_file():
             raise ValueError("Missing bundled SDL2 framework. Reinstall the application.")
         args = (*args, f"-DAM_SDL_FRAMEWORK={framework}", "-DCMAKE_OSX_ARCHITECTURES=arm64")
-    run("cmake", *fresh, "-S", ROOT, "-B", build, "-G", "Ninja", "-DCMAKE_BUILD_TYPE=Release",
+    run("cmake", *fresh, "-S", root, "-B", build, "-G", "Ninja", "-DCMAKE_BUILD_TYPE=Release",
         f"-DCMAKE_CXX_COMPILER={cxx}", "-DCMAKE_CXX_FLAGS=-ffp-contract=off",
         "-DPS2_WIN_STATIC=ON", *args)
 
@@ -371,19 +388,28 @@ def main():
     if args.container:
         cxx, compiler_env = container_build(iso, testing, work)
     else:
+        root = build_root()
+        local = LOCAL
+        if root != ROOT:
+            os.environ["PATH"] = os.pathsep.join(str(root / Path(p).relative_to(ROOT))
+                if Path(p).is_relative_to(ROOT) else p for p in os.environ["PATH"].split(os.pathsep))
+            local = root / LOCAL.relative_to(ROOT)
+            build = local / work.name / build.name
         cxx = shutil.which(os.getenv("CXX", "clang++"))
         if not cxx:
             parser.error("Set CXX to Clang (LLVM-MinGW on Windows)")
-        if HOST == "windows":
+        if HOST == "windows" and root == ROOT:
             # A shared portable toolchain can be mounted through a junction.
             cxx = str(Path(cxx).resolve())
-        tools = LOCAL / ("tools" + suffix)
+        tools = local / ("tools" + suffix)
         gpu = dependencies()
-        configure(tools, cxx)
+        configure(root, tools, cxx)
         compile_targets(tools, "eerecomp")
-        generated = work / ("generated" + suffix)
+        generated = build.parent / ("generated" + suffix)
+        if root != ROOT:
+            gpu = root / gpu.relative_to(ROOT)
         generate(tools / ("eerecomp" + EXE), boot, generated, variant)
-        configure(build, cxx, f"-DPS2_GENERATED={generated}", f"-DPS2_WGPU_DIR={gpu}", f"-DAM_VARIANT={variant}")
+        configure(root, build, cxx, f"-DPS2_GENERATED={generated}", f"-DPS2_WGPU_DIR={gpu}", f"-DAM_VARIANT={variant}")
         compile_targets(build, "ps2run", *(CHECKS if testing else []))
         if testing:
             run("ctest", "--test-dir", build, "--output-on-failure", "-E", "blit-shader")

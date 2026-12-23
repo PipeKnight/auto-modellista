@@ -427,7 +427,8 @@ the adapter, before the simulated Outdated event could fire. Automatic
 recovery must cover adapter selection too. DXC and FXC separately reached
 15 frames / 88,473,630 cycles on the synthetic disc `compiler-mnckl8pp`.
 
-US Vulkan `ica67g40`: 13/12/12/12/12 presents through 4803 and
+US Vulkan `ica67g40` and D3D12/FXC `kggsc1a6`: five normal exits
+per backend, 13/12/12/12/12 presents through 4803 and
 23,609,675,776 cycles. Only 4798 was skipped with each injection.
 FXC `s9tzftfp` passed the pre-probe recovery tests, but a separate
 software GS run in the same suite reported `nvwgf2umx.dll+0x80EC56`
@@ -436,6 +437,15 @@ checks. The next software run `hozmei2y` ended with `0xc0000005` despite
 the `[window] closed` line; there is no faulting module in its log.
 Dummy SDL windows now skip the accelerated renderer probe, and the
 test checks the software renderer and rejects crash reports too.
+
+Windows validation after that change passed with both FXC `7rvah6qw`
+and DXC `bvbvirmo`. The four software launches per suite logged
+`SDL renderer software on dummy`, one card open and one clean window
+close each. Probe and startup access violations each ran two processes,
+opened the card only on Vulkan, and reached 15 frames. An explicit DX12
+failure ran once without opening the card. The frame-5 failure ran once
+with the requested compiler and one card open. This confirms the recovery
+policy; it does not prove that the NVIDIA fault itself is gone.
 
 ### Proportional pedals
 
