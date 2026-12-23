@@ -63,5 +63,24 @@ int main() {
             if (ending.shutdown_frames() > 480) assert(std::all_of(block, block + 960, [](auto s) { return !s; }));
         }
         assert(ending.shutdown_frames() && !ending.stats().dry && !ending.stats().silence);
+
+        // F8: a positive old queue, then a negative restored timeline.
+        // The next callback must hear the join, not silence or the old queue.
+        ps2sound::SoundPipe restored(config);
+        std::fill_n(block, 960, 4000);
+        for (int i = 0; i < 10; ++i) restored.push(block, 480, i * .01);
+        restored.render(block, 480, .1);
+        restored.flush();
+        std::fill_n(block, 960, -4000);
+        for (int i = 0; i < 5; ++i) restored.push(block, 480, .105);
+        restored.render(block, 480, .11);
+        assert(block[0] > 3800 && block[0] < 4000);
+        for (int i = 2; i < 960; ++i) {
+            assert(block[i] <= block[i - 2] && block[i - 2] - block[i] < 100);
+            if (i >= 192) assert(block[i] == -4000);
+        }
+        assert(restored.stats().played == 960 && !restored.stats().dry && !restored.stats().silence);
+        for (int i = 0; i < 100; ++i) restored.render(block, 480, .12 + i * .01);
+        assert(restored.stats().dry && restored.stats().silence);
     }
 }

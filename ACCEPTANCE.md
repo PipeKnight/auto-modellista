@@ -6,6 +6,20 @@ or a result from another port does not verify gameplay or a shipped release.
 See [validation](VALIDATION.md) for the private US disc route and
 [upstream revisions](README.md#origins) for the three source projects.
 
+## Remaining acceptance evidence
+
+15 of 21 items complete as of 2026-12-23. The six remaining checks need
+the following observations. Keep the hardware logs, states and disc data local.
+
+| Item | Where to test | Evidence needed to close |
+|---|---|---|
+| 04 | Apple Silicon Mac with the player's ISO | [Signed app boot](VALIDATION.md#apple-silicon-bundle): Metal device, exact frame hash and cycles, unchanged signature. |
+| 08 | Steam Deck or Bazzite handheld in Gaming Mode | [Two launches](VALIDATION.md#handheld-launch-and-relaunch), device and Steam Input layout, return to Gaming Mode, same saves. |
+| 12 | Physical gamepad | [Two layout logs](VALIDATION.md#live-controls-and-wheel), model and driver, steering, pedal response, neutral after reconnect. |
+| 13 | Wheel base and pedals | F6 calibration, both paddles, partial and full strokes, reconnect while held, release and resume; record device models and driver. |
+| 14 | Force-capable wheel | [Host F7 procedure](README.md#controls-and-settings): no startup force, observable response in a race, stop on F7 and on focus loss. Record gain and direction. |
+| 21 | RecompLauncher Developer Hub | Verify the listed repository and version, date, Launcher Features score ≥5/6 and any missing features. The private draft has no verified card. |
+
 ## Baseline
 
 - [x] Enhanced core: all 150 tracked files from host, runtime, recomp and cmake present (140 unchanged ignoring line endings).
@@ -133,7 +147,9 @@ See [validation](VALIDATION.md) for the private US disc route and
   - [x] Verify the real US ISO through Linux RecompLauncher using the downloaded AppImage.
   - [x] Verify the real US ISO with the downloaded Windows ZIP, including cold setup and warm launch.
   - [x] Run the real US ISO via Windows RecompLauncher.
-  - [ ] Drive from boot to Suzuka via Windows RecompLauncher, checking pressure and in-race F5/F8.
+  - [x] Drive from boot to Suzuka via Windows RecompLauncher, checking pressure and in-race F5/F8.
+  - [x] Resolve the F8 device gap reproduced on the launcher race. Compare the same input with and without loading, including the chip and device taps.
+  - [ ] Verify replacement packages and repeat the in-launcher race on the signed Windows download.
   - [x] Verify save backup/restore and log discovery through RecompLauncher.
   - [ ] Verify the actual Developer Hub card, published version, date, score and missing features.
 
@@ -283,3 +299,5 @@ See [validation](VALIDATION.md) for the private US disc route and
 - 2026-12-23 — 21: `installed-0AquPr` used a junction for launcher data. This changed CMake's tool path, relinked the runner and invalidated the previous cache. Setup reached 5010 / 24,627,122,176 and reported `done` after all 130 VU programs; the initial warm-reuse assertion correctly failed. Verified all 26 refreshed cache hashes. `art-check-2rttg7jh` reproduced the three original captures and all store PNG pixels with that runner.
 - 2026-12-23 — [ec05040 CI](https://github.com/PipeKnight/auto-modellista/actions/runs/51254020695) passed native Ubuntu, Windows and Apple Silicon jobs.
 - 2026-12-23 — 21: Windows `installed-x9yEm9` passed real US setup, reuse, Play, F5/F8 at frame 160, log discovery and a clean Developer report on the isolated installed record. Rechecked the private draft tag `v0.1.3`, target `a475df0` and all eight asset digests.
+- 2026-12-23 — [2239de8 CI](https://github.com/PipeKnight/auto-modellista/actions/runs/51255816352) passed Windows, Linux and Apple Silicon. `installed-42aOYy` drove the US disc to Suzuka via Windows RecompLauncher, reached 105.513 km/h and verified both pedals and 30 restored frames. F8 exposed a 64 ms gap at the audio device.
+- 2026-12-23 — 02/17/21: [quick-load audio](VALIDATION.md#race-audio-and-quick-saves) now uses block reads, a prefilled queue and a 2 ms transition. The same US checkpoint passed on WASAPI and SDL dummy. US and PAL live checks passed as did the independent cross-process replay and US card checks on Windows and Linux. Linux llvmpipe missed real time even on the no-load control.

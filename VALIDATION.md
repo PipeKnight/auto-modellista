@@ -988,6 +988,45 @@ as in a fresh process. Both Windows recordings matched the previous
 entire 64,000-frame tail, final RGB and cycle count matched. Linux US
 `pztn2nh_` also matched, including sample 0, with 7/7 audio CTests.
 
+For the in-process device test add `--device` on a real-time host with a
+warm cache. It uses a window with the confirmation beep disabled. Compare
+F5 at +60 with F5 and F8 at +90, stopping at +180 in both cases. Drive the
+requests at the emulation safe point: a window key event arrived one frame
+late in `7nkyh9xr`, producing a correct but longer 31-frame replay. Require
+the chip output to match the control plus the exact repeated 30 frames,
+equal final cycles, no drops or underruns and matching device and speaker
+samples until the separately logged shutdown fade.
+
+The original callback discarded **all** queued audio after the window
+noticed the load, including new samples. The producer now buffers the
+first 2,400 restored frames before replacing the queue under the SDL
+device lock. Skip at most two pacing waits, blend over 96 samples and
+keep the stretch search on the new timeline. This alone still left a
+42.7 ms gap on a 364 ms load. Reading the state and card in blocks instead
+of growing a byte vector one byte at a time shortened the pause.
+
+From the launcher state at 4920, old `64dd3ucj` paused for 333 ms on F8
+and lost 3,072 device frames to silence. With both fixes `7w0mvtj4`
+(WASAPI, 72 ms) and `edhl4cgb` (dummy, 126 ms) had no gaps or drops,
+identical 168,000-frame SPU2 PCM and 25,069,489,747 final cycles. The
+dummy device also recorded one 1,024-frame shutdown block after playback.
+An overloaded trial `d29uxsat` starved at 4940 **before** F5, with
+212 and 127 ms producer gaps at 4939. This change cannot bridge arbitrary
+stalls. From the usual rolling states, `--device` passed US dummy and
+WASAPI (`3gk8rl1_`, `3_pfde5s`, 24,430,514,176 cycles) and PAL 60 Hz
+dummy (`sbh0ccwr`, 25,990,607,480 cycles).
+
+Cross-process checks passed again on Windows US `5eg0ztzo`, PAL
+`0s1q6x62` and Linux US `swlb1bnn`. US card recovery passed Windows
+`4fe19ykl` and Linux `n6ke25kg`. On Linux llvmpipe both live F5-only
+controls failed before testing F8: 3 s of audio in 18.95/19.65 s,
+past the 5× stretch limit. `menu_audio_test` checks the waveform join
+with stretching on and off and still detects a real stall. The standalone
+`stretch_test` passed 232/232 after correcting the EOF duration check:
+both the old and new builds produced the same nine mismatches against a
+full search window. The actual search narrows near EOF. The test now
+requires the exact last reachable hop instead of a length tolerance.
+
 For private US audio checks, use the same headless command as the race,
 `--rtc 1797984000 --no-record`, `PS2_VOICE_TRACE=1` and
 `PS2_DUMP_AUDIO=chip.wav` in each output directory. Start from the
@@ -1519,6 +1558,17 @@ programs. F5 at 160 and F8 at 205 restored frame 160. The process
 closed normally at 310 / 1,525,678,116. `recent_log` returned the
 launcher log and `dev_check` had no warnings for the installed entry.
 This is a local integration result, not a Developer Hub feature score.
+
+`installed-42aOYy` then launched US through the same Windows launcher from
+boot to Suzuka with a scripted pad. Both triggers gave 128 → 255 → 0 and
+the game requested 64 → 127 → 0 for each pedal. Top speed was 105.513 km/h.
+F5 saved frame 4920; F8 at 4950 repeated 30 frames with all 22 tracked
+words matching per frame. The run ended at 5010 / 24,627,121,747 cycles
+with the receipt, runner and 26 cache digests intact. The audio device
+ran dry once after F8. In `sound-cut-64dd3ucj`, replaying from 4920 with
+F5 at 4980 and optional F8 at 5010 reproduced 3,072 missing device frames
+(64 ms) only with F8. The 168,000 SPU2 stereo frames were identical to the
+144,000-frame control with the 30-frame span repeated.
 
 Linux `test-pbhytMVr`: the extracted `a475df0` AppImage prepared US on
 the native Linux filesystem. Preparation ended at 5010 / 24,627,122,176

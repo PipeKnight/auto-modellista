@@ -58,7 +58,7 @@ void Stretcher::publish_keep() {
 }
 
 void Stretcher::flush() {
-    read_ = static_cast<std::int64_t>(head());
+    start_ = read_ = static_cast<std::int64_t>(head());
     stretching_ = false;
     pend_pos_ = pend_len_ = 0;
     publish_keep();
@@ -109,7 +109,7 @@ bool Stretcher::step(double tempo) {
     // starvation, search the available part of the window while the producer
     // catches up. The nominal position and the oldest retained sample still
     // bound the search, even if the device continues after the game stops.
-    const std::int64_t lo = std::max<std::int64_t>(0, nom - kSeek);
+    const std::int64_t lo = std::max(start_, nom - kSeek);
     const std::int64_t hi = std::min(nom + kSeek, head - 2 * kHop);
     if (hi < lo || cont_ + kHop > head) return false;
 
@@ -333,15 +333,15 @@ void SoundPipe::fade(std::int16_t *lr, std::size_t frames, bool in) {
     }
 }
 
+void SoundPipe::flush() {
+    stretcher_.flush();
+    position_.store(stretcher_.position(), std::memory_order_relaxed);
+    starved_ = true;
+    fade_in_ = playing_;
+}
+
 void SoundPipe::render(std::int16_t *out, std::size_t frames, double now, void (*overlay)(std::int16_t *, std::size_t)) {
     device_block_ms_.store(frames * 1000.0 / kRate, std::memory_order_relaxed);
-    if (flush_.exchange(false, std::memory_order_relaxed)) {
-        stretcher_.flush();
-        if (config_.stretch && playing_) {
-            starved_ = true;
-            fade_in_ = true;
-        }
-    }
     if (menu_hold_.load(std::memory_order_acquire)) {
         // Preserve the queue, playback position and genuine starvation counters.
         // Leave the device and UI tones running and keep the heard tap in time.
@@ -402,6 +402,11 @@ void SoundPipe::render(std::int16_t *out, std::size_t frames, double now, void (
     }
     if (made > 0 && fade_in_) {
         fade(out, made, true);
+        if (last_live_) {  // A primed quick load can join two nonzero waveforms.
+            for (std::size_t i = 0; i < std::min(made, kFade); ++i)
+                for (int ch = 0; ch < 2; ++ch)
+                    out[2 * i + ch] = to_s16(out[2 * i + ch] + last_[ch] * (1.0f - (i + 0.5f) / kFade));
+        }
         fade_in_ = false;
     }
     if (made < frames) std::memset(out + made * 2, 0, (frames - made) * 4);

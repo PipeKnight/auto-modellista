@@ -696,13 +696,26 @@ bool load_state(const std::uint8_t *data, std::size_t size) {
     }
 }
 
+namespace {
+// F8 reads both a large state and its card while the SPU2 producer is
+// stopped. Size once on the same handle and reject short or changing files.
+bool read_whole(const std::filesystem::path &file, std::vector<std::uint8_t> &out) {
+    std::ifstream in(file, std::ios::binary | std::ios::ate);
+    if (!in) return false;
+    const std::streamoff size = in.tellg();
+    if (size < 0 || static_cast<std::uintmax_t>(size) > out.max_size() || !in.seekg(0)) return false;
+    out.resize(static_cast<std::size_t>(size));
+    if (size && !in.read(reinterpret_cast<char *>(out.data()), size)) return false;
+    return in.peek() == std::char_traits<char>::eof() && !in.bad();
+}
+}
+
 bool load_state(const std::string &path) {
-    std::ifstream in(os::path(path), std::ios::binary);
-    if (!in) {
-        std::fprintf(stderr, "[state] cannot open %s\n", path.c_str());
+    std::vector<std::uint8_t> data;
+    if (!read_whole(os::path(path), data)) {
+        std::fprintf(stderr, "[state] cannot read %s\n", path.c_str());
         return false;
     }
-    const std::vector<std::uint8_t> data{std::istreambuf_iterator<char>(in), {}};
     if (!load_state(data.data(), data.size())) return false;
     quick::card_note(os::path(path));  // a state made by a quick key has a copy of its memory card beside it; says so if the card differs
     return true;

@@ -121,13 +121,6 @@ bool write_whole(const fs::path &target, const void *data, std::size_t size, std
     return os::replace_file(os::utf8(target), data, size, &why);
 }
 
-bool read_whole(const fs::path &file, std::vector<std::uint8_t> &out) {
-    std::ifstream in(file, std::ios::binary);
-    if (!in) return false;
-    out.assign(std::istreambuf_iterator<char>(in), {});
-    return true;
-}
-
 std::string megabytes(std::size_t bytes) {
     char text[32];
     std::snprintf(text, sizeof text, "%.1f MB", static_cast<double>(bytes) / 1048576.0);
@@ -633,7 +626,7 @@ void save() {
     });
 }
 
-// The window thread plays the audio queue, which still holds the sound from before the load; it clears it when it sees the notice.
+// Only a successful load starts a new audio timeline.
 void load() {
     // Slow storage can still be finishing the latest F5. Never silently
     // roll the game back to the previous slot while that save is pending.
@@ -682,6 +675,7 @@ void load() {
     // Only the F5 sidecar reliably identifies the card at this point.
     ally_game::state_loaded(same_card);
 #endif
+    if (g_options.on_quick_load) g_options.on_quick_load();
     notice(2, note.empty() ? "Loaded (F8)" : "Loaded (F8) - " + note);
 }
 

@@ -57,6 +57,7 @@ private:
     std::atomic<std::uint64_t> head_{0}, keep_{0};  // written by the producer / the consumer: what the consumer may still read
     // consumer only
     std::int64_t read_ = 0;       // plain copying: the next frame to play
+    std::int64_t start_ = 0;      // never search across a quick-load boundary
     bool stretching_ = false;
     double nom_ = 0.0;            // stretching: the nominal read position
     std::int64_t cont_ = 0;       // stretching: where the sound of the last step goes on by itself
@@ -131,8 +132,9 @@ public:
     double tempo() const { return tempo_.load(std::memory_order_relaxed); }
     // Stop consuming queued samples only while the producer waits for the menu.
     void hold_menu_audio(bool held) { menu_hold_.store(held, std::memory_order_release); }
-    // Drop what is waiting (a state was loaded); the device thread does it before its next block.
-    void flush() { flush_.store(true, std::memory_order_relaxed); }
+    // Producer only, with the audio callback locked. Push the restored
+    // samples before unlocking so the device never sees a half-reset pipe.
+    void flush();
 
     // ---- device thread. Fills `frames` frames. `overlay` (may be null) is applied to the whole block, before the taps see it.
     void render(std::int16_t *out, std::size_t frames, double now, void (*overlay)(std::int16_t *, std::size_t) = nullptr);
@@ -162,7 +164,6 @@ private:
 
     PipeConfig config_;
     Stretcher stretcher_;
-    std::atomic<bool> flush_{false};
     std::atomic<double> position_{0.0}, tempo_{1.0}, last_push_{-1.0};
     std::atomic<double> device_block_ms_{0.0};  // callback granularity, for recovery headroom
     std::atomic<double> rate_{1.0}, frame_gap_{0.0};  // from the emulation thread: speed of the game, longest recent frame (seconds)

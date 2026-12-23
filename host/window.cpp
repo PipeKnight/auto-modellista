@@ -99,6 +99,12 @@ SDL_Texture *g_texture = nullptr;
 SDL_AudioDeviceID g_audio = 0;
 ps2sound::PlaybackGate g_audio_start;
 ps2sound::SoundPipe *g_pipe = nullptr;  // the game's sound: pushed by the emulation thread, played (and stretched) by the device thread, host/stretch.hpp
+// Emulation thread only. Keep the device playing the old tail while the
+// first 50 ms of restored sound arrive, then replace the queue atomically.
+constexpr std::size_t kRestoreFrames = ps2sound::kRate / 20;
+std::int16_t g_restore_audio[kRestoreFrames * 2];
+std::size_t g_restore_count = kRestoreFrames;
+unsigned g_restore_waits = 0;
 // the keyboard drives the first controller port along with the first game controller, a second one is player 2
 SDL_GameController *g_pads[2] = {};
 // PS2_PAD_LOG=1 prints every change of what the two controller ports send to the game, and every rumble request
@@ -1620,7 +1626,6 @@ void show_notice() {
                 menu_paint(false);
             }
         }
-        if (n.kind == 2 && g_pipe) g_pipe->flush();  // the sound from before the load (the tone comes on top of the game's sound, so it stays)
         if (g_beep_on && n.kind > 0) g_beep_request = n.kind;
         refresh_title();
     } else if (!g_notice_text.empty() && static_cast<Sint32>(SDL_GetTicks() - g_notice_until) >= 0) {
@@ -1858,6 +1863,13 @@ void pace() {
     // Always release before the queue can reach the clock pacing ceiling.
     if (g_audio && g_audio_start.remaining && g_audio_start.present(g_pipe->queued_ms())) SDL_PauseAudioDevice(g_audio, 0);
     if (no_limit()) return;
+    // Prime the device without spending two more frame periods waiting
+    // for the clock. Bound the exemption even if the guest stops mixing.
+    if (g_restore_count < kRestoreFrames && g_restore_waits) {
+        --g_restore_waits;
+        g_last = 0;
+        return;
+    }
     static bool stuck = false;  // the device took no sound for a second; the clock paces the game until it takes some again
     if (g_audio && !audio_paced() && !stuck) {
         g_pipe->frame(audio_seconds());
@@ -2217,6 +2229,19 @@ void mix_beep(std::int16_t *samples, std::size_t frames) {
 void queue_audio(const std::int16_t *samples, std::size_t frames) {
     const double now = audio_seconds();
     g_pushlog.add(0, static_cast<int>(frames), now);
+    if (g_restore_count < kRestoreFrames) {
+        const auto n = std::min(frames, kRestoreFrames - g_restore_count);
+        std::copy_n(samples, 2 * n, g_restore_audio + 2 * g_restore_count);
+        g_restore_count += n;
+        if (g_restore_count < kRestoreFrames) return;
+        SDL_LockAudioDevice(g_audio);
+        g_pipe->flush();
+        g_pipe->push(g_restore_audio, kRestoreFrames, now);
+        SDL_UnlockAudioDevice(g_audio);
+        samples += 2 * n;
+        frames -= n;
+        if (!frames) return;
+    }
     g_pipe->push(samples, frames, now);
 }
 
@@ -2467,6 +2492,10 @@ bool open_window(bool fullscreen) {
         if (g_audio_start.open(config.stretch, audio_paced(), no_limit(), ps2::os::env("PS2_AUDIO_WAIT_VIDEO") != "0"))
             SDL_PauseAudioDevice(g_audio, 0);
         ps2::set_audio_sink(queue_audio);
+        ps2::g_options.on_quick_load = [] {
+            g_restore_count = 0;
+            g_restore_waits = 2;
+        };
     } else {
         std::fprintf(stderr, "[audio] no sound device: %s\n", SDL_GetError());
     }
