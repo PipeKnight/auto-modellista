@@ -72,11 +72,18 @@ def main():
             raise RuntimeError(f"{step}: exit {result.returncode}\n{text[-2500:]}")
         return text
 
+    receipt, = [Path(expand(item)) for item in spec["prepare"]["done"]]
+    receipt.parent.mkdir(parents=True, exist_ok=True)
+    receipt.write_text("stale")
     disc.write_bytes(image("SLXX_111.11"))
-    assert "unrecognized boot file" in run("prepare", fail=True)
+    failure = run("prepare", fail=True)
+    assert "unrecognized boot file" in failure and "wrong-input game " in failure and not receipt.exists()
     disc.write_bytes(image(am.PAL))
     for marker in ("EE drained, VU drained", "Verified warm cache"):
-        assert marker in run("prepare"), marker
+        prepared = run("prepare")
+        assert marker in prepared and "progress 1.0 " in prepared, marker
+        manifest, = data.rglob("easy-setup.json")
+        assert receipt.read_bytes() == manifest.read_bytes()
         print("PASS", marker, flush=True)
     saves, = map(lambda item: Path(expand(item)), spec["saves"])
     assert not saves.exists()

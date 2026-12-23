@@ -452,14 +452,25 @@ def main():
                     args.iso = Path(path)
                 if not args.native and not args.container:
                     args.container = mode == "container"
+    launcher = os.getenv("AM_LAUNCHER_DATA")
+    receipt = None
+    if launcher and args.action == "prepare":
+        receipt = Path(launcher).resolve() / "setup/auto-modellista.json"
+        receipt.unlink(missing_ok=True)
+        print("progress 0.02 Checking the PS2 disc", flush=True)
     if args.action == "check":
         serial, elf = fixture()
         variant = "pal"
     else:
         if not args.iso:
             parser.error("Pass your PS2 ISO")
-        iso = source_image(args.iso)
-        serial, elf = identify(iso)
+        try:
+            iso = source_image(args.iso)
+            serial, elf = identify(iso)
+        except ValueError:
+            if receipt:
+                print("wrong-input game Choose a complete US or European Auto Modellista PS2 ISO.", flush=True)
+            raise
         variant = layout(serial, elf)
     digest = hashlib.sha256(elf).hexdigest()
     print(f"{serial}: layout={variant}, ELF SHA256={digest}", flush=True)
@@ -492,6 +503,8 @@ def main():
     build = work / ("build" + suffix)
     testing = args.test or args.action == "check"
     compiler_env = {}
+    if receipt:
+        print("progress 0.10 Building the local runner", flush=True)
     if args.container:
         cxx, compiler_env = container_build(iso, testing, work)
     else:
@@ -521,13 +534,23 @@ def main():
         if testing:
             run("ctest", "--test-dir", build, "--output-on-failure", "-E", "blit-shader")
     if args.action == "prepare":
+        if receipt:
+            print("progress 0.50 Checking the disc and race cache", flush=True)
         warmup.prepare(work, build / ("ps2run" + EXE), boot, iso, variant, cxx, compiler_env)
+        if receipt:
+            # Only publish the verified inventory. The per-disc manifest is
+            # still authoritative on every repair, even if the receipt exists.
+            receipt.parent.mkdir(parents=True, exist_ok=True)
+            with tempfile.TemporaryDirectory(dir=receipt.parent) as tmp:
+                pending = Path(tmp) / receipt.name
+                shutil.copyfile(work / "easy-setup.json", pending)
+                pending.replace(receipt)
+            print("progress 1.0 Auto Modellista is ready", flush=True)
     if args.action != "play":
         return
     quick = work / ("qa" if args.headless else "player")
     quick.mkdir(exist_ok=True)
     data = quick
-    launcher = os.getenv("AM_LAUNCHER_DATA")
     if launcher and not args.headless:
         # A launcher backup must never include RAM snapshots or generated code.
         data = Path(launcher).resolve() / "saves" / work.name

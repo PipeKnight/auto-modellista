@@ -94,6 +94,36 @@ jobs:
           curl -fsSL --retry 3 https://recomplauncher.com/schema/recomplauncher.json -o schema.json
           python3 -m pip install jsonschema==4.25.1
           python3 -c 'import json, jsonschema; jsonschema.validate(json.load(open("recomplauncher.json")),json.load(open("schema.json")))'
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        if: github.event.repository.private
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Sign a detached private provenance bundle
+        if: github.event.repository.private
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          npm ci --prefix .github/private-attest --ignore-scripts --no-audit --no-fund
+          node .github/private-attest/sign.mjs
+      - name: Attest the six tested assets
+        if: ${{ !github.event.repository.private }}
+        id: public-attestation
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6
+        with:
+          subject-checksums: release/SHA256SUMS
+      - name: Verify the signer workflow and source commit for every package
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PUBLIC_BUNDLE: ${{ steps.public-attestation.outputs.bundle-path }}
+        working-directory: release
+        run: |
+          if [[ -n "$PUBLIC_BUNDLE" ]]; then cp "$PUBLIC_BUNDLE" provenance.jsonl; fi
+          for file in *.exe *.zip *.tar.gz *.AppImage *.dmg; do
+            gh attestation verify "$file" --bundle provenance.jsonl --repo "$GITHUB_REPOSITORY" \
+              --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/release-packages.yml" \
+              --source-digest "$GITHUB_SHA"
+          done
       - uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f
         with:
           name: desktop-${{ github.sha }}
@@ -104,9 +134,6 @@ jobs:
             release/*.tar.gz
             release/*.dmg
             release/SHA256SUMS
+            release/provenance.jsonl
           if-no-files-found: error
           retention-days: 30
-      - name: Attest the six tested assets
-        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6
-        with:
-          subject-checksums: release/SHA256SUMS

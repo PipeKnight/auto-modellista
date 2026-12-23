@@ -4,7 +4,34 @@ One source tree for Windows x64, Linux x64 and Apple Silicon macOS. Bring an
 Auto Modellista PS2 ISO. The launcher translates the EE executable on your
 machine and uses the selected ISO for assets. No game files are included.
 
-## Run
+## Desktop packages (alpha)
+
+Use your own US (`SLUS-20642`) or European (`SLES-51191`) PS2 ISO.
+Keep the ISO available during play. The first preparation needs network
+access for build dependencies and can take several minutes.
+
+| Platform | Package and first run |
+|---|---|
+| Windows x64 | Run `AutoModellista.exe` in a writable folder, or install it with `AutoModellista-Setup.exe`. Choose the disc and **Prepare / repair**, then **Play**. The Windows ZIP contains the portable executable and Easy Setup profile. |
+| Linux x64 | Install the dependencies below. Make the AppImage executable or extract the tarball and run `AutoModellista/AppRun`. Pass `--disc "/path/to/game.iso"` or select a disc with Zenity or KDialog. |
+| macOS 15+ arm64 | Install Xcode Command Line Tools, CMake and Ninja. Open the DMG, drag **Auto Modellista** to Applications and open it. The app is ad hoc signed. |
+
+For automated setup use `--prepare --disc PATH` and for play use
+`--direct --disc PATH`. The optional `--data-dir PATH` selects a writable
+workspace. The Linux default is `$XDG_DATA_HOME/auto-modellista` or
+`~/.local/share/auto-modellista`; replace the package in place to update it.
+Linux users with Podman instead of native build tools can pass `--container`
+to both commands. Standalone player data is in the disc's `player/` folder.
+With the included RecompLauncher profile, cards and settings instead go
+under `{data}/saves/<serial>-<id>/` and game logs go to `{data}/logs/`.
+Quick states, recordings and compiled code stay outside the backup folder.
+
+Build candidates in **Actions → Release packages** using a three-part
+version. The workflow tests all six packages on their target hosts, checks
+the recorded commit and file hashes, then collects them with `SHA256SUMS`.
+See the [acceptance checklist](ACCEPTANCE.md) for publication and testing status.
+
+## Run from source
 
 **Windows:** open `Start.cmd` or drop an ISO on it. The first run downloads
 checksum-pinned tools into `local/portable`. The script remembers the last

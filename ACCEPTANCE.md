@@ -111,12 +111,12 @@ See [validation](VALIDATION.md) for the private US disc route and
 ## Distribution
 
 - [ ] 20. Versioned Windows portable EXE, installer and Easy Setup ZIP; Linux AppImage and tar.gz; Apple Silicon DMG. Same-commit Actions builds with checksums, attestations and no user/game data. Verify each packaged entry point, CLI, preparation, updates and saves.
-  - [ ] Build and test Windows portable, installer and Easy Setup ZIP.
-  - [ ] Build and test Linux AppImage and tarball.
-  - [ ] Build and test the mounted macOS arm64 DMG.
+  - [x] Build and test Windows portable, installer and Easy Setup ZIP.
+  - [x] Build and test Linux AppImage and tarball.
+  - [x] Build and test the mounted macOS arm64 DMG.
   - [ ] Check the six artifacts from a single Actions revision, SHA-256, provenance and release readiness.
 - [ ] 21. RecompLauncher profile and package integration tests. Record Developer Hub date, exact published version, score ≥5/6 and missing features. No release or listing at baseline.
-  - [ ] Check the packaged profile's disc selection, preparation and controls on each host.
+  - [x] Check the packaged profile's disc selection, preparation and controls on each host.
   - [ ] Verify save backup/restore and log discovery through RecompLauncher.
   - [ ] Verify the actual Developer Hub card, published version, date, score and missing features.
 
@@ -239,3 +239,5 @@ See [validation](VALIDATION.md) for the private US disc route and
 - 2026-12-23 — 19: verified PCSX2 2.8.2 portable, US BIOS 2.00, NTSC `SLUS-20642` CRC `6D76177B`. Confirmed matching 960×720 Immediate Vulkan swapchains on RTX 4070. Selected Arcade → Single Race → Suzuka → red Viper GTS → AT, normal CPU, boost on, three laps. All eight starting positions and driver slots matched. The initial comparison exposed a metric override in the old native state; rebuilding a US default grid for the matched comparison.
 - 2026-12-23 — 19 passed: [matched comparison](VALIDATION.md#pcsx2-comparison). Fresh US mph grid, five matching race times, places, gears and dashboard speeds. PCSX2 59.94 FPS twice; native 60.00/60.06. Native 1% lows were lower. At 7,128 ms the player's position differed by 0.0057 world units, speed by 0.026 km/h. Recorded image and AI differences; no claim of equivalence or higher throughput.
 - 2026-12-23 — 20: [CI 51243748806](https://github.com/PipeKnight/auto-modellista/actions/runs/51243748806) passed on all three platforms. Built Windows 0.1.3 portable and setup executables and compared both Easy Setup ZIP members byte-for-byte. The packaged profile passed the live JSON schema (SHA-256 prefix `9ce10aeb396011a3`). Added a common package test and Linux packaging with a stable writable build path for read-only AppImage mounts.
+- 2026-12-23 — 20: Windows `q98p7ulv` passed installation, Play, repair, reinstall, quick states, controls, scale and wheel tests. Both real disc layouts were identified correctly by the EXE extracted from the ZIP. A first cross-platform test expected a graphics file without changing preferences. Fixed the test to toggle fullscreen with F11 and account for the Linux card lock. On `3bbea8f`, native Linux `pack-WePMvGfY` passed both AppImage (`529_mo98`) and unpacked tarball (`ntkxugdm`): invalid ISO, preparation twice, racing triggers, F5/F8, file logs, backup restore and reuse. Packaging rejected an extra ISO, a different revision and a modified installer in controlled receipt tests. [Actions package run](https://github.com/PipeKnight/auto-modellista/actions/runs/51246293951).
+- 2026-12-23 — 20–21: all three package jobs passed on `3bbea8f`, including mounted DMG, Windows upgrade and all four profile command tests. Six downloaded files matched SHA256SUMS. The last job failed when GitHub refused to store provenance for a personal private repository. Switched private builds to a detached GitHub Sigstore bundle and added per-file signature checks. Added `prepare.done` backed by the verified setup manifest, launcher progress and `wrong-input game`. Local packaged Windows test removed a stale receipt on invalid input and published the exact manifest after a verified warm setup. Four real US/PAL logs yielded monotonic progress to 0.95 before final verification.

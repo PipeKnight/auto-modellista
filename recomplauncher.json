@@ -14,6 +14,8 @@
   "prepare": {
     "program": ["AutoModellista.exe", "AutoModellista.AppImage", "AppRun", "Auto Modellista.app"],
     "args": ["--prepare", "--disc", "{input:game}", "--data-dir", "{data}"],
+    "env": {"AM_LAUNCHER_DATA": "{data}"},
+    "done": ["{data}/setup/auto-modellista.json"],
     "label": "Build locally and warm up the race cache"
   },
   "start": {

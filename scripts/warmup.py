@@ -48,14 +48,21 @@ def reached_race(text, end):
 def forward_progress(lines, stream):
     # Keep raw output private and forward short milestones to the launcher.
     compiled = 0
+    finishing = False
     for line in lines:
         stream.write(line)
         batch = re.search(rb"\[vu-live [^]]+\] (\d+) new vector programs compiled", line)
         if batch:
             compiled += int(batch[1])
             print(f"[setup] Compiled {compiled} vector programs...", flush=True)
+            if not finishing and os.getenv("AM_LAUNCHER_DATA"):
+                fraction = 0.55 + 0.35 * min(compiled / 130, 1)
+                print(f"progress {fraction:.3f} Compiled {compiled} vector programs", flush=True)
         elif line.startswith(b"[ee] stopped after ") and b"frame limit reached" in line:
             print("[setup] Finishing background compilation...", flush=True)
+            finishing = True
+            if os.getenv("AM_LAUNCHER_DATA"):
+                print("progress 0.95 Finishing background compilation", flush=True)
 
 
 def run_warmup(cmd, stage, env, log):

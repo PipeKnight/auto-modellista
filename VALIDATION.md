@@ -1246,6 +1246,29 @@ The native launcher can prepare the disc without a separate BIOS and
 offers the optional metric HUD and trigger layout. Its local code
 generation and preparation add first-run cost compared with PCSX2.
 
+## Desktop release checks
+
+The `Release packages` workflow builds the Windows portable and installer
+EXEs, Windows Easy Setup ZIP, Linux x64 AppImage and tarball, and macOS
+arm64 DMG from the selected commit. `scripts/release.py` rejects unexpected
+files and mismatched versions, revisions or hashes before combining the
+three build-host receipts. The output of `sha256sum --strict -c SHA256SUMS`
+must list exactly six successful checks. Check provenance separately with
+`gh attestation verify FILE --bundle provenance.jsonl --repo PipeKnight/auto-modellista --signer-workflow
+PipeKnight/auto-modellista/.github/workflows/release-packages.yml --source-digest COMMIT`.
+The private workflow uses GitHub's Sigstore instance and ships the detached
+bundle because the hosted attestations API excludes personal private repositories.
+
+`tests/package_entry.py` reads the profile from each package. It runs the
+declared commands with a private test data folder and a synthetic PS2 disc:
+invalid disc, cold preparation, warm reuse, fullscreen 3×, racing triggers,
+F11, F5/F8, file log discovery and restoring a backup before a second launch.
+The test loop never writes a card, so the restore test uses its own F5 card
+sidecar. This tests the profile commands independently of the launcher UI.
+`tests/windows_entry.py` also exercises installation, WinForms, shortcuts,
+updates and repair. `scripts/mac/check.sh` exercises Launch Services and
+verifies the signature before and after the run on the mounted disk image.
+
 ## Open checks
 
 Test HUD on other courses and live mirror reflections, physical controller behavior
