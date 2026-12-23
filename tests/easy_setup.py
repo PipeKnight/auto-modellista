@@ -17,6 +17,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("work", type=Path)
     parser.add_argument("--disc", type=Path, required=True)
+    parser.add_argument("--runner", type=Path)
     parser.add_argument("--cxx", default=os.environ.get("CXX", "clang++"))
     args = parser.parse_args()
     iso = args.disc.resolve(strict=True)
@@ -25,7 +26,7 @@ def main():
     original = args.work.resolve(strict=True)
     if (original / serial).read_bytes() != elf:
         parser.error("Prepared runner does not match the disc")
-    runner = original / "build" / ("ps2run" + am.EXE)
+    runner = args.runner.resolve(strict=True) if args.runner else original / "build" / ("ps2run" + am.EXE)
     if not shutil.which(args.cxx):
         parser.error("Pass --cxx with the path to clang++")
     compiler = Path(shutil.which(args.cxx)).absolute()
@@ -72,17 +73,11 @@ def main():
         print("PASS early stop rejected after failed compiler", flush=True)
 
     # Interrupt the real run on its first output, before it can finish.
-    def interrupt(cmd, *, cwd, env, stdout, stderr):
-        with subprocess.Popen(cmd, cwd=cwd, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT) as proc:
-            line = proc.stdout.readline()
-            proc.kill()
-            proc.wait(timeout=30)
-            if not line or not proc.returncode:
-                raise RuntimeError("Did not interrupt a running game")
-            stdout.write(line)
+    def interrupt(lines, stream):
+        stream.write(next(lines))
         raise KeyboardInterrupt
 
-    with patch.object(subprocess, "run", interrupt):
+    with patch.object(warmup, "forward_progress", interrupt):
         try:
             prepare()
         except KeyboardInterrupt:
@@ -104,15 +99,16 @@ def main():
         raise RuntimeError("Rebuilt a valid cache")
     print("PASS verified cache reuse and identity", flush=True)
 
-    def launch(folder, cache):
+    def launch(folder, cache, marker_only=False):
         folder.mkdir()
         env = {k: v for k, v in os.environ.items() if not k.startswith(("AM_", "PS2_", "SDL_"))}
         env.update(AM_DRAIN_LIVE="1", PS2_GS="software", PS2_VU_CXX=str(compiler),
                    PS2_EE_LIVE=str(cache / "ee"), PS2_VU_LIVE=str(cache / "vu"),
                    PS2_VU_LIVE_JOBS="1", PS2_EE_LIVE_JOBS="1", PS2_VU_LIVE_DELAY_MS="600000",
                    PS2_VU_LIVE_PRIORITY="normal")
+        frames = 310 if marker_only else state["identity"]["frames"]
         cmd = [runner, boot, "--disc", iso, "--no-record", "--rtc", str(state["identity"]["rtc"]),
-               "--frames", str(state["identity"]["frames"]),
+               "--frames", str(frames),
                "--memcard", folder / "test.ps2", "--game-dir", folder, "--quick-dir", folder]
         for key in state["identity"]["presses"]:
             cmd.extend(["--press", key])
@@ -120,7 +116,9 @@ def main():
         with output.open("xb") as stream:
             subprocess.run(cmd, env=env, cwd=folder, stdout=stream, stderr=stream, timeout=600, check=True)
         text = output.read_text(errors="replace")
-        stop, = (s for s in log.read_text(errors="replace").splitlines() if s.startswith("[ee] stopped"))
+        stop = f"[ee] stopped after {frames} frames,"
+        if not marker_only:
+            stop, = (s for s in log.read_text(errors="replace").splitlines() if s.startswith("[ee] stopped"))
         if stop not in text or "[setup] EE drained, VU drained" not in text:
             raise RuntimeError("Cold/warm stop mismatch")
         return text
@@ -138,7 +136,7 @@ def main():
         stale = work / "stale"
         (stale / "ee").mkdir(parents=True)
         shutil.copy2(marker, stale / "ee")
-        text = launch(stale / "run", stale)
+        text = launch(stale / "run", stale, marker_only=True)
         if "10980 instructions" not in text or "made with the normal flags" not in text:
             raise RuntimeError("Missing library's marker suppressed full translation")
         print("PASS stale marker did not suppress the full EE translation", flush=True)

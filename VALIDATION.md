@@ -163,6 +163,16 @@ obsolete batches and a second execution without translation, including
 the exact stop frame and cycle. It also checks the bytes and timestamps
 of a test card, garage profile, graphics settings and quick state.
 
+Identity v4 continues past the old Arcade menu route on both verified
+discs. It selects the default car and automatic transmission, then holds
+Cross through frame 5010 (US) or 5260 (PAL). A successful setup requires
+at least 60 speed changes in the 30–400 km/h range in the last 240
+intervals, using the relocated player object, plus completed EE and VU
+translation. Unknown revisions still run 15 frames without scripted input.
+An interrupted run must leave no valid completion record. The launcher
+reports each compiled batch and the final compiler drain; only the private
+log contains the tracked speed words.
+
 Windows cold runs, 2026-12-23, software renderer and scratch cards:
 
 | Disc | Frames | EE cycles | New VU programs | Cache files |
@@ -868,6 +878,7 @@ and `PS2_EE_CXX` to the same Clang executable used for that runner.
 ```text
 python tests/race_timing.py WORK --disc ISO --runner EXE --modes sdl
 python tests/race_timing.py WORK --disc ISO --runner EXE --inputs DRIVE.inputs
+python tests/race_timing.py WORK --disc ISO --runner EXE --inputs DRIVE.inputs --cache setup --setup PREPARED_WORK
 python tests/race_timing.py WORK --disc ISO --runner EXE --inputs DRIVE.inputs --cache warm --modes immediate --uncapped
 ```
 
@@ -892,6 +903,70 @@ are included in `elapsed` only. FPS uses all 609 consecutive vblank
 intervals; 1% low is 1000 divided by the mean of the slowest seven in
 milliseconds. Stalls count intervals strictly over 100 ms. The uncapped
 run measures throughput; audio is intentionally allowed to fall behind.
+The `setup` case instead copies **only** the manifest-listed EE and VU
+files after rechecking the disc, runner and every listed file. No later
+gameplay translations are included.
+
+### December 23 measurements
+
+Windows x64, i7-12700, RTX 4070 (621.47), Vulkan, 1×, one live compiler
+worker per processor type. These are elapsed emulation intervals, not a
+monitor scan-out trace. A separate Rust build was active during these
+diagnostic runs. The old DX12 run, virtual-trigger runs and recorded drive are
+three separate comparisons. The trigger test uses the corrected partial
+throttle and reaches 19.17 km/h at 4870 instead of the old digital 128.11.
+Both new trigger runs matched the complete speed trace (`35e61b4ae8d69695`).
+
+| Device / presentation | Cache | FPS | 1% low | Worst ms @ frame | >100 ms | Dry / silent s | Stretched / at cap s | Dropped |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| RTX SDL dummy | cold | 14.29 | 2.83 | 401.09 @ 4540 | 116 | 17 / 7.01 | 34.10 / 13.71 | 0 |
+| RTX SDL dummy | warm | 39.50 | 13.78 | 81.13 @ 4694 | 0 | 0 / 0 | 14.23 / 0.11 | 0 |
+| RTX FIFO | cold | 21.74 | 4.83 | 256.99 @ 4564 | 64 | 11 / 3.13 | 21.96 / 13.24 | 0 |
+| RTX FIFO | warm | 58.10 | 29.86 | 39.37 @ 4661 | 0 | 0 / 0 | 1.41 / 0 | 0 |
+| RTX Immediate | cold | 19.13 | 4.34 | 292.40 @ 4482 | 69 | 13 / 3.18 | 26.43 / 18.09 | 0 |
+| RTX Immediate | warm | 58.79 | 31.25 | 40.25 @ 4906 | 0 | 0 / 0 | 0.64 / 0 | 0 |
+| RTX Immediate, uncapped | warm | 64.12 | 4.78 | 393.52 @ 4841 | 4 | 3 / 0.27 | 1.03 / 0.43 | 140160 |
+| UHD 770 FIFO | cold | 19.73 | 6.96 | 169.06 @ 4425 | 94 | 12 / 2.73 | 27.05 / 15.87 | 0 |
+| UHD 770 FIFO | warm | 58.03 | 17.51 | 228.01 @ 4403 | 1 | 0 / 0 | 0 / 0 | 0 |
+| UHD 770 Immediate | cold | 18.06 | 3.06 | 469.05 @ 4586 | 136 | 21 / 7.41 | 23.90 / 16.07 | 0 |
+| UHD 770 Immediate | warm | 57.65 | 26.91 | 59.07 @ 4958 | 0 | 0 / 0 | 1.22 / 0.06 | 0 |
+
+`52s4pcmn`: 109 of 116 SDL stalls occurred in the first 200 intervals.
+The first 24 VU programs took 22.4 s to compile. Total interpreted calls
+fell from 298,056 to zero with 134 programs preloaded. The historical
+run averaged 7.52 FPS, below the sustained 12 FPS needed to feed the
+device even at 5× stretch. The underrun mechanism reproduced; the count
+depends on work scheduling, input and backend.
+
+`mdd038cx`: 367,095 and 393,750 interpreted calls with empty caches.
+All 133 cold stalls spent over half their interval in `post_present`,
+which also waits for the VU queue. No corresponding long GPU handover
+was logged. The two longest audio production gaps were 245.53 and
+271.51 ms; warmed they fell to 23.78 and 20.07 ms with no interpretation.
+Each run delivered 15,250 batches of 32 stereo frames. The warmed
+uncapped `z6m7u74y` instead stalled at 4841–42 and 4861–62, with
+249.8 ms in present and 150.2 ms in SDL display event polling. Its
+488,000 generated frames include 140,160 dropped before playback.
+The capped runs had no dropped samples. Shutdown silence is reported
+separately by the callback and excluded from underruns.
+
+`t04y2e3q`: Intel UHD 770 (101.7092) exposed FIFO and Immediate.
+The same input digest `89dfbdde7e8eb18d`, all 41 checkpoints,
+24,627,122,176 final cycles and 488,000 stereo frames matched the RTX.
+All 230 cold stalls overlapped interpreted VU work, but not all delay
+was CPU interpretation. The worst also had a 245.7 ms GPU submit.
+The single FIFO warm stall followed a 231.3 ms first submit. The audio
+start gate kept the device paused through that delay, with 50 ms queued
+and no underrun.
+
+To isolate the timing from the soundtrack, build `tests/stretch_test.cpp`
+with `host/stretch.cpp` (C++20, `-O2`) and run `stretch_test replay
+PATH/TO/pushes.txt`. The same 15,250 timestamps now feed a synthesized
+tone to a virtual 48 kHz device with 1,024-frame blocks. The simulation
+does not recreate device wake-up jitter or the six-picture startup gate.
+Cold FIFO/Immediate reproduced 12/13 starvation events on the RTX traces
+and 13/22 on the UHD traces; all four warm traces had zero. Thus the
+producer timing alone suffices to reproduce the symptom.
 
 ## Open checks
 

@@ -66,7 +66,9 @@ runner with a tiny synthetic program and runs the CPU-only tests, including
 virtual SDL controllers through the PS2 SIO2 protocol. CI uses this mode.
 
 **Easy Setup** (`prepare`, `.\Start.ps1 -Prepare`, or **Prepare / repair**)
-also runs a short headless session with a disposable memory card. It waits
+also runs a headless session with a disposable memory card. For the verified
+US and European discs it drives onto Suzuka to compile the racing code
+before the first race. This can take several minutes. It waits
 for background translations and records the disc, runner, compiler and cache
 checksums in `easy-setup.json`. Run preparation again to verify or repair the
 cache. If it stops early, see `easy-setup.log` in the same disc folder.

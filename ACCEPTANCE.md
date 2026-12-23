@@ -98,10 +98,11 @@ See [validation](VALIDATION.md) for the private US disc route and
   - [x] Save, exit, reload and verify the result and garage/card behavior in a new process.
   - [x] Review pictures and sound through the race, result transitions and movie.
 - [ ] 18. Performance and sound: compare cold/warm with VSync on/off and original cap; FPS, 1% lows, worst frame, stalls >100 ms, underruns, stretching and dropped samples. Investigate 105 dummy-device underruns. Include UHD 770 1× and real Linux gameplay.
-  - [ ] Reproduce the 610-frame virtual trigger run and compare VU-cold and warm timing on the same input.
-  - [ ] Measure the stock race recording with the original cap, FIFO and Immediate at 1× on Windows. Compare warm uncapped throughput separately.
+  - [x] Reproduce the 610-frame virtual trigger run and compare VU-cold and warm timing on the same input.
+  - [x] Measure the stock race recording with the original cap, FIFO and Immediate at 1× on Windows. Compare warm uncapped throughput separately.
   - [ ] Check the same replay and audio counters on UHD 770 and native Linux.
   - [ ] Locate slow frames and distinguish chip output, callback underruns and muted shutdown. Record limitations and any corrective measurements.
+  - [ ] Extend disc preparation into the race on both verified layouts. Compare a first drive using only the published setup cache.
 - [ ] 19. Matched PCSX2 comparison: record version, settings, route, advantages and regressions.
 
 ## Distribution
@@ -210,3 +211,6 @@ See [validation](VALIDATION.md) for the private US disc route and
 - 2026-12-23 — 17: US opening `sound-film-c27z6d0g` matched 102 pictures against ISO MPEG; 93 unambiguous. ADX offsets at 1/6/12/25/40/47 s all matched +0.48 vblank relative to video. Private pad run `pilot-_k2mk52b` completed three laps, standings and automatic replay. Stock verification pending.
 - 2026-12-23 — 17 passed: [US Suzuka](VALIDATION.md#full-suzuka-run) `finish-zklg5w7t`, 8th in 8:53.875. Stock replay 4400 → 42100: 12 sector gates, 2,513/2,513 checkpoints and 30,160,000 stereo frames. F5 at 37200, fresh process matched all 3,920,000 remaining stereo frames, results and replay images, card and end cycles. Rechecked the eight cold Garage Life captures including migration.
 - 2026-12-23 — 18: Linux US from the same private grid reached 5020 / 24,676,274,176 cycles on llvmpipe with successful EE and VU drain. Historical 105-underrun run spent 33.24 s at its 5× stretch limit. Comparing isolated cache conditions.
+- 2026-12-23 — 18: [Windows 1×](VALIDATION.md#race-timing-procedure) `52s4pcmn` SDL and `mdd038cx` WebGPU: all 249 cold stalls included VU interpretation. Warming the cache eliminated stalls and underruns in all three capped comparisons. All 41 checkpoints and 488,000 SPU2 stereo frames accounted for per WebGPU run. `z6m7u74y` uncapped encountered a separate presentation and display event stall.
+- 2026-12-23 — 18: Intel UHD 770 `t04y2e3q` 1× matched the RTX checkpoints and cycles. FIFO/Immediate cold 12/21 underruns, warm 0/0. The first FIFO submit cost 231.3 ms even with warm VU. Replacing the chip mix with a tone while keeping input timings reproduced starvation on all four cold traces and none of the warm traces. The desktop was also compiling Rust; separate measurements queued.
+- 2026-12-23 — 18: generic `o2dm5s8n` passed 15-frame setup, lock, interruption, relaunch and repair through the new progress pipe. Old US and PAL logs forwarded 17 and 12 compiled programs with byte-identical private logs. New race validation rejected menu-only, stationary, invalid and short traces on both layouts.

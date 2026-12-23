@@ -4,6 +4,7 @@ import json
 import os
 from pathlib import Path
 import re
+import struct
 import subprocess
 import tempfile
 
@@ -20,6 +21,50 @@ ROUTES = {
                    "1450:start:6", "1600:start:6", "1760:start:6", "1940:cross:6", "2100:cross:6")),
     "generic": (15, ()),
 }
+
+
+def preparation_route(variant):
+    frames, presses = ROUTES[variant]
+    if variant == "generic":
+        return frames, presses
+    # The menus do not exercise the racing VU programs. Continue with the
+    # default car and automatic transmission, then accelerate on Suzuka.
+    us = variant == "us"
+    start, end = (4401, 5010) if us else (4351, 5260)
+    select = tuple(f"{i}:cross:6" for i in range(2120 if us else 2260, start, 160))
+    return end, (*presses, *select, f"{start}:cross:{end-start}")
+
+
+def reached_race(text, end):
+    # PS2_TRACK follows the player object, which can move between boots.
+    speeds = [struct.unpack(">f", bytes.fromhex(word))[0] for frame, word in
+              re.findall(r"^\[track\] frame (\d+) [0-9A-F]{8} ([0-9A-F]{8})$", text, re.M)
+              if end-240 <= int(frame) <= end]
+    return sum(30 < speed < 400 for speed in speeds) >= 60
+
+
+def forward_progress(lines, stream):
+    # Keep raw output private and forward short milestones to the launcher.
+    compiled = 0
+    for line in lines:
+        stream.write(line)
+        batch = re.search(rb"\[vu-live [^]]+\] (\d+) new vector programs compiled", line)
+        if batch:
+            compiled += int(batch[1])
+            print(f"[setup] Compiled {compiled} vector programs...", flush=True)
+        elif line.startswith(b"[ee] stopped after ") and b"frame limit reached" in line:
+            print("[setup] Finishing background compilation...", flush=True)
+
+
+def run_warmup(cmd, stage, env, log):
+    with log.open("wb") as stream, subprocess.Popen(
+            cmd, cwd=stage, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT) as proc:
+        try:
+            forward_progress(proc.stdout, stream)
+            return proc.wait()
+        except BaseException:
+            proc.kill()
+            raise
 
 
 def session_lock(local):
@@ -110,10 +155,10 @@ def publish(stage, work, variant):
 
 
 def prepare(work, runner, boot, iso, variant, cxx, compiler_env):
-    frames, presses = ROUTES[variant]
+    frames, presses = preparation_route(variant)
     record = work / "easy-setup.json"
     print("[setup] Checking disc and build...", flush=True)
-    identity = dict(version=3, layout=variant, frames=frames, rtc=REPLAY_EPOCH, presses=list(presses), iso=sha256(iso), boot=sha256(boot),
+    identity = dict(version=4, layout=variant, frames=frames, rtc=REPLAY_EPOCH, presses=list(presses), iso=sha256(iso), boot=sha256(boot),
                     runner=sha256(runner), compiler=compiler_identity(cxx), builder=compiler_env.get("AM_BUILDER_IMAGE"))
     if current(record, identity):
         print("[setup] Verified warm cache", flush=True)
@@ -133,16 +178,19 @@ def prepare(work, runner, boot, iso, variant, cxx, compiler_env):
                    PS2_VU_LIVE=str(stage / "vu"), PS2_ENHANCED_SETTINGS=str(data / "graphics.ini"),
                    PS2_VU_LIVE_JOBS="1", PS2_EE_LIVE_JOBS="2", PS2_VU_LIVE_PRIORITY="normal",
                    PS2_NO_LOG_COPY="1")
+        if variant != "generic":
+            env["PS2_TRACK"] = "@53f170+17c,4" if variant == "us" else "@5105c0+17c,4"
         flags = [arg for key in presses for arg in ("--press", key)]
         cmd = [runner, boot, "--disc", iso, "--game-dir", data, "--memcard", data / "scratch.ps2",
                "--quick-dir", data, "--no-record", "--rtc", str(REPLAY_EPOCH), "--frames", str(frames), *flags]
         log = work / "easy-setup.log"
-        with log.open("wb") as stream:
-            result = subprocess.run(cmd, cwd=stage, env=env, stdout=stream, stderr=stream)
+        code = run_warmup(cmd, stage, env, log)
         text = log.read_text(errors="replace")
-        if (result.returncode or "[setup] EE drained, VU drained" not in text or "[crash]" in text or
+        if (code or "[setup] EE drained, VU drained" not in text or "[crash]" in text or
                 not re.search(rf"stopped after {frames} frames, \d+ cycles: frame limit reached", text)):
-            raise ValueError(f"Disc warmup failed ({result.returncode}); see {log}")
+            raise ValueError(f"Disc warmup failed ({code}); see {log}")
+        if variant != "generic" and not reached_race(text, frames):
+            raise ValueError(f"Disc warmup did not reach the race; see {log}")
         files = publish(stage, work, variant)
         state = {"identity": identity, "files": files,
                  "inventory": hashlib.sha256(json.dumps(files, sort_keys=True).encode()).hexdigest()}

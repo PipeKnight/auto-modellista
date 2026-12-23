@@ -35,11 +35,25 @@ def summary(folder, start, end):
     gpu = re.search(r"^\[gpu\] (.+) on (Vulkan|Direct3D 12|Metal)$", log, re.M)
     mode = re.search(r"presenting with (\w+) ", log)
     require(audio and stretch and gpu, "Missing device, stretch or GPU counters")
+    require(not re.search(r"compiler stopped|compile step failed|failed to compile|could not start the compiler", log, re.I),
+            "Compiler failed during measurement")
+    pushes = [(float(t), int(size), int(frame)) for t, size, _, frame in
+              (line.split() for line in (folder / "pushes.txt").read_text().splitlines()) if int(size) < 100000]
+    samples = sum(entry[1] for entry in pushes)
+    # The device report rounds accepted seconds to hundredths (±240 frames).
+    require(samples == (end-start)*800 and abs(samples - int(audio[5]) - round(float(audio[1])*48000)) <= 240,
+            "Incomplete NTSC audio production")
+    gap, after = max(((b[0]-a[0])*1000, b[2]) for a, b in zip(pushes, pushes[1:]))
+    shutdown = re.search(r"([\d.]+) s of device callbacks after the final buffer drained", log)
     return dict(cycles=int(stop[1]), gpu=gpu[1], api=gpu[2], present=mode[1] if mode else "SDL",
                 intervals=len(rows), fps=round(1000/statistics.mean(wall), 2),
                 low1=round(1000/statistics.mean(worst), 2), worst_ms=max(wall),
                 worst_frame=int(rows[wall.index(max(wall))][0]), stalls=sum(t > 100 for t in wall),
                 wait_window_ms=round(statistics.mean(r[3] for r in rows), 2),
+                chip_frames=samples, max_push_gap_ms=round(gap, 2), gap_ends_at=after,
+                shutdown_s=float(shutdown[1]) if shutdown else 0,
+                stalls_interpreted=sum(r[1] > 100 and r[6] > 0 for r in rows),
+                stalls_window=sum(r[1] > 100 and r[3] > r[1]/2 for r in rows),
                 interpreted=int(sum(r[6] for r in rows)), underruns=int(audio[3]),
                 silence_s=float(audio[4]), dropped=int(audio[5]), stretched_s=float(stretch[1]),
                 at_limit_s=float(stretch[2]), sound_s=float(audio[1]), device_s=float(audio[2]),
@@ -55,7 +69,8 @@ def main():
     parser.add_argument("--inputs", type=Path, help="stock replay from race.state; omit for the 610-frame SDL trigger test")
     parser.add_argument("--frames", type=int, default=610)
     parser.add_argument("--modes", nargs="+", default=["fifo", "immediate"], choices=["fifo", "immediate", "sdl"])
-    parser.add_argument("--cache", nargs="+", choices=["cold", "warm"], default=["cold", "warm"])
+    parser.add_argument("--cache", nargs="+", choices=["cold", "warm", "setup"], default=["cold", "warm"])
+    parser.add_argument("--setup", type=Path, help="directory with verified Easy Setup cache")
     parser.add_argument("--integrated", action="store_true")
     parser.add_argument("--uncapped", action="store_true")
     parser.add_argument("--scale", type=int, choices=range(1, 5), default=1)
@@ -67,6 +82,14 @@ def main():
     exe = args.runner.resolve(strict=True)
     serial, elf = am.identify(iso)
     require(am.layout(serial, elf) == "us" and (work / serial).read_bytes() == elf, "US disc mismatch")
+    if "setup" in args.cache:
+        setup = (args.setup or work).resolve(strict=True)
+        record = setup / "easy-setup.json"
+        manifest = json.loads(record.read_text())
+        identity = manifest["identity"]
+        require(identity["layout"] == "us" and identity["runner"] == am.warmup.sha256(exe)
+                and identity["iso"] == am.warmup.sha256(iso) and am.warmup.current(record, identity),
+                "Unverified preparation cache")
     base = Path(tempfile.mkdtemp(prefix="timing-", dir=work / "qa"))
     print(base, flush=True)
     start, end = 4400, 4400 + args.frames
@@ -82,8 +105,8 @@ def main():
                 list(range((start//15 + 1)*15, end+1, 15)) and rows[-1].startswith("e ") and
                 int(rows[-1].split()[1]) >= end, "Missing replay checkpoints")
         inputs = base / "route.inputs"
-        inputs.write_text("\n".join(prefix) + f"\ne {end}\n")
-        flags = ["--replay", inputs, "--aspect", "4:3"]
+        inputs.write_bytes(("\n".join(prefix) + f"\ne {end}\n").encode())
+        flags = ["--replay", inputs, "--aspect", "4:3", "--rtc", str(am.warmup.REPLAY_EPOCH)]
     else:
         require(args.frames == 610 and args.modes == ["sdl"], "Use --modes sdl for the historic trigger test")
         (base / "input.txt").write_text("0 plug 0\n4460 axis 0 righttrigger 4096 410\n4870 axis 0 lefttrigger 32767 140\n")
@@ -92,9 +115,15 @@ def main():
         for cache in args.cache:
             path = base / f"{mode}-{cache}"
             path.mkdir()
-            # Keep EE translation constant. VU-cold starts with no vector libraries.
+            # The cold/warm pair shares the same EE inputs. For setup use
+            # only the files on its inventory, excluding any later gameplay.
             for kind in ("ee", "vu"):
                 (path / kind).mkdir()
+                if cache == "setup":
+                    for name in manifest["files"]:
+                        if name.startswith(kind + "/"):
+                            shutil.copy2(setup / name, path / name)
+                    continue
                 if kind == "vu" and cache == "cold":
                     continue
                 for file in (work / kind).iterdir():
@@ -104,6 +133,7 @@ def main():
                    k in ("PS2_VU_CXX", "PS2_EE_CXX")}
             env.update(PS2_GPU_BACKEND=args.backend, PS2_GS="gpu", PS2_SCALE=str(args.scale),
                        PS2_TEST_HIDDEN_WINDOW="1", PS2_FRAME_LOG=str(path / "frames.txt"),
+                       PS2_AUDIO_PUSHLOG=str(path / "pushes.txt"),
                        PS2_HITCH_LOG="100", PS2_NO_LOG_COPY="1", PS2_VU_LIVE_JOBS="1", PS2_EE_LIVE_JOBS="1",
                        PS2_EE_LIVE=str(path / "ee"), PS2_VU_LIVE=str(path / "vu"),
                        PS2_KEYS=str(path / "keys.ini"), PS2_ENHANCED_SETTINGS=str(path / "graphics.ini"))
@@ -141,7 +171,14 @@ def main():
                 data["speed_trace"] = hashlib.sha256("\n".join(tracked).encode()).hexdigest()
                 require(not results or results[0]["speed_trace"] == data["speed_trace"], "Speed trace mismatch")
             require(data["present"].lower() == mode, "Presentation mode not honored")
-            require((data["vu_loaded"] > 0) == (cache == "warm"), "Unexpected VU cache")
+            require(data["api"] == {"dx12": "Direct3D 12", "vulkan": "Vulkan"}[args.backend]
+                    and f"ms at {args.scale}x" in log, "Unexpected graphics backend or scale")
+            require(("PS2_NO_LIMIT is set" in log) == args.uncapped, "Unexpected frame cap")
+            require((data["vu_loaded"] > 0) == (cache != "cold"), "Unexpected VU cache")
+            if cache == "cold":
+                require(data["vu_built"] > 0, "No live translation completed")
+            if cache == "setup":
+                data["setup_frames"] = identity["frames"]
             require(not results or results[0]["cycles"] == data["cycles"], "Different guest execution")
             data.update(cache=cache, capped=not args.uncapped, scale=args.scale, default_audio=args.device,
                         elapsed=round(time.monotonic()-started, 2), runner=hashlib.sha256(exe.read_bytes()).hexdigest())
