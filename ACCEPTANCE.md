@@ -48,6 +48,7 @@ See [validation](VALIDATION.md) for the private US disc route and
 - [ ] 08. Steam/Bazzite entry point, single-session lock, controller behavior, container build and live compiler. Check actual launch/relaunch, 3× preset, quick menu and save location.
   - [x] Linux host build, launch and remembered disc, preset, quick menu and live translation.
   - [x] Podman synthetic disc build, offline compilation and host loading, second launch lock.
+  - [x] Compare the fullscreen US preset, relaunch and classic override on a managed 1280×800 Linux display; check dropped presentations.
   - [ ] Physical handheld and Steam client launch.
 
 ## Windows native and common setup
@@ -81,6 +82,7 @@ See [validation](VALIDATION.md) for the private US disc route and
   - [x] Wire the common wheel input into the launcher, F6 wizard and guest pad protocol.
   - [x] Check the eight virtual layouts, saved calibration and hotplug behavior.
   - [x] Match steering, partial/full pedals, release and reconnect in both races.
+  - [x] Disconnect separate Linux virtual pedals under power and reconnect with both pedals held.
   - [ ] Record physical base, pedals and driver separately.
 - [ ] 14. Force feedback: trace USB, distinguish startup sweep, default off, mock motor limits/neutral/turn/pause/disconnect/exit. Verify physical output separately.
   - [x] Guest protocol tests and mock motor, including neutral, positive/negative force, pause, disconnect, driver errors, timeout and shutdown.
@@ -88,7 +90,7 @@ See [validation](VALIDATION.md) for the private US disc route and
   - [x] Check the in-game Driving Force / GT Force switch on both discs.
   - [x] Compare matched on/off race traces and guest speed for both regions.
   - [x] Check the actual Linux SDL haptic driver against an isolated kernel virtual device.
-  - [ ] Trace a cold US race through the host to the virtual Linux force-feedback device.
+  - [x] Trace a cold US race through the host to the virtual Linux force-feedback device.
   - [ ] Physical steering base, force response and safe stop.
 - [x] 15. Audit sibling fixes against this backend, including GPU queue, texture cache, reads, sprite batching, vector/field accuracy, audio startup, pause, frame timer, log shutdown and diagnostics. Reproduce relevant defects before porting fixes.
   - [x] Queue allocation failure, wrap and spill; upload cache adjacency, in-flight overlap and wrap.
@@ -130,7 +132,8 @@ See [validation](VALIDATION.md) for the private US disc route and
   - [x] Launch the extracted AppImage through native Linux RecompLauncher with settings and F5/F8.
   - [x] Verify the real US ISO through Linux RecompLauncher using the downloaded AppImage.
   - [x] Verify the real US ISO with the downloaded Windows ZIP, including cold setup and warm launch.
-  - [ ] Run the real US ISO via Windows RecompLauncher.
+  - [x] Run the real US ISO via Windows RecompLauncher.
+  - [ ] Drive from boot to Suzuka via Windows RecompLauncher, checking pressure and in-race F5/F8.
   - [x] Verify save backup/restore and log discovery through RecompLauncher.
   - [ ] Verify the actual Developer Hub card, published version, date, score and missing features.
 
@@ -272,3 +275,11 @@ See [validation](VALIDATION.md) for the private US disc route and
 - 2026-12-23 — 05/20: [injected device loss](VALIDATION.md#vulkan-device-loss) reproduced the Vulkan abort on frame 93 with the downloaded Windows build. No early callback in a separate probe. The SDL presentation workaround passed; card bytes unchanged in all five runs. Spontaneous device-loss cause and in-session recovery remain open.
 - 2026-12-23 — 20–21: downloaded Windows ZIP `windows-a475df0` finished US preparation in 1,428.9 s, verified reuse in 5.2 s, and ran windowed RTX 4070 Vulkan in 10.0 s. 310 / 1,525,678,116, no compilation on either repeat. Independently verified the completion receipt, all 26 cache digests and runner.
 - 2026-12-23 — 21: Windows `installed-Crk9b3` passed the actual launcher commands on the synthetic disc. Five clean exits and recent logs, four control schemes, two ZIPs verified and restored (3 then 5 files), exact card and INIs, successful relaunch. No warnings in the installed entry after Play.
+- 2026-12-23 — 04: [707f878 CI](https://github.com/PipeKnight/auto-modellista/actions/runs/51252609665) passed all three hosts including macOS arm64.
+- 2026-12-23 — 14: `game-ufaKtGvO` reached the Linux SDL haptic driver from a cold US race. All 355 track records and end cycles matched Windows `usb-xmj2czij`. The three non-idle guest levels mapped exactly to +322, +954 and −915 at 5%. Verified stop and erase on the kernel virtual device.
+- 2026-12-23 — 08: bare Xvfb `handheld-sUy45o4N` matched all 39 recorded fullscreen presents and both 79,794,988-byte F5 states on relaunch. Repeated `Outdated` errors dropped other pictures. Investigating native X11 geometry vs the requested fullscreen size.
+- 2026-12-23 — 13: `game-P8V2jJ0X` passed a US race with two kernel virtual devices. The game released throttle after disconnect; reconnecting pedals while held did not apply them. Calibration persisted and braking worked after release.
+- 2026-12-23 — 08: [managed display replay](VALIDATION.md#handheld-launch-and-relaunch) `handheld-TZZwsh1W` traced repeated `Outdated` to a 1280×720 X11 window under bare Xvfb. Openbox honored 1280×800. All three managed runs passed 77 presents with no drops. Both fullscreen launches matched 60/60 distinct guest frames. The log checker rejected the dropped, duplicate, classic and incorrectly classified sessions.
+- 2026-12-23 — 21: `installed-0AquPr` used a junction for launcher data. This changed CMake's tool path, relinked the runner and invalidated the previous cache. Setup reached 5010 / 24,627,122,176 and reported `done` after all 130 VU programs; the initial warm-reuse assertion correctly failed. Verified all 26 refreshed cache hashes. `art-check-2rttg7jh` reproduced the three original captures and all store PNG pixels with that runner.
+- 2026-12-23 — [ec05040 CI](https://github.com/PipeKnight/auto-modellista/actions/runs/51254020695) passed native Ubuntu, Windows and Apple Silicon jobs.
+- 2026-12-23 — 21: Windows `installed-x9yEm9` passed real US setup, reuse, Play, F5/F8 at frame 160, log discovery and a clean Developer report on the isolated installed record. Rechecked the private draft tag `v0.1.3`, target `a475df0` and all eight asset digests.

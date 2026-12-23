@@ -406,6 +406,49 @@ disc, toolchain and executable. Both offline compiler probes returned 73
 when loaded by the host. This exercises the shortcut script with SDL dummy
 devices on Ubuntu, not the Steam client or Bazzite hardware.
 
+### Handheld launch and relaunch
+
+On the handheld, prepare the US disc as in the [Steam instructions](README.md#run-from-source).
+For this check set the shortcut's launch options to `PS2_PAD_LOG=1 %command%`.
+Launch it in Gaming Mode, open the quick menu with Select + Start, close
+with Circle, then save and load with F5 and F8 (bind two rear buttons to
+these keys or use a keyboard). Quit normally and repeat from Steam without
+selecting the image again. From the checkout, pass the two matching
+`local/linux/SLUS_206.42-62d6380687050d42/player/logs/ps2run_*.log` files to:
+
+```sh
+python3 tests/handheld_session.py FIRST.log RELAUNCH.log
+```
+
+The check requires fullscreen 16:9 at 3×, racing triggers, Vulkan,
+the controller menu, two different quick saves restored in the same
+profile and no reported swap-chain drops. `--scripted` is for the QA
+controller script. Record the device, OS, Steam Input layout and observed
+return to Gaming Mode separately; the game log cannot identify the client.
+
+US `handheld-TZZwsh1W` on Ubuntu 24.04, SDL2, llvmpipe and Xvfb:
+`xwininfo` showed a 1280×720 window at +0+40 without a window manager,
+even though SDL reported fullscreen and WebGPU used 1280×800. Vulkan
+returned `Outdated` repeatedly. Bare `handheld-sUy45o4N` recorded only
+39 presents in each fullscreen run. The same test with Openbox 3.6.1
+showed 1280×800 at +0+0 and no dropped pictures. Use a managed display
+or `--windowed` for this X11 setup.
+
+With Openbox, `play.sh --native ISO`, `play.sh` and `play.sh --classic
+--windowed --scale 1 --aspect 4:3` loaded frame 4790, opened the menu
+at 4794, resumed and reached 4850 / 23,840,690,176 cycles. All three
+logged 77 presents, including redraws and replay after F8. Each readback
+matched the reference shader. The first occurrence of each of the 60
+guest frames matched across the two 3× runs (1920×1344 to 1280×800).
+Menu time advances the pad script while guest time is paused: F5 saved
+4805 and 4798 respectively, so the two states are not directly comparable.
+F8 restored the corresponding state in each run, including 4819 on the
+classic path (640×448 to 960×720). All card sidecars were 8,650,752 bytes.
+Both relaunches reused the runner and remembered ISO. This exercises the
+Linux shortcut and virtual controller, not a physical handheld.
+
+### Desktop CI history
+
 [CI run 51147910031](https://github.com/PipeKnight/auto-modellista/actions/runs/51147910031)
 linked the synthetic runner and passed all 15 tests on each of Windows x64,
 Linux x64 and macOS arm64. macOS has not been tested with the disc.
@@ -751,6 +794,16 @@ braking overlapped a speed drop on the classic route too; use the matched
 straight-line controls above to quantify braking. Revalidated all three
 logs after a separate shell wrapper error following the last process exit.
 
+Linux `game-P8V2jJ0X` repeated the wheel run with one `uinput` device
+for steering and another for pedals. F6 recorded two distinct SDL GUIDs.
+Removing the pedal device under full throttle cleared Cross on frame
+4892. Guest throttle fell 127 → 115 → … → 7 → 0 by frame 4904. The
+replacement device reported both pedals down on reconnect. Releasing
+only the throttle did not arm it; both guest demands stayed zero through
+4918. After both releases the next brake stroke reached 64, 127 and 0.
+`wheel.ini` stayed byte-identical across the reconnect. This tests the
+Linux driver path with simulated devices, not a particular USB pedal set.
+
 ### USB feedback
 
 `wheel-feedback` exercises the OHCI endpoint and effect mixer with mock
@@ -807,6 +860,21 @@ self-aligning torque: contact, slip and speed also vary. PAL `usb-ukqrp6yk`
 vs `usb-cyk8e9m0` gave eight +25 packets at frames 5127–5137 in each run
 and otherwise idle levels. The PAL startup sweep ended at tick 4756 and
 the first unblocked command was at 11540. No physical motor was used.
+
+Linux `game-ufaKtGvO` used the prepared `a475df0` runner, a single
+`uinput` wheel and the same 25 button inputs as `usb-xmj2czij`. Started
+from the US disc, not a state. F7 at 100, 4200 and 4900 armed the device
+just once. The initial checker expected the arm **after** the frame 4200
+log. `system.cpp` calls `on_vblank` before logging, and the arm appeared
+immediately **before** that line. Rechecked the complete archived trace:
+all 355 track records matched Windows, including 102.376 → 123.521 →
+50.942 km/h, and both ended at 4970 / 24,430,513,572 cycles.
+
+At 5% the non-idle guest levels +25, +74 and −71 predicted SDL levels
++322, +954 and −915. The kernel recorded precisely those levels on 35,
+52 and 51 play requests, respectively. All 32 uploads specified 80 ms;
+there were 12 stops and one erase. Driver refreshes do not correspond
+one-to-one to USB commands. No idle or startup-sweep level was played.
 
 ### Driving Force options
 
@@ -1431,6 +1499,26 @@ No ISO, compiled code or quick state. Replaced the files in the isolated
 profile with test text; `restore_backup` restored all three, then all
 five byte-for-byte, including the 8,650,752-byte card. The next Play
 still used mouse steering and the same card.
+
+Windows `installed-0AquPr` used the US disc in the isolated RecompLauncher
+library. Mapping `recompdata` to the earlier CLI data directory through a
+junction changed `CMAKE_COMMAND` from `data/…` to `recompdata/…`. Ninja
+rebuilt 29 targets including the embedded headers and relinked the runner.
+Its digest changed to `00933b74bc30bdb2…`. This correctly triggered a new
+preparation instead of the expected warm hit. The launcher reported 21
+monotonic progress events in `extras`, including 130 compiled programs,
+final drain and completion. Verified 5010 / 24,627,122,176 and all 26
+new cache digests. The same runner reproduced the three original 3×
+store captures and their 1920×1080 RGB pixels (`art-check-2rttg7jh`).
+
+On the next launch using the same path (`installed-x9yEm9`), `setup_copy`
+verified the cache and wrote an identical receipt. Neither setup nor
+Play rebuilt anything. The launcher selected 16:9, 1×, racing triggers
+and windowed mode. The game used RTX 4070 Vulkan, WebGPU and 130 VU
+programs. F5 at 160 and F8 at 205 restored frame 160. The process
+closed normally at 310 / 1,525,678,116. `recent_log` returned the
+launcher log and `dev_check` had no warnings for the installed entry.
+This is a local integration result, not a Developer Hub feature score.
 
 Linux `test-pbhytMVr`: the extracted `a475df0` AppImage prepared US on
 the native Linux filesystem. Preparation ended at 5010 / 24,627,122,176
