@@ -1,0 +1,5 @@
+FROM docker.io/library/ubuntu:24.04
+RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+    ca-certificates clang-18 cmake curl g++ libsdl2-dev ninja-build python3 unzip \
+    && rm -rf /var/lib/apt/lists/*
+ENV CXX=/usr/bin/clang++-18

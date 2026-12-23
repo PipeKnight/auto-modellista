@@ -16,6 +16,18 @@ PowerShell 7 if your Windows PowerShell installation disables scripts.
 headers, curl, unzip and Vulkan drivers. Use a native Linux filesystem for the
 checkout. Set `CXX=clang++-18` if Clang has a version suffix.
 
+**Steam / Bazzite:** run `./play.sh --container "/path/to/game.iso"` once
+from the checkout. This uses Podman to build the tools and game locally.
+Keep the builder image for offline translation during gameplay. With Clang
+and the build dependencies already installed, use `--native` instead.
+Add `play.sh` as a non-Steam game and leave Steam Play compatibility
+disabled. The next launch remembers the ISO and builder in
+`local/linux/steam.txt`. The supported US disc gets the Ally preset;
+pass `--classic` to skip it. The PAL and generic layouts use normal defaults.
+Use Select + Start for the quick menu. Saves are in
+`local/linux/<serial>-<id>/player/` with either builder. A second launcher
+is blocked from preparing or using the same checkout during play.
+
 **macOS (Apple Silicon):** install Xcode Command Line Tools and
 `brew install cmake ninja`. On macOS 15 or newer, run
 `bash scripts/mac/package.sh` from an arm64 checkout to build

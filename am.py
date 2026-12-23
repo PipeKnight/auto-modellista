@@ -140,7 +140,7 @@ def configure(build, cxx, *args):
     # Start with a fresh cache instead when switching portable toolchains.
     cache = build / "CMakeCache.txt"
     fresh = []
-    if (HOST == "windows" or MAC_APP) and cache.is_file():
+    if cache.is_file():
         settings = cache.read_text(encoding="utf-8")
         old = re.search(r"^CMAKE_CXX_COMPILER:\w+=(.+)$", settings, re.M)
         source = re.search(r"^CMAKE_HOME_DIRECTORY:INTERNAL=(.+)$", settings, re.M)
@@ -254,6 +254,26 @@ def fixture():
     return "fixture", bytes(elf)
 
 
+def container_build(iso, testing, work):
+    if not shutil.which("podman"):
+        raise ValueError("Install Podman for --container, or choose --native with a host Clang toolchain")
+    scripts = ROOT / "scripts/linux"
+    recipe = scripts / "Containerfile"
+    image = "localhost/auto-modellista-builder:" + hashlib.sha256(recipe.read_bytes()).hexdigest()[:16]
+    if subprocess.run(["podman", "image", "exists", image]).returncode:
+        run("podman", "build", "-t", image, "-f", recipe, scripts)
+    run("podman", "run", "--rm", "--pull=never", "--userns=keep-id", "--security-opt", "label=disable",
+        "-v", f"{ROOT}:{ROOT}:ro", "-v", f"{LOCAL}:{LOCAL}:rw", "-v", f"{iso}:/input.iso:ro",
+        "-w", ROOT, "-e", "AM_CONTAINER_BUILD=1", "-e", f"AM_JOBS={os.getenv('AM_JOBS', '4')}",
+        image, "python3", "-B", "am.py", "build", "/input.iso", *(["--test"] if testing else []))
+    compiler = scripts / "live-compiler.sh"
+    if not os.access(compiler, os.X_OK):
+        raise ValueError(f"Missing executable live compiler: {compiler}")
+    for subdir in ("ee", "vu"):
+        (work / subdir).mkdir(exist_ok=True)
+    return str(compiler), {"AM_BUILDER_IMAGE": image, "AM_LIVE_CACHE": str(work)}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=["inspect", "build", "play", "check"])
@@ -272,10 +292,40 @@ def main():
     parser.add_argument("--ally", action="store_true", help="Ally US preset (3x, wide, racing, metric, garage checkpoints)")
     parser.add_argument("--mouse", action="store_true", help="separate mouse steering key file")
     parser.add_argument("--test", action="store_true", help="run tests against this build")
+    parser.add_argument("--steam", action="store_true", help="remember the Linux disc and use the Ally preset on supported US discs")
+    parser.add_argument("--classic", action="store_true", help="skip the Steam Ally preset")
+    builder = parser.add_mutually_exclusive_group()
+    builder.add_argument("--container", action="store_true", help="build using Podman on Linux")
+    builder.add_argument("--native", action="store_true", help="use the host compiler on Linux")
     argv = sys.argv[1:]
     split = argv.index("--") if "--" in argv else len(argv)
-    args = parser.parse_args(argv[:split])
+    args = parser.parse_intermixed_args(argv[:split])
     extra = argv[split+1:]
+    if (args.container or args.native or args.steam) and HOST != "linux":
+        parser.error("--steam, --container and --native require Linux")
+    if args.steam and args.action != "play":
+        parser.error("--steam requires play")
+    if args.classic and (not args.steam or args.ally or args.racing):
+        parser.error("--classic requires Steam mode without --ally or --racing")
+    nested = HOST == "linux" and os.getenv("AM_CONTAINER_BUILD") == "1" and args.action == "build"
+    if args.container and (nested or args.action not in ("build", "play")):
+        parser.error("--container requires build or play with an ISO")
+    if HOST == "linux" and args.action != "inspect" and not nested:
+        import fcntl
+        LOCAL.mkdir(parents=True, exist_ok=True)
+        session = (LOCAL / "session.lock").open("a")
+        try:
+            fcntl.flock(session, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            raise ValueError("Auto Modellista is already preparing or running")
+        if args.steam:
+            remembered = LOCAL / "steam.txt"
+            if remembered.is_file():
+                mode, path = remembered.read_text(encoding="utf-8").split("\n", 1)
+                if not args.iso:
+                    args.iso = Path(path)
+                if not args.native and not args.container:
+                    args.container = mode == "container"
     if args.action == "check":
         serial, elf = fixture()
         variant = "pal"
@@ -291,6 +341,8 @@ def main():
         parser.error("--pal-480p requires the supported PAL layout (SLES-51191)")
     if args.action == "inspect":
         return
+    if args.steam and variant == "us" and not args.classic:
+        args.ally = True
     if args.ally:
         args.metric = args.autosave = args.progressive = args.racing = True
         args.fullscreen = not (args.windowed or args.headless)
@@ -298,12 +350,6 @@ def main():
         args.scale = args.scale or 3
     if variant != "us" and (args.metric or args.autosave):
         parser.error("The garage and speedometer hooks require the supported US layout")
-    cxx = shutil.which(os.getenv("CXX", "clang++"))
-    if not cxx:
-        parser.error("Set CXX to Clang (LLVM-MinGW on Windows)")
-    if HOST == "windows":
-        # A shared portable toolchain can be mounted through a junction.
-        cxx = str(Path(cxx).resolve())
     work = LOCAL / f"{serial}-{digest[:16]}"
     work.mkdir(parents=True, exist_ok=True)
     boot = work / serial
@@ -311,22 +357,37 @@ def main():
         raise ValueError("Cached boot code differs; move the affected local folder aside")
     if not boot.exists():
         boot.write_bytes(elf)
-    tools = LOCAL / "tools"
-    gpu = dependencies()
-    configure(tools, cxx)
-    compile_targets(tools, "eerecomp")
-    generated = work / "generated"
-    generate(tools / ("eerecomp" + EXE), boot, generated, variant)
-    build = work / "build"
-    configure(build, cxx, f"-DPS2_GENERATED={generated}", f"-DPS2_WGPU_DIR={gpu}", f"-DAM_VARIANT={variant}")
+    suffix = "-container" if nested or args.container else ""
+    build = work / ("build" + suffix)
     testing = args.test or args.action == "check"
-    compile_targets(build, "ps2run", *(CHECKS if testing else []))
-    if testing:
-        run("ctest", "--test-dir", build, "--output-on-failure", "-E", "blit-shader")
+    compiler_env = {}
+    if args.container:
+        cxx, compiler_env = container_build(iso, testing, work)
+    else:
+        cxx = shutil.which(os.getenv("CXX", "clang++"))
+        if not cxx:
+            parser.error("Set CXX to Clang (LLVM-MinGW on Windows)")
+        if HOST == "windows":
+            # A shared portable toolchain can be mounted through a junction.
+            cxx = str(Path(cxx).resolve())
+        tools = LOCAL / ("tools" + suffix)
+        gpu = dependencies()
+        configure(tools, cxx)
+        compile_targets(tools, "eerecomp")
+        generated = work / ("generated" + suffix)
+        generate(tools / ("eerecomp" + EXE), boot, generated, variant)
+        configure(build, cxx, f"-DPS2_GENERATED={generated}", f"-DPS2_WGPU_DIR={gpu}", f"-DAM_VARIANT={variant}")
+        compile_targets(build, "ps2run", *(CHECKS if testing else []))
+        if testing:
+            run("ctest", "--test-dir", build, "--output-on-failure", "-E", "blit-shader")
     if args.action != "play":
         return
     data = work / ("qa" if args.headless else "player")
     data.mkdir(exist_ok=True)
+    if args.steam:
+        temp = remembered.with_suffix(".tmp")
+        temp.write_text(("container" if args.container else "native") + "\n" + str(iso), encoding="utf-8")
+        temp.replace(remembered)
     env = dict(os.environ, PS2_VU_CXX=cxx, PS2_EE_CXX=cxx, PS2_VU_LIVE=str(work / "vu"),
                PS2_EE_LIVE=str(work / "ee"), PS2_WINDOW_TITLE="Auto Modellista",
                PS2_ENHANCED_SETTINGS=str(data / "graphics.ini"),
@@ -335,6 +396,7 @@ def main():
                AM_METRIC="1" if args.metric else "0",
                AM_PAL_480P="1" if args.pal_480p else "0",
                AM_PROFILE_PATH=str(data / "garage-progress.bin") if args.autosave else "")
+    env.update(compiler_env)
     if args.scale:
         env["PS2_SCALE"] = str(args.scale)
     if args.ally:

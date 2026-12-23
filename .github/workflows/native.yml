@@ -30,6 +30,11 @@ jobs:
       - name: Compile synthetic program, runner and tests
         if: runner.os != 'Windows'
         run: python3 am.py check
+      - name: Linux Steam shortcut and offline live compiler
+        if: runner.os == 'Linux'
+        run: |
+          command -v podman || sudo apt-get install -y podman
+          python3 -B tests/linux_entry.py --container
       - name: Portable toolchain and synthetic runner tests
         if: runner.os == 'Windows'
         run: ./Start.ps1 -Check

@@ -43,6 +43,9 @@ See [validation](VALIDATION.md) for the private US disc route and
   - [ ] Garage name, vehicle, play time and settings retained after a cold start.
   - [ ] Native fallback, preservation of rejected files and Ally upgrade.
 - [ ] 08. Steam/Bazzite entry point, single-session lock, controller behavior, container build and live compiler. Check actual launch/relaunch, 3× preset, quick menu and save location.
+  - [ ] Linux host build, launch and remembered disc, preset, quick menu and live translation.
+  - [ ] Podman synthetic disc build, offline compilation and host loading, second launch lock.
+  - [ ] Physical handheld and Steam client launch.
 
 ## Windows native and common setup
 
