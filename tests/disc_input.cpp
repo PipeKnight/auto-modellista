@@ -288,7 +288,8 @@ bool boot(const Segment &s, std::uint32_t phoff, std::uint32_t &entry, const Seg
     put(elf, 52, 1u); put(elf, 56, s.offset); put(elf, 60, s.vaddr); put(elf, 68, s.filesz); put(elf, 72, s.memsz);
     if (last) { put(elf, 84, 1u); put(elf, 88, last->offset); put(elf, 92, last->vaddr); put(elf, 100, last->filesz); put(elf, 104, last->memsz); }
     for (int i = 0; i < 16; ++i) elf[0x100 + i] = static_cast<std::uint8_t>(0xA0 + i);
-    const auto path = std::filesystem::temp_directory_path() / "ps2-disc-input-test.elf";
+    const auto path = std::filesystem::temp_directory_path() /
+        ("ps2-disc-input-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()) + ".elf");
     { std::ofstream(path, std::ios::binary).write(reinterpret_cast<const char *>(elf.data()), static_cast<std::streamsize>(elf.size())); }
     const bool ok = ps2::load_elf(path.string(), entry);
     std::filesystem::remove(path);
@@ -366,6 +367,17 @@ void elf_tests() {
         check(img.segments().size() == 2 && img.segments()[0].address == 0x00100000u &&
               img.segments()[1].address == 0x00200000u && img.segments()[1].bytes.size() == 0x3000u,
               "Image::load: skips scratchpad/out-of-RAM headers and merges overlapping zero-file-size BSS segments");
+        const auto rejected = [&](std::size_t offset, std::uint32_t value) {
+            auto damaged = elf;
+            put(damaged, offset, value);
+            try { (void)recomp::Image::load(damaged); }
+            catch (const std::runtime_error &) { return true; }
+            return false;
+        };
+        check(rejected(52 + 20, 8), "Image::load: segment does not fit memory size");
+        check(rejected(52 + 4, 0xfffffff0u), "Image::load: wrapped file extent");
+        check(rejected(52 + 8, 0x01fffff0u), "Image::load: segment straddles EE RAM limit");
+        check(rejected(28, 0xfffffff0u), "Image::load: truncated program table");
     }
 }
 
@@ -376,9 +388,9 @@ void disc_folder_tests() {
     record(img, at, 30, 19, false, "SYSTEM.CNF;1");
     const char *cnf_text = "BOOT2 = cdrom0:\\X;1";
 
-    const auto dir = std::filesystem::temp_directory_path() / "ps2-disc-folder-test";
+    const auto dir = std::filesystem::temp_directory_path() /
+        ("ps2-disc-folder-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
     std::error_code ec;
-    std::filesystem::remove_all(dir, ec);
     std::filesystem::create_directories(dir / "layer0", ec);
 
     {
@@ -413,9 +425,9 @@ void disc_bundle_tests() {
     const char *cnf_text = "BOOT2 = cdrom0:\\X;1";
     const char *boot_arg = "cdrom0:\\X;1";
 
-    const auto bundle_path = std::filesystem::temp_directory_path() / "ps2-disc-bundle-test.bin";
+    const auto bundle_path = std::filesystem::temp_directory_path() /
+        ("ps2-disc-bundle-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()) + ".bin");
     std::error_code ec;
-    std::filesystem::remove(bundle_path, ec);
 
     {
         std::vector<std::uint8_t> blob(128, 0x90);  // synthetic runner prefix

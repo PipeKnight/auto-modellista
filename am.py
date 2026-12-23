@@ -12,6 +12,7 @@ import subprocess
 import sys
 import tempfile
 import zipfile
+import zlib
 
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT / "scripts"))  # also works with embedded Windows Python
@@ -30,7 +31,7 @@ US_LAYOUT = "62d6380687050d425b0e3d5e58a2c54ec23909ef9ed8be816428edc7d1036c80"
 PAL_LAYOUT = "73a89cdd8d555a7fd3a22d3dd86d79783439cd8356b71e87481c3a30a72c1525"
 CHECKS = ["ps2aspecttest", "ps2padtest", "ps2savetest", "ps2eeliveupgradetest", "am-vu-drain", "am-profile", "am-steering",
           "ps2enhancedsettingstest", "ps2enhancedmenutest", "ps2crttest",
-          "ps2imagetest", "ps2keycardtest", "ps2displaylinestest"]
+          "ps2imagetest", "ps2keycardtest", "ps2displaylinestest", "ps2discinputtest"]
 if HOST == "windows":
     CHECKS.append("am-compiler-handles")
 
@@ -39,11 +40,20 @@ def source_image(path):
     source = path.resolve(strict=True)
     if source.suffix.lower() != ".zip":
         return source
+    try:
+        return import_zip(source)
+    except (zipfile.BadZipFile, NotImplementedError, EOFError, zlib.error, RuntimeError) as error:
+        raise ValueError(f"Cannot read the disc ZIP: {error}") from error
+
+
+def import_zip(source):
     with zipfile.ZipFile(source) as archive:
         images = [f for f in archive.infolist() if f.filename.lower().endswith(".iso")]
         if len(images) != 1 or not 0 < images[0].file_size <= (9 << 30):
             raise ValueError("Expected one PS2 ISO in the ZIP")
         entry = images[0]
+        if entry.flag_bits & 1:
+            raise ValueError("Extract the encrypted ISO locally before selecting it")
         cache = (LOCAL if MAC_APP else ROOT / "local") / "images"
         cache.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(dir=cache) as tmp:
@@ -53,36 +63,95 @@ def source_image(path):
                 while chunk := src.read(1 << 20):
                     digest.update(chunk)
                     dst.write(chunk)
+            if image.stat().st_size != entry.file_size:
+                raise ValueError("Incomplete ISO in ZIP")
             identify(image)
             target = cache / (digest.hexdigest() + ".iso")
-            image.replace(target)
+            if not target.is_file() or warmup.sha256(target) != digest.hexdigest():
+                image.replace(target)
             return target
 
 
+def validate_program(elf):
+    if len(elf) < 52 or elf[:7] != b"\x7fELF\x01\x01\x01" or struct.unpack_from("<HHI", elf, 16) != (2, 8, 1):
+        raise ValueError("Not a 32-bit little-endian PS2 executable")
+    entry, ph, sh = struct.unpack_from("<III", elf, 24)
+    header, stride, count, sh_size, sections = struct.unpack_from("<5H", elf, 40)
+    if (header != 52 or stride != 32 or not 1 <= count <= 1024 or ph < 52 or ph + count * stride > len(elf)
+            or (sections and (sh_size != 40 or sh < 52 or sh + sh_size * sections > len(elf)))):
+        raise ValueError("Invalid ELF header table")
+    executable = False
+    for pos in range(ph, ph + stride * count, stride):
+        kind, offset, addr, _, size, memory, flags, _ = struct.unpack_from("<8I", elf, pos)
+        if kind != 1:
+            continue
+        if size > memory or offset + size > len(elf) or addr + memory > 32 << 20:
+            raise ValueError("Invalid ELF load segment")
+        if flags & 1 and addr <= entry and entry + 4 <= addr + size:
+            executable = True
+    if not executable or entry % 4:
+        raise ValueError("No executable code at the PS2 entry point")
+
+
+def validate_archives(image, files):
+    # The regional AFS01 name varies. Validate the actual index, including
+    # unused slots, without reading hundreds of MB of payloads at startup.
+    archives = {name: f for name, f in files.items() if re.fullmatch(r"AFS\d\d[^/]*\.AFS", name)}
+    if not {"AFS00", "AFS01", "AFS02"} <= {name[:5] for name in archives}:
+        raise ValueError("Missing Auto Modellista AFS archives")
+    for name, (_, _, lba, size) in archives.items():
+        if size < 16:
+            raise ValueError(f"Truncated {name}")
+        magic, count = struct.unpack("<4sI", disc.read_at(image, lba, 0, 8))
+        end = 8 + count * 8
+        if magic != b"AFS\0" or not 1 <= count <= 65536 or end > size:
+            raise ValueError(f"Invalid AFS index: {name}")
+        entries = disc.read_at(image, lba, 8, count * 8)
+        populated = False
+        for offset, length in struct.iter_unpack("<II", entries):
+            if length:
+                if offset < end or offset + length > size:
+                    raise ValueError(f"Invalid AFS extent: {name}")
+                populated = True
+        if not populated:
+            raise ValueError(f"Empty AFS archive: {name}")
+
+
 def identify(iso):
-    image = disc.Image(str(iso))
     try:
-        files = {f[0].upper(): f for f in image.files()}
+        image = disc.Image(str(iso))
+    except SystemExit as error:
+        raise ValueError(str(error)) from error
+    try:
+        if image.size % disc.SECTOR or not 17 <= image.layers[0].sectors <= image.size // disc.SECTOR:
+            raise ValueError("Truncated or invalid ISO volume")
+        files = {}
+        for entry in image.files():
+            name = entry[0].upper()
+            if name in files:
+                raise ValueError(f"Duplicate disc path: {name}")
+            if entry[2] * disc.SECTOR + entry[3] > image.size:
+                raise ValueError(f"Truncated disc file: {name}")
+            files[name] = entry
 
         def read(name, limit):
             entry = files.get(name)
-            if not entry or not 0 < entry[3] <= limit or entry[2] * disc.SECTOR + entry[3] > image.size:
+            if not entry or not 0 < entry[3] <= limit:
                 raise ValueError(f"Missing, invalid or truncated {name}")
             return disc.read_at(image, entry[2], 0, entry[3])
 
         cnf = read("SYSTEM.CNF", 65536).decode("utf-8-sig", "replace")
-        boots = re.findall(r"(?im)^\s*BOOT2\s*=\s*cdrom0:[\\/]*([^;\s]+)(?:;1)?\s*$", cnf)
-        if len(boots) != 1 or boots[0].upper() not in (US, PAL):
+        boots = [line.strip() for line in cnf.splitlines() if re.match(r"(?i)^\s*BOOT2?\b", line)]
+        boot = re.fullmatch(r"(?i)BOOT2\s*=\s*cdrom0:[\\/]*([^;\s]+)(?:;1)?", boots[0]) if len(boots) == 1 else None
+        if not boot or boot[1].upper() not in (US, PAL):
             raise ValueError("Expected Auto Modellista USA or Europe; unrecognized boot file or custom loader")
-        serial = boots[0].upper()
+        serial = boot[1].upper()
         elf = read(serial, 32 << 20)
-        if len(elf) < 52 or elf[:6] != b"\x7fELF\x01\x01" or struct.unpack_from("<HH", elf, 16) != (2, 8):
-            raise ValueError("Not a 32-bit little-endian PS2 executable")
-        afs = [f for name, f in files.items() if re.fullmatch(r"AFS\d\d[^/]*\.AFS", name)]
-        if len(afs) < 2 or any(f[3] < 8 or f[2] * disc.SECTOR + f[3] > image.size or
-                              disc.read_at(image, f[2], 0, 4) != b"AFS\0" for f in afs):
-            raise ValueError("Missing or damaged Auto Modellista AFS archives")
+        validate_program(elf)
+        validate_archives(image, files)
         return serial, elf
+    except (SystemExit, struct.error) as error:
+        raise ValueError(f"Damaged ISO: {error}") from error
     finally:
         image.file.close()
 
@@ -231,12 +300,17 @@ def generate(tool, boot, generated, variant):
     pedals = variant != "generic" and boot.name in (US, PAL)
     if pedals:
         hooks += b"-pedals-v1"
-    stamp = hashlib.sha256(tool.read_bytes() + hooks).hexdigest()
+    stamp = hashlib.sha256(tool.read_bytes() + hooks + boot.read_bytes()).hexdigest()
     marker = generated / "complete"
+
+    def manifest(folder):
+        return [stamp] + sorted(f"{p.name}:{p.stat().st_size}:{warmup.sha256(p)}"
+                                for p in folder.iterdir() if p.name != "complete" and p.is_file())
+
     if marker.is_file():
-        lines = marker.read_text().splitlines()
-        if lines and lines[0] == stamp and sorted(lines[1:]) == sorted(
-                f"{p.name}:{p.stat().st_size}" for p in generated.iterdir() if p != marker):
+        lines = marker.read_text(encoding="ascii", errors="replace").splitlines()
+        if (lines and lines[0] == stamp and (generated / "table.cpp").is_file()
+                and any(generated.glob("unit_*.cpp")) and lines == manifest(generated)):
             return
     with tempfile.TemporaryDirectory(dir=boot.parent) as temp:
         stage = Path(temp) / "gen"
@@ -249,15 +323,22 @@ def generate(tool, boot, generated, variant):
             pedal_hooks(stage, variant)
         if not (stage / "table.cpp").exists() or not list(stage.glob("unit_*.cpp")):
             raise ValueError("Incomplete translation")
-        (stage / "complete").write_text("\n".join([stamp] + [f"{p.name}:{p.stat().st_size}" for p in stage.iterdir()]))
+        (stage / "complete").write_text("\n".join(manifest(stage)), encoding="ascii")
         if generated.exists():
             # Keep Ninja's timestamps for identical units after a tool update.
             for new in stage.iterdir():
                 old = generated / new.name
                 if old.is_file() and old.read_bytes() == new.read_bytes():
                     shutil.copystat(old, new)
-            generated.rename(Path(temp) / "old")
-        stage.rename(generated)
+            saved = Path(temp) / "old"
+            generated.rename(saved)
+            try:
+                stage.rename(generated)
+            except BaseException:
+                saved.rename(generated)
+                raise
+        else:
+            stage.rename(generated)
 
 
 def fixture():
@@ -322,6 +403,8 @@ def main():
     split = argv.index("--") if "--" in argv else len(argv)
     args = parser.parse_intermixed_args(argv[:split])
     extra = argv[split+1:]
+    if "--disc" in extra:
+        parser.error("Choose the asset disc with the ISO argument, not a second --disc")
     if (args.container or args.native or args.steam) and HOST != "linux":
         parser.error("--steam, --container and --native require Linux")
     if args.steam and args.action != "play":
@@ -354,6 +437,8 @@ def main():
     print(f"{serial}: layout={variant}, ELF SHA256={digest}", flush=True)
     if args.pal_480p and variant != "pal":
         parser.error("--pal-480p requires the supported PAL layout (SLES-51191)")
+    if variant != "us" and (args.ally or args.metric or args.autosave):
+        parser.error("The garage and speedometer hooks require the supported US layout")
     if args.remember and args.action != "check":
         LOCAL.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(dir=LOCAL) as tmp:
@@ -369,8 +454,6 @@ def main():
         args.fullscreen = not (args.windowed or args.headless)
         args.aspect = args.aspect or "16:9"
         args.scale = args.scale or 3
-    if variant != "us" and (args.metric or args.autosave):
-        parser.error("The garage and speedometer hooks require the supported US layout")
     work = LOCAL / f"{serial}-{digest[:16]}"
     work.mkdir(parents=True, exist_ok=True)
     boot = work / serial

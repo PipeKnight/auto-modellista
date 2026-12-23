@@ -59,14 +59,17 @@ See [validation](VALIDATION.md) for the private US disc route and
   - [ ] Private setup profile, content and build identity, validated completion record, safe recovery and lock.
   - [ ] US and PAL warmup runs and repeat checks with a missing library, an interruption and preserved player files.
 - [ ] 11. Disc coverage: alternate layouts/revisions, custom loader, valid and malformed ZIP, asset source and cache invalidation.
-  - [ ] Both real discs; alternate revisions without address hooks; loader and ELF validation.
-  - [ ] ZIP integrity, ambiguous entries, archive tables and truncated payloads.
+  - [x] Both real discs; alternate revisions without address hooks; loader and ELF validation.
+  - [x] ZIP integrity, ambiguous entries, archive tables and truncated payloads.
   - [ ] Verify asset bytes at runtime against the selected image, including a change with identical boot code.
-  - [ ] Detect altered translations, regenerate on changed inputs and preserve unchanged outputs.
+  - [x] Detect altered translations, regenerate on changed inputs and preserve unchanged outputs.
 
 ## Shared PS2 requirements
 
 - [ ] 12. Remappable gamepad buttons, keyboard fallback, focus loss and reconnection, simultaneous input and updated control guide. Recheck both pad layouts and physical controller.
+  - [ ] Persist controller remaps and reload them on return to the window. Keep menu access.
+  - [ ] SIO2 checks for focus, release, simultaneous controls, keyboard fallback and reconnect on both layouts.
+  - [ ] Control guide and physical device check.
 - [ ] 13. F6 wheel calibration, split/combined and inverted axes, separate USB pedals, paddles, menus. Virtual matrix, race, reconnect and hardware results.
 - [ ] 14. Force feedback: trace USB, distinguish startup sweep, default off, mock motor limits/neutral/turn/pause/disconnect/exit. Verify physical output separately.
 - [ ] 15. Audit sibling fixes against this backend, including GPU queue, texture cache, reads, sprite batching, vector/field accuracy, audio startup, pause, frame timer, log shutdown and diagnostics. Reproduce relevant defects before porting fixes.
@@ -133,3 +136,5 @@ See [validation](VALIDATION.md) for the private US disc route and
 - 2026-12-23 — 10: 5/5 native Linux EE/VU checks passed, including generated VU code execution, late arrival, cancellation during a ten-minute batching delay (0.01 s exit), and a real compiler failure. US Arcade probe encountered 17 vector programs by 2100 / 10,323,886,223 cycles. Extended warmup to the menus and require actual VU output on both known discs.
 - 2026-12-23 — 09: repeated the installed Windows path locally (`op3bckkw`), including setup, wrong disc, ZIP, Play, repair, shortcut and retained state. All three groups passed.
 - 2026-12-23 — 10: US Linux Arcade cold/warm `prepare --test` passed 24/24 twice. Cold run verified 12 files (17 vector programs in five batches plus seven EE files), warm run verified the cache without rerunning the game. Verified that changing the LLVM-MinGW compiler DLL changes the identity even with identical `clang++.exe`.
+- 2026-12-23 — 10: Windows US, PAL and synthetic runners passed EE drain, classic/racing SIO2 and graphics controls (4/4 each). On the rebuilt synthetic runner, `3yj35l6_` passed lock, interruption, retry, warm reuse, matching stop, invalid completion record and unchanged player profile.
+- 2026-12-23 — 11: Windows portable Python, 10/10 disc parser checks, `disc_selection.py` passed with both private ISOs and the translator. Validated 1,094 US and 896 PAL AFS entries. Checked changed ELF, missing and malformed AFS, custom/ambiguous loaders, hook restrictions, CRC errors, truncated ZIP, asset-only changes, import repair, and regenerated a damaged same-size translation.

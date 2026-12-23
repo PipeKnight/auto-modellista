@@ -8,7 +8,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import am
 
 
-def image(serial):
+def image(serial, *, config=None, program=None, files=None):
     sector = 2048
     data = bytearray(32 * sector)
     descriptor = 16 * sector
@@ -38,11 +38,15 @@ def image(serial):
     pos = record(pos, b"\1", 18, sector, 2)
     # A conditional branch to itself and a delay slot: the host must reach
     # the requested vblank count, even without a renderer or input.
-    program = bytearray(am.fixture()[1])
-    struct.pack_into("<I", program, 0x100, 0x1000ffff)
-    files = [("SYSTEM.CNF", f"BOOT2 = cdrom0:\\{serial};1\r\n".encode()),
-             (serial, program), ("AFS00.AFS", b"AFS\0test"), ("AFS01.AFS", b"AFS\0test")]
-    for lba, (name, payload) in enumerate(files, 19):
+    if program is None:
+        program = bytearray(am.fixture()[1])
+        struct.pack_into("<I", program, 0x100, 0x1000ffff)
+    if config is None:
+        config = f"BOOT2 = cdrom0:\\{serial};1\r\n".encode()
+    if files is None:
+        files = [(f"AFS0{i}.AFS", struct.pack("<4sIII", b"AFS\0", 1, 16, 1) + bytes([i])) for i in range(3)]
+    for lba, (name, payload) in enumerate([("SYSTEM.CNF", config), (serial, program), *files], 19):
+        assert len(payload) <= sector and lba < 32
         pos = record(pos, (name + ";1").encode(), lba, len(payload), 0)
         data[lba*sector:lba*sector+len(payload)] = payload
     return data

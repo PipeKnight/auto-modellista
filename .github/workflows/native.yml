@@ -38,6 +38,16 @@ jobs:
       - name: Portable toolchain and synthetic runner tests
         if: runner.os == 'Windows'
         run: ./Start.ps1 -Check
+      - name: Validate ISO and ZIP handling and translation reuse
+        shell: bash
+        run: |
+          case "$RUNNER_OS" in
+            Windows) python=local/portable/python/python.exe; tool=local/windows/tools/eerecomp.exe ;;
+            macOS) python=python3; tool=local/darwin/tools/eerecomp ;;
+            Linux) python=python3; tool=local/linux/tools/eerecomp ;;
+          esac
+          "$python" -B tests/disc_py_input.py
+          "$python" -B tests/disc_selection.py --tool "$tool"
       - name: Exercise Windows fullscreen preferences with a synthetic disc
         if: runner.os == 'Windows'
         run: |

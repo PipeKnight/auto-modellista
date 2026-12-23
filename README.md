@@ -120,6 +120,11 @@ frame 60. Check the final frame count in the log.
 Local development discs: USA (SLUS-20642, 1.02) and Europe (SLES-51191,
 692C87AD). Address-specific features require an exact boot ELF match. Other boot
 revisions of these serials can build with fixed-address hooks disabled.
+The launcher checks the boot entry, executable segments and AFS indexes.
+Discs booting through custom loaders are unsupported. ZIP import accepts one
+ISO, stores it by content checksum and never extracts other entries. Images
+with identical boot programs reuse the translation; assets come from the
+selected image. Rerun **Prepare / repair** after changing discs or tools.
 Building the runner alone does not establish gameplay, audio, HUD or save
 compatibility. Track open work in the [acceptance checklist](ACCEPTANCE.md).
 See [validation notes](VALIDATION.md) for the actual disc

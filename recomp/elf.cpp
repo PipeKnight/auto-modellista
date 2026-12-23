@@ -13,7 +13,7 @@ namespace {
 
 template <typename T>
 T read(std::span<const std::uint8_t> data, std::size_t offset) {
-    if (offset + sizeof(T) > data.size()) throw std::runtime_error("truncated ELF file");
+    if (offset > data.size() || sizeof(T) > data.size() - offset) throw std::runtime_error("truncated ELF file");
     T value;
     std::memcpy(&value, data.data() + offset, sizeof(T));
     return value;
@@ -38,14 +38,18 @@ Image Image::load(std::span<const std::uint8_t> data) {
     const auto shoff = read<std::uint32_t>(data, 32);
     const auto phentsize = read<std::uint16_t>(data, 42), phnum = read<std::uint16_t>(data, 44);
     const auto shentsize = read<std::uint16_t>(data, 46), shnum = read<std::uint16_t>(data, 48);
+    if ((phnum && (phentsize < 32 || std::size_t{phoff} + std::size_t{phnum} * phentsize > data.size())) ||
+        (shnum && (shentsize < 40 || std::size_t{shoff} + std::size_t{shnum} * shentsize > data.size())))
+        throw std::runtime_error("invalid ELF header table");
 
     for (std::uint32_t i = 0; i < phnum; ++i) {
-        const std::size_t ph = phoff + i * phentsize;
+        const std::size_t ph = phoff + std::size_t{i} * phentsize;
         if (read<std::uint32_t>(data, ph) != 1) continue;
         const auto offset = read<std::uint32_t>(data, ph + 4), vaddr = read<std::uint32_t>(data, ph + 8);
         const auto filesz = read<std::uint32_t>(data, ph + 16), memsz = read<std::uint32_t>(data, ph + 20);
         const auto flags = read<std::uint32_t>(data, ph + 24);
-        if (offset + filesz > data.size()) throw std::runtime_error("segment outside the file");
+        if (std::size_t{offset} + filesz > data.size() || filesz > memsz)
+            throw std::runtime_error("invalid ELF segment sizes");
         // An executable segment with no file contents is a code window: the
         // game rewrites it at runtime, so it holds no code to translate here
         // and any call into it walks to the images the game puts there.
@@ -55,6 +59,7 @@ Image Image::load(std::span<const std::uint8_t> data) {
         // 0x70000000, or an empty marker at 0x03000000..0x04000000) hold no
         // main-memory code or data for the static translator.
         if (vaddr >= 0x02000000u) continue;
+        if (memsz > 0x02000000u - vaddr) throw std::runtime_error("ELF segment exceeds EE RAM");
         if (!filesz) {
             bool merged = false;
             for (auto &existing : image.segments_) {
@@ -73,9 +78,10 @@ Image Image::load(std::span<const std::uint8_t> data) {
 
     const auto shstrndx = read<std::uint16_t>(data, 50);
     for (std::uint32_t i = 0; shoff && i < shnum; ++i) {
-        const std::size_t sh = shoff + i * shentsize;
+        const std::size_t sh = shoff + std::size_t{i} * shentsize;
         if (read<std::uint32_t>(data, sh + 4) == 1 && shstrndx < shnum) {
-            const std::size_t name = read<std::uint32_t>(data, shoff + shstrndx * shentsize + 16) + read<std::uint32_t>(data, sh);
+            const std::size_t base = read<std::uint32_t>(data, shoff + std::size_t{shstrndx} * shentsize + 16);
+            const std::size_t name = base + read<std::uint32_t>(data, sh);
             if (name + 6 <= data.size() && std::memcmp(data.data() + name, ".text", 6) == 0) {
                 const auto address = read<std::uint32_t>(data, sh + 12), size = read<std::uint32_t>(data, sh + 20);
                 image.text_ = {address, address + size};
@@ -84,10 +90,18 @@ Image Image::load(std::span<const std::uint8_t> data) {
         if (read<std::uint32_t>(data, sh + 4) != 2) continue;
         const auto symoff = read<std::uint32_t>(data, sh + 16), symsize = read<std::uint32_t>(data, sh + 20);
         const auto link = read<std::uint32_t>(data, sh + 24);
-        const auto stroff = read<std::uint32_t>(data, shoff + link * shentsize + 16);
-        for (std::size_t s = symoff; s + 16 <= symoff + symsize; s += 16) {
+        const std::size_t end = std::size_t{symoff} + symsize;
+        if (link >= shnum || end > data.size() || symsize % 16)
+            throw std::runtime_error("invalid ELF symbol table");
+        const std::size_t strings = shoff + std::size_t{link} * shentsize;
+        const std::size_t stroff = read<std::uint32_t>(data, strings + 16);
+        const auto strsize = read<std::uint32_t>(data, strings + 20);
+        if (stroff + strsize > data.size()) throw std::runtime_error("invalid ELF string table");
+        for (std::size_t s = symoff; s + 16 <= end; s += 16) {
             const auto name = read<std::uint32_t>(data, s), value = read<std::uint32_t>(data, s + 4);
             if ((data[s + 12] & 15u) != 2u || !value) continue;
+            if (name >= strsize || !std::memchr(data.data() + stroff + name, 0, strsize - name))
+                throw std::runtime_error("invalid ELF function name");
             image.symbols_[value] = reinterpret_cast<const char *>(data.data() + stroff + name);
         }
     }

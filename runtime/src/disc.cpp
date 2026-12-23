@@ -194,6 +194,15 @@ bool read(std::uint32_t sector, std::uint32_t count, void *out) {
     // boundary is not a gap in the image. Say so once, and say it when a read comes back short (the rest is filled with
     // zeros, which would otherwise go unnoticed). PS2_TRACE_DISC=1 prints every read in layer 1 and past the 4 GiB line.
     static const bool trace = !os::env("PS2_TRACE_DISC").empty();
+    static const bool assets = os::env("PS2_TRACE_DISC") == "assets";
+    if (assets && g_indexed && count && got == want) {
+        // Check the bytes actually delivered to the guest, independently of
+        // the directory parser and without logging any game data.
+        std::uint64_t hash = 0xcbf29ce484222325ull;
+        for (std::size_t i = 0; i < kSector; ++i)
+            hash = (hash ^ static_cast<const std::uint8_t *>(out)[i]) * 0x100000001b3ull;
+        std::fprintf(stderr, "[asset] sector %u count %u first-fnv1a %016llx\n", sector, count, static_cast<unsigned long long>(hash));
+    }
     static std::uint32_t short_reads = 0, layer1_reads = 0;
     if (g_indexed && g_layer1 && count && sector + count > g_layer1 && (!layer1_reads++ || trace))
         std::fprintf(stderr, "[disc] read in layer 1: sector %u count %u (read %u)\n", sector, count, layer1_reads);

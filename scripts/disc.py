@@ -39,8 +39,12 @@ class Image:
     def __init__(self, path):
         self.path = path
         self.file = open(path, 'rb')
-        self.size = os.path.getsize(path)
-        self.layers = [Layer(0, 0, self.pvd(16))]
+        self.size = os.fstat(self.file.fileno()).st_size
+        try:
+            self.layers = [Layer(0, 0, self.pvd(16))]
+        except BaseException:
+            self.file.close()
+            raise
         first = self.layers[0].sectors
         for sector in range(first, min(first + 64, self.size // SECTOR)):
             if self.read(sector, 1)[:6] == b'\x01CD001':
@@ -53,7 +57,7 @@ class Image:
 
     def pvd(self, sector):
         data = self.read(sector, 1)
-        if data[:6] != b'\x01CD001':
+        if len(data) != SECTOR or data[:6] != b'\x01CD001':
             sys.exit('not an ISO 9660 image: no primary volume descriptor at sector %d' % sector)
         return data
 

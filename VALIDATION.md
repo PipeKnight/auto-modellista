@@ -125,6 +125,24 @@ passed at `1a104ac` after the CMake path fix. The direct runner check
 `drive-_gsz6alo` also showed a virtual controller's Y as `1000 triangle`
 at 76, following the menu pause and return to 46 via F8.
 
+### Disc input and sourced assets
+
+Run `python tests/disc_py_input.py` and `python tests/disc_selection.py --tool
+local/windows/tools/eerecomp.exe` (use the host's tool path on Unix). Append the
+US and PAL ISO paths for an in-memory revision check; the test alters two words
+in a private copy and requires generic mode. The synthetic ISO contains three
+valid one-entry AFS archives. Changing only a payload must preserve the ELF,
+create a different cached image and leave the first one intact. The generator
+must detect even a one-byte edit with no size change. `disc-input` exercises
+the native parser and static translator as part of `--test`.
+
+For private disc runs, use `python tests/disc_assets.py WORK --disc ISO` with
+the matching build and Clang on PATH. The test puts a conflicting loose
+`AFS00.AFS` in a disposable profile. `PS2_TRACE_DISC=assets` records a checksum
+of the first sector of each completed game read. The test compares each checksum
+to the ISO and requires a nonzero interior AFS00 sector. This samples reads,
+not the contents of every file on disc.
+
 ### Game checks
 
 LLVM-MinGW Clang 23.1.1, SDL 2.32.10, wgpu-native v29.0.1.1, GeForce RTX
