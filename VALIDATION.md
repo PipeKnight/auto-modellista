@@ -353,6 +353,35 @@ and a copy of the actual backup. It must keep the damaged image unchanged
 beside the restored file and recover the original bytes with no guest writes.
 This tests state/card isolation, not native career progress.
 
+`python -B tests/quick_audio.py WORK --disc ISO --runner RUNNER --recovery`
+also tests F8 with an empty file, a missing final byte and a damaged
+SIF reply queue that still has the end marker. The third case must
+restore the machine after a late failure. All three must keep the file
+and reproduce the no-load control's RGB, PCM and cycles.
+
+In the original Windows `corrupt-iyaxp6sz` trial, losing one byte just
+before the end marker made the decoder preallocate a reply queue from a
+bad count. Private memory reached 84,898,922,496 bytes. The regression
+tests use a small count instead. All five short-input checks failed with
+the `b68eb83` header and passed with the bounded reader (`bounds-ab-vmujo2o6`).
+The reader checks the remaining bytes before resizing fixed-width
+containers and decodes variable-width records individually. The on-disk
+format stays at v11. The same preallocation pattern was present in the
+local `desktop22` QA snapshots for Sega Rally 2006, ToCA Race Driver 3,
+Tokyo Xtreme Racer 3 and Tokyo Xtreme Racer Drift 2; those ports were
+not runtime-tested here.
+
+`corrupt-h1z5b7ed` reran the original US tests under a 2 GiB Windows
+per-process job limit. Empty and truncated states were rejected. A late
+failure restored the running race in 46 ms. Two more F8 presses at 4851
+and 4852 loaded 4850 twice before the 50 ms audio buffer had filled.
+All five runs reached 4970 / 24,430,514,176 cycles with identical final
+RGB, exact expected SPU2 audio including any repeated samples, no drops
+and no underruns. `save-files` passed 101/101 on both Windows discs.
+US WASAPI `a6zcyf54` matched all 164,864 device frames after F8. Linux
+`audio-e4zLlZsL` passed four save and audio tests and `cc043szm` verified
+the US card through recovery.
+
 On Windows the US replay still lost F5 at 4795 while a slow VU compile
 outlasted the five-second rename retry. All 95 `save-files` checks had
 passed. To reproduce independently of disk speed, run `compiler-handles`
@@ -1027,6 +1056,18 @@ both the old and new builds produced the same nine mismatches against a
 full search window. The actual search narrows near EOF. The test now
 requires the exact last reachable hop instead of a length tolerance.
 
+Linux `sound-sdl-l9tqpuz6` repeated the US device test under Xvfb with
+llvmpipe Vulkan, Immediate, `LP_NUM_THREADS=8` and SDL dummy. These settings
+let the control stay within the default 5× stretch limit. No rendering
+passes were skipped. With the same F5 at 4850 and F8 at 4880, the old
+runner paused 318 ms and ran dry for 3,584 stereo frames (74.7 ms).
+The updated runner paused 182 ms, with zero missing device frames, zero
+drops and no underruns. Both reached 4970 / 24,430,514,176 cycles with
+identical 168,000-frame SPU2 output matching the no-load control plus
+30 repeated frames. Playback was stretched: 3.50 s of sound in 10.31 s.
+The software GS on SDL dummy also matched that PCM but exceeded the cap
+even in the control (`sound-sdl-vkoe4xfs`).
+
 For private US audio checks, use the same headless command as the race,
 `--rtc 1797984000 --no-record`, `PS2_VOICE_TRACE=1` and
 `PS2_DUMP_AUDIO=chip.wav` in each output directory. Start from the
@@ -1509,7 +1550,59 @@ extracted AppRun with `APPDIR` and no `APPIMAGE`) produced 310 frames and
 runner SHA-256, inode and modification time and `keys.ini` hash unchanged.
 The ARM64 DMG tests used a synthetic disc on macOS 15.
 
+### F8 audio candidate — platform checks
+
+[Native CI](https://github.com/PipeKnight/auto-modellista/actions/runs/51258281801)
+passed all three hosts for `b68eb83fca1f988410578925cd2606e618bf5a19`.
+The [package run](https://github.com/PipeKnight/auto-modellista/actions/runs/51258294106)
+passed the Windows, Linux and macOS jobs. GitHub blocked `verify` before
+its first step on both attempts (account billing or spending limit).
+This is an intermediate build. It has no detached attestation and did
+not replace the private draft.
+
+Downloaded the three platform archives and compared their lengths and
+SHA-256 against the Actions artifact metadata before extracting. Ran
+`python -B scripts/release.py combine 0.1.3 DIR` on the same checkout.
+The commit, version, six hashes and profile matched all three receipts;
+the profile also validated against the live schema. Compared all 252
+Windows support files and 250 Linux source files to the commit allowing
+line endings only. Both Windows binaries report 0.1.3, the portable EXE
+matches the installer payload and ZIP, and both Linux formats passed
+packaged CLI, setup, settings, log and save checks.
+
+| Platform download | Bytes | SHA-256 |
+|---|---:|---|
+| Windows portable | 1,208,320 | `1b2e32756b620f462b0bacaabac74c5bf9ee1969e015904c2ed29054f0b78e3c` |
+| Windows setup | 1,217,024 | `400d78bcae9e95ae9ec44151ef2240b825c29d80c317c47a71faac91235996c4` |
+| Windows ZIP | 1,179,623 | `fcd5774ac6ee4401fed444c844210cff5b470574bb9eb9ba51ac80065db58079` |
+| Linux AppImage | 2,025,976 | `79628a822973cc8ccbc215f0347c33643fab99bf90752a999c74870c29e89bba` |
+| Linux tar.gz | 1,077,954 | `a41da52d130ac781b9fc78d714982e6928b29219206f554663447c3e8f1f67b9` |
+| Apple Silicon DMG | 16,619,212 | `7d102ffc5453967b09a160a13bf2951ae87692cc16cde3d9d6a3f62209e42d3c` |
+
+Job `158334013547` verified and mounted this DMG read-only, passed
+49/49 tests, verified the app signature and booted a synthetic ISO via
+Launch Services on Apple Paravirtual Metal (3 frames, 17,694,726 cycles).
+96/96 asynchronous pictures at 1×, 3× and 4× passed, including 32 packed.
+All five scale and rollback cases passed, including allocation and shader
+faults at boot and in play. This was the build-host check; the follow-up
+workflow requires a signed download.
+
 ### RecompLauncher integration
+
+For `b68eb83`, Windows `upgrade-b68eb83-8qv_kk28` warmed the US ISO
+using an archive of the exact source commit. All 252 embedded files
+matched the Actions portable payload byte for byte. Preparation reached
+5,010 frames / 24,627,122,176 cycles, drained both workers and verified
+26 cache hashes. The 17 existing save and settings files stayed intact.
+`installed-wWncdJ` used the downloaded ZIP via RecompLauncher beta.70.
+It reused the prepared runner and reached Suzuka at 105.611 km/h. Gas
+and brake both produced 64 → 127 → 0. F5 at 4920 took 16 ms; F8 at 4950
+took 54 ms. The two 30-frame spans matched all 120 telemetry updates
+and 24,000 SPU2 stereo frames. The device and heard taps matched for
+4,018,176 frames, with no gaps or drops. An initial assertion comparing
+the final cycles to another live launch failed (24,627,121,548 versus
+24,627,121,747). The pad recordings had the same inputs but started
+with different RTC values.
 
 The declared profile commands from the Windows ZIP ran against the
 real US disc in `windows-a475df0`. Cold preparation took 1,428.9 s

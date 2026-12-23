@@ -22,6 +22,7 @@ public:
     void set_version(std::uint32_t v) { version_ = v; }
     std::uint32_t version() const { return version_; }
     virtual void bytes(void *data, std::size_t size) = 0;
+    virtual void require_items(std::size_t, std::size_t) const {}
 
     template <typename T>
     void pod(T &v) {
@@ -52,7 +53,10 @@ public:
 
     void str(std::string &s) {
         const std::uint32_t n = count(s.size());
-        if (loading()) s.resize(n);
+        if (loading()) {
+            require_items(n, 1);
+            s.resize(n);
+        }
         bytes(s.data(), n);
     }
 
@@ -60,30 +64,32 @@ public:
     void vec(std::vector<T> &v) {
         static_assert(std::is_trivially_copyable_v<T>);
         const std::uint32_t n = count(v.size());
-        if (loading()) v.resize(n);
+        if (loading()) {
+            require_items(n, sizeof(T));
+            v.resize(n);
+        }
         bytes(v.data(), static_cast<std::size_t>(n) * sizeof(T));
     }
 
     template <typename T, typename F>
     void vec(std::vector<T> &v, F each) {
-        const std::uint32_t n = count(v.size());
-        if (loading()) v.assign(n, T{});
-        for (T &item : v) each(item);
+        sequence(v, each);
     }
 
     template <typename T>
     void deque(std::deque<T> &d) {
         static_assert(std::is_trivially_copyable_v<T>);
         const std::uint32_t n = count(d.size());
-        if (loading()) d.assign(n, T{});
+        if (loading()) {
+            require_items(n, sizeof(T));
+            d.assign(n, T{});
+        }
         for (T &item : d) pod(item);
     }
 
     template <typename T, typename F>
     void deque(std::deque<T> &d, F each) {
-        const std::uint32_t n = count(d.size());
-        if (loading()) d.assign(n, T{});
-        for (T &item : d) each(item);
+        sequence(d, each);
     }
 
     template <typename T>
@@ -147,6 +153,21 @@ public:
     }
 
 private:
+    // A callback can encode fewer bytes than sizeof(T). Never allocate the
+    // whole sequence from a file count before reading its variable-size items.
+    template <typename Container, typename F>
+    void sequence(Container &items, F each) {
+        const auto n = count(items.size());
+        if (saving()) {
+            for (auto &item : items) each(item);
+            return;
+        }
+        require_items(n, 1);
+        Container decoded;
+        for (std::uint32_t i = 0; i < n; ++i) each(decoded.emplace_back());
+        items.swap(decoded);
+    }
+
     bool saving_;
     std::uint32_t version_{};
 };
@@ -163,16 +184,21 @@ public:
 
 class Reader : public Stream {
 public:
-    Reader(const std::uint8_t *data, std::size_t size) : Stream(false), at_(data), end_(data + size) {}
+    Reader(const std::uint8_t *data, std::size_t size) : Stream(false), at_(data), remaining_(size) {}
+    void require_items(std::size_t count, std::size_t width) const override {
+        if (count > remaining_ / width) throw std::runtime_error("state file is truncated");
+    }
     void bytes(void *data, std::size_t size) override {
-        if (static_cast<std::size_t>(end_ - at_) < size) throw std::runtime_error("state file is truncated");
+        if (!size) return;
+        require_items(size, 1);
         std::memcpy(data, at_, size);
         at_ += size;
+        remaining_ -= size;
     }
 
 private:
     const std::uint8_t *at_;
-    const std::uint8_t *end_;
+    std::size_t remaining_;
 };
 
 }

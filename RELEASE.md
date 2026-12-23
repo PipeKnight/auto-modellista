@@ -35,6 +35,9 @@ If Windows Vulkan stops with `Parent device is lost` while displaying
 a frame, try setting `$env:PS2_SDL_RENDERER = '1'` in PowerShell, then
 launch `.\AutoModellista.exe` from that window to use SDL for display.
 
+Quick loads now buffer restored audio before replacing the playback queue.
+The loader checks record counts before allocating memory for saved data.
+
 ## Test scope
 
 US testing includes a three-lap Suzuka race, results, replay and a

@@ -6,6 +6,7 @@
 // card that a run holds. Each card case runs this program again as a child process, since the card is loaded once per run. Build: ninja ps2savetest, run build/.../ps2savetest [work folder] (prints "save files: 0 failed").
 #include "iop/sio2.hpp"
 #include "ps2/os.hpp"
+#include "ps2/state.hpp"
 #include "ps2/system.hpp"
 
 #include <algorithm>
@@ -516,6 +517,36 @@ void file_cases() {
 #endif
 }
 
+void state_counts() {
+    // Keep the bad count small so regressions fail without exhausting RAM.
+    // The old reader resized before noticing the truncated payload.
+    const Bytes short_file{32, 0, 0, 0, 42};
+    auto reject = [&](auto &value, auto read, const char *what) {
+        const auto original = value;
+        ps2::state::Reader r(short_file.data(), short_file.size());
+        bool rejected = false;
+        try { read(r); } catch (const std::runtime_error &) { rejected = true; }
+        check(rejected && value == original, what);
+        value = original;
+    };
+    std::string name = "saved";
+    std::vector<std::uint32_t> words{33};
+    std::deque<std::uint32_t> pending{44};
+    reject(name, [&](auto &s) { s.str(name); }, "short state string");
+    reject(words, [&](auto &s) { s.vec(words); }, "short state vector");
+    reject(pending, [&](auto &s) { s.deque(pending); }, "short state queue");
+    reject(words, [&](auto &s) { s.vec(words, [&](auto &x) { s.pod(x); }); }, "short state event list");
+    reject(pending, [&](auto &s) { s.deque(pending, [&](auto &x) { s.pod(x); }); }, "short state reply queue");
+    const Bytes packed{2, 0, 0, 0, 7, 9};
+    ps2::state::Reader reader(packed.data(), packed.size());
+    reader.deque(pending, [&](auto &x) {
+        std::uint8_t byte{};
+        reader.pod(byte);
+        x = byte;
+    });
+    check(pending == std::deque<std::uint32_t>{7, 9}, "state queue with compact entries");
+}
+
 void game_folders() {
     auto &options = ps2::g_options;
     const fs::path base = fs::absolute(g_work).lexically_normal();
@@ -546,6 +577,7 @@ int main(int argc, char **argv) {
     fs::create_directories(base);
     if (!fs::create_directory(g_work, error)) return 1;
     game_folders();
+    state_counts();
     card_cases();
     guard_cases();
     file_cases();

@@ -52,12 +52,36 @@ def device_pair(root, start, run):
     print(f"PASS F5/F8: exact source including the repeated 30 frames, no device gap, {after} cycles")
 
 
+def recovery(root, quick, load, run, original):
+    """Damage disposable copies only. A late error must undo partial deserialization."""
+    data = quick.read_bytes()
+    require(data[-8:] == b"end\0\0\0\0\0" and int.from_bytes(data[8:12], "little") == 11,
+            "Expected a v11 state for the SIF reply queue check")
+    # Keep the end marker and make the last queue claim more replies than
+    # fit. A small count keeps this test safe even on the previous reader.
+    cases = (("empty", b"", "newest quick save cannot be used"),
+             ("short", data[:-1], "newest quick save cannot be used"),
+             ("rollback", data[:-12] + (32).to_bytes(4, "little") + data[-8:], "the game goes on where it was"))
+    for name, damaged, message in cases:
+        folder = root / name
+        (folder / "states").mkdir(parents=True)
+        candidate = folder / "states/quick_test.state"
+        candidate.write_bytes(damaged)
+        text, result = run(folder, load)
+        require(message in text and "Loaded (F8)" not in text and candidate.read_bytes() == damaged,
+                f"Unexpected F8 handling: {folder}")
+        require(result == original, f"Failed F8 changed PCM, picture or cycles: {folder}")
+    print("PASS empty, truncated and late failure: guest audio, RGB and cycles unchanged")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("work", type=Path)
     parser.add_argument("--disc", required=True, type=Path)
     parser.add_argument("--runner", required=True, type=Path)
-    parser.add_argument("--device", action="store_true", help="check a live 1x window on a real-time host with a warm cache")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--device", action="store_true", help="check a live 1x window on a real-time host with a warm cache")
+    mode.add_argument("--recovery", action="store_true", help="also check rejection and rollback of damaged quick saves")
     args = parser.parse_args()
     work = args.work.resolve(strict=True)
     iso = args.disc.resolve(strict=True)
@@ -93,16 +117,20 @@ def main():
                           PS2_PAD_PROFILE="racing-triggers", **extra)
         return device_pair(root, start, window)
 
+    def capture(folder, initial, *flags, **extra):
+        text, cycles, samples = launch(folder, initial, end, ["--frames-dir", folder, "--frame-every", "0",
+                                                             "--frame-at", str(end), *flags], **extra)
+        frame = image(folder, end)
+        require(visible(frame) and any(samples), "Empty capture")
+        return text, (cycles, frame, samples)
+
     def run(name, initial, *flags):
         folder = root / name
         folder.mkdir()
         extra = {"PS2_TEST_KEYS": f"{save}:save"} if name == "replay" else {}
-        text, cycles, samples = launch(folder, initial, end, ["--frames-dir", folder, "--frame-every", "0",
-                                                             "--frame-at", str(end), *flags], **extra)
+        text, result = capture(folder, initial, *flags, **extra)
         require(name != "replay" or "[replay] same to the end" in text, str(folder))
-        frame = image(folder, end)
-        require(visible(frame) and any(samples), "Empty capture")
-        return cycles, frame, samples
+        return result
 
     original = run("record", state, "--press", f"{start+1}:cross:32", "--record", recording)
     require(original == run("replay", state, "--replay", recording), "F5 changed uninterrupted gameplay")
@@ -115,6 +143,11 @@ def main():
         bad = [i // 4 for i in range(0, len(tail), 4) if tail[i:i+4] != expected[i:i+4]]
         raise ValueError(f"{len(bad)} changed stereo samples, first indices {bad[:8]}")
     print(f"PASS recording, F5, restart: {len(tail)//4} stereo samples, RGB, {cycles} cycles")
+    if args.recovery:
+        def damaged_run(folder, load):
+            return capture(folder, state, "--press", f"{start+1}:cross:32", "--no-record",
+                           PS2_TEST_KEYS=f"{load}:load")
+        recovery(root, quick, save + 30, damaged_run, original)
 
 
 if __name__ == "__main__":
