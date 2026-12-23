@@ -1607,6 +1607,27 @@ tarball in content and executable bits; other mode bits differed.
 The AppImage runtime prefix matched the pinned type2 SHA-256 in
 `scripts/linux/package.sh`.
 
+Linux `upgrade-A04sCWDx` used the downloaded AppImage and tarball with
+the US disc. Both reached 310 frames / 1,525,678,116 cycles via WebGPU
+on Vulkan llvmpipe. Preparation reused all 26 cache files and loaded
+130 VU programs from 15 libraries. The runner, setup manifest and
+`keys.ini` remained byte-identical across the upgrade and both launches.
+
+Windows `installed-TgCdV3` used the Windows ZIP from Actions artifact
+`17639796333`. The executable installed in the isolated library matched
+the ZIP byte for byte. The launcher accepted both disc revisions and
+reused the US cache. Its UI exited before the automated post-Play check,
+so the game log and audio files were collected directly after exit.
+The US race on Vulkan RTX 4070 reached 5010 / 24,627,121,548 cycles
+and 105.611 km/h. F5/F8 took 83/327 ms. Both pedals registered
+64 → 127 → 0. The repeated 30 frames matched both checkpoints, all
+120 telemetry updates and 24,000 stereo frames. The 4,412,416 device
+frames matched the recorded output with zero underruns and drops.
+All 38 existing saves and state files matched the pre-upgrade snapshot.
+Compared with `installed-42aOYy`, the clock differed and two releases
+shifted by one frame (1287 → 1288 and 4841 → 4840); the exact F8
+comparison is within the new run.
+
 #### Earlier private draft `a475df0`
 
 [Run 51248091399](https://github.com/PipeKnight/auto-modellista/actions/runs/51248091399)
