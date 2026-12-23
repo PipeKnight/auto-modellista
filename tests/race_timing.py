@@ -35,7 +35,9 @@ def summary(folder, start, end):
     gpu = re.search(r"^\[gpu\] (.+) on (Vulkan|Direct3D 12|Metal)$", log, re.M)
     mode = re.search(r"presenting with (\w+) ", log)
     require(audio and stretch and gpu, "Missing device, stretch or GPU counters")
-    require(not re.search(r"compiler stopped|compile step failed|failed to compile|could not start the compiler", log, re.I),
+    require(not re.search(r"(?:compiler|linker) stopped|compile step failed|failed to compile|could not start the compiler|"
+                          r"^\[(?:ee|vu)-live[^]]*\] (?:cannot start|cannot write|building failed twice|"
+                          r"cannot move the library|the library made just now does not load)", log, re.I | re.M),
             "Compiler failed during measurement")
     trace = [(float(t), int(size), int(frame)) for t, size, _, frame in
              (line.split() for line in (folder / "pushes.txt").read_text().splitlines())]
@@ -95,8 +97,12 @@ def main():
         record = setup / "easy-setup.json"
         manifest = json.loads(record.read_text())
         identity = manifest["identity"]
+        frames, presses = am.warmup.preparation_route("us")
         require(identity["layout"] == "us" and identity["runner"] == am.warmup.sha256(exe)
-                and identity["iso"] == am.warmup.sha256(iso) and am.warmup.current(record, identity),
+                and identity["boot"] == hashlib.sha256(elf).hexdigest()
+                and identity["frames"] == frames and identity["presses"] == list(presses)
+                and identity["rtc"] == am.warmup.REPLAY_EPOCH and identity["iso"] == am.warmup.sha256(iso)
+                and am.warmup.current(record, identity),
                 "Unverified preparation cache")
     base = Path(tempfile.mkdtemp(prefix="timing-", dir=work / "qa"))
     print(base, flush=True)

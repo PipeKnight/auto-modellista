@@ -1036,6 +1036,12 @@ the original steering and braking recording then needed zero additional
 translations. The updated US route invalidates the straight-only
 manifest by its button sequence; the PAL manifest remains valid.
 
+Cold US setup `57c3mjhy` from the ISO reproduced the brake-only
+control's speeds at 4750, 4752, 4763, 4770 and 5010. Its 26 verified
+files contained all 129 previously prepared VU entries plus exactly
+the additional target seen in `brake-qjd0webp`. It stopped at the
+same 24,627,122,176 cycles.
+
 | Device / presentation | Cache | FPS | 1% low | Worst ms @ frame | >100 ms | Dry / silent s | Stretched / at cap s | Dropped |
 |---|---|---:|---:|---:|---:|---:|---:|---:|
 | RTX FIFO | setup, 129 | 57.02 | 27.07 | 44.21 @ 4647 | 0 | 0 / 0 | 1.75 / 0 | 0 |
@@ -1056,6 +1062,67 @@ chip output over 32.68–33.72 s. Sustained time stretching kept the
 callback supplied despite the low frame rate.
 All six runs above matched 41 checkpoints, 24,627,122,176 cycles and
 488,000 stereo frames. This CPU renderer does not measure a Linux GPU.
+
+Linux `0u5dc3k0` used the exact 41-checkpoint input to prime the cache
+and drained the compiler before starting a fresh process. This run
+overlapped other host work, including Windows preparation. Compare
+coverage and the cause of the stalls, not absolute speed across sessions.
+
+| llvmpipe | Cache | FPS | 1% low | Worst ms @ frame | >100 ms | Dry / silent s | Stretched / at cap s | Dropped |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| FIFO | cold | 11.01 | 6.70 | 265.15 @ 4403 | 73 | 18 / 3.75 | 50.30 / 47.13 | 0 |
+| FIFO | warm, 115 | 12.17 | 8.07 | 175.44 @ 4403 | 47 | 7 / 1.49 | 47.45 / 23.94 | 0 |
+| Immediate | cold | 12.57 | 7.86 | 196.69 @ 4403 | 18 | 1 / 0.21 | 46.85 / 12.61 | 0 |
+| Immediate | warm, 115 | 13.94 | 10.17 | 105.14 @ 4403 | 2 | 0 / 0 | 42.67 / 2.30 | 0 |
+
+Both warmed runs had zero interpreted calls and zero new compilations.
+Every stall spent over half its interval waiting in `post_present`.
+Warm FIFO at 4403 waited 167.7 ms while the emulation thread used
+4.1 ms of CPU; the first handover spent 183.6 ms in present. The median
+window wait across 47 FIFO stalls was 97.65 ms. Even with the VU cache
+complete, CPU rendering near the 12 FPS stretch threshold can starve
+audio. Cold FIFO reported 0.043 s of callbacks after the final drain,
+separate from its 3.75 s of mid-run silence. All four traces passed
+the per-vblank chip and pacing checks, replay checkpoints and stop cycle.
+
+### Windows follow-up, US 1×
+
+The final US software preparation `57c3mjhy` took 660.29 s. Rechecking
+the manifest needed no rebuild. A separate Vulkan boot loaded 130
+programs, produced all 395 identical track lines and compiled no EE or
+VU code. The recorded turn, unlike the preparation, also steers. Both
+`r8rspbbb` runs used only the 26 listed files and reached **zero**
+interpreter calls and new compilations. The one stall at 4693 spent
+less than 0.1 ms waiting for presentation, with 63 ms of sound queued;
+it was not a VU cache miss.
+
+| Device / presentation | Cache | FPS | 1% low | Worst ms @ frame | >100 ms | Dry / silent s | Stretched / at cap s | Dropped |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| RTX FIFO | setup, 130 | 55.93 | 14.37 | 111.81 @ 4693 | 1 | 0 / 0 | 2.15 / 0 | 0 |
+| RTX Immediate | setup, 130 | 53.86 | 18.23 | 69.56 @ 4760 | 0 | 0 / 0 | 3.80 / 0.02 | 0 |
+| RTX FIFO | cold | 23.16 | 5.69 | 223.17 @ 4586 | 31 | 5 / 1.26 | 23.08 / 8.38 | 0 |
+| RTX FIFO | warm | 59.43 | 50.15 | 21.49 @ 4415 | 0 | 0 / 0 | 0 / 0 | 0 |
+| RTX Immediate | cold | 21.77 | 5.20 | 232.76 @ 4443 | 30 | 5 / 1.34 | 24.15 / 11.88 | 0 |
+| RTX Immediate | warm | 58.87 | 35.55 | 45.44 @ 4866 | 0 | 0 / 0 | 0.21 / 0.02 | 0 |
+
+`0pg32as2` started after the competing build exited. The only other
+process recorded above 0.25 CPU cores over that series was Task Manager.
+All 61 cold stalls coincided with interpretation and time in
+`post_present`, without a corresponding >100 ms GPU handover. Maximum
+audio push gaps fell from 217.48/223.51 to 16.32/19.13 ms with the
+134-program cache. The six runs matched all 41 checkpoints and audio
+batches, with no dropped samples. Offline tone replay under those
+same push timings yielded 6/5 dry events cold, 0/0 warm and 0/0 with
+only the preparation cache.
+
+The next Intel series `t959ugh2` overlapped another build. Cold FIFO
+stalled 4454.14 ms at 4612 (4331.92 ms in `post_present`); 24 VU
+programs switched in immediately afterwards. Warm FIFO fell to 15.24
+FPS despite zero interpretation. In 83 of 88 stalls the entire runner
+used less than half a core; only five spent a majority of their time
+in `post_present`. The worst warm interval, 625.15 ms at 4620, used
+31.25 ms of process CPU time. These observations cannot isolate a
+driver or scheduler cause. Excluded from the reference comparison.
 
 ## Open checks
 
