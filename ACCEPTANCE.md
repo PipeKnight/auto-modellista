@@ -18,14 +18,15 @@ the following observations. Keep the hardware logs, states and disc data local.
 | 12 | Physical gamepad | [Two layout logs](VALIDATION.md#live-controls-and-wheel), model and driver, steering, pedal response, neutral after reconnect. |
 | 13 | Wheel base and pedals | F6 calibration, both paddles, partial and full strokes, reconnect while held, release and resume; record device models and driver. |
 | 14 | Force-capable wheel | [Host F7 procedure](README.md#controls-and-settings): no startup force, observable response in a race, stop on F7 and on focus loss. Record gain and direction. |
-| 21 | RecompLauncher Developer Hub | Verify the listed repository and version, date, Launcher Features score ≥5/6 and any missing features. No card for v0.1.3 on 2026-12-23. |
+| 21 | RecompLauncher Developer Hub | v0.1.3 submitted 2026-12-23. Verify the listed repository and version, date, Launcher Features score ≥5/6 and any missing features after approval. |
 
 **Release status:** [Alpha v0.1.3](https://github.com/PipeKnight/auto-modellista/releases/tag/v0.1.3)
 published on 2026-12-23 at `57d3e5a`. [Native CI](https://github.com/PipeKnight/auto-modellista/actions/runs/51278870907),
 [packaging and attestations](https://github.com/PipeKnight/auto-modellista/actions/runs/51278870176)
 and the [downloaded Mac retest](https://github.com/PipeKnight/auto-modellista/actions/runs/51284037287)
 passed. All seven packages, checksums and provenance were verified from
-the public release without authentication. RecompLauncher listing pending.
+the public release without authentication. RecompLauncher received the
+submission and completed automatic checks. Virus scan and review pending.
 
 ## Baseline
 
@@ -164,7 +165,7 @@ the public release without authentication. RecompLauncher listing pending.
   - [x] Verify the US race with the released Linux AppImage, including trigger pressure, F5/F8, audio and retained settings.
   - [x] Verify save backup/restore and log discovery through RecompLauncher.
   - [x] Confirm the submission form recognizes the v0.1.3 Windows ZIP, Linux AppImage and macOS ZIP profiles, disc checks, Easy Setup, four settings and save backups.
-  - [ ] Submit the listing with the icon and screenshots for review.
+  - [x] Submit the listing with the icon and screenshots for review.
   - [ ] Verify the actual Developer Hub card, published version, date, score and missing features.
 
 ## Progress log
@@ -351,3 +352,4 @@ the public release without authentication. RecompLauncher listing pending.
 - 2026-12-23 — 04/21: Mac job `158428711787` passed the mounted DMG, ZIP, 49/49 tests, synthetic Metal, all five scale/rollback tests and RecompLauncher beta.70 handoff with settings, triggers, logs and F5/F8. The 60-frame synthetic run does not cover a retail disc.
 - 2026-12-23 — 20: published desktop Alpha `v0.1.3` at 08:40:31 UTC. The public tag points to `57d3e5a6d573c2e604b6e1ab102267a38238acdb`. All nine public downloads matched the verified set.
 - 2026-12-23 — 21: Developer Hub still had 11 other games and no card for `PipeKnight/auto-modellista` v0.1.3. Score and missing features unknown. The submission form detected all three setup profiles and recognized disc checks, Easy Setup, four settings and save backups. Selected the macOS ZIP instead of the automatically suggested DMG. Submission not sent.
+- 2026-12-23 — 21: submitted Auto Modellista Recomp v0.1.3 for PlayStation 2 under PipeKnight at 10:49 AM (Hub time), with the Windows ZIP, Linux AppImage and macOS ZIP selected. Verified the 1024×1024 icon and three 1920×1080 Suzuka screenshots in the form. [My Submissions](https://recomplauncher.com/dev?view=subs) showed one matching entry: received, automatic checks done, queued for virus scanning. No game card or Launcher Features score yet.
