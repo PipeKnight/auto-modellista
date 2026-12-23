@@ -55,6 +55,7 @@ The local signature is ad hoc. For source-only commands below, also run
 ```sh
 python3 am.py inspect "/path/to/Auto Modellista.iso"
 python3 am.py build "/path/to/Auto Modellista.iso" --test
+python3 am.py prepare "/path/to/Auto Modellista.iso"
 python3 am.py play "/path/to/Auto Modellista.iso" --aspect 16:9 --scale 2 --fullscreen
 ```
 
@@ -63,6 +64,14 @@ use the extracted ISO directly for faster repeat launches. Limit parallel compil
 `python3 am.py check` or `.\Start.ps1 -Check` builds the complete windowed
 runner with a tiny synthetic program and runs the CPU-only tests, including
 virtual SDL controllers through the PS2 SIO2 protocol. CI uses this mode.
+
+**Easy Setup** (`prepare`, `.\Start.ps1 -Prepare`, or **Prepare / repair**)
+also runs a short headless session with a disposable memory card. It waits
+for background translations and records the disc, runner, compiler and cache
+checksums in `easy-setup.json`. Run preparation again to verify or repair the
+cache. If it stops early, see `easy-setup.log` in the same disc folder.
+Only code encountered on this route is warmed; new scenes can still compile
+while you play.
 
 ## Controls and settings
 

@@ -460,13 +460,13 @@ bool compile_and_link(const Job &job, Timing &timing) {
         release(process);
         if (code != 0) {
             ok = false;
-            if (job.cancel && job.cancel->load()) return;
+            if (tc.stopping || (job.cancel && job.cancel->load())) return;
             say("the compiler stopped with code " + std::to_string(code) + " on " + ps2::os::utf8(job.sources[index].filename()) + ":" + log_tail(log, 6));
         }
     };
     while ((next < job.sources.size() && ok) || !running.empty()) {
-        if (job.cancel && job.cancel->load()) ok = false;
-        while (ok && next < job.sources.size() && running.size() < ((job.urgent && job.urgent->load()) ? std::max(job.jobs, job.jobs_urgent) : job.jobs) &&
+        if (tc.stopping || (job.cancel && job.cancel->load())) ok = false;
+        while (ok && !tc.stopping && next < job.sources.size() && running.size() < ((job.urgent && job.urgent->load()) ? std::max(job.jobs, job.jobs_urgent) : job.jobs) &&
                !(job.hold && job.hold->load() > 0 && !(job.urgent && job.urgent->load()))) {
             std::vector<std::string> args = {compiler};
             args.insert(args.end(), job.flags.begin(), job.flags.end());
@@ -496,7 +496,7 @@ bool compile_and_link(const Job &job, Timing &timing) {
         else if (ok && next < job.sources.size()) std::this_thread::sleep_for(std::chrono::milliseconds(20));   // held back: the game waits for another build
     }
     timing.compile = seconds_since(t);
-    if (!ok) return false;
+    if (!ok || tc.stopping) return false;
 
     t = Clock::now();
     {
@@ -541,6 +541,7 @@ bool compile_and_link(const Job &job, Timing &timing) {
         {
             std::lock_guard lock(tc.mutex);
             tc.alive.push_back(process);
+            if (tc.stopping) kill_process(process);
         }
         const int code = wait_for(process, [&] { watch_priority(t, job); });
         {
@@ -552,6 +553,7 @@ bool compile_and_link(const Job &job, Timing &timing) {
                 }
         }
         release(process);
+        if (tc.stopping) return false;
         if (code != 0) {
             say("the linker stopped with code " + std::to_string(code) + ":" + log_tail(log, 6));
             return false;

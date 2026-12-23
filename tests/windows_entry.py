@@ -64,26 +64,33 @@ def main():
     with zipfile.ZipFile(archive, "x", zipfile.ZIP_DEFLATED) as out:
         out.writestr("nested/game [test].iso", image(am.PAL))
     run(target, "--disc", archive, "--prepare")
-    read("prepare", "SLES_511.91: layout=generic")
+    read("prepare", "SLES_511.91: layout=generic", "[setup] EE drained, VU drained")
     iso = Path(remembered.read_text(encoding="utf-8"))
     if iso.read_bytes() != image(am.PAL):
         raise RuntimeError("Wrong imported disc")
     work, = (data / "local/windows").glob("SLES_511.91-*")
     runner = work / "build/ps2run.exe"
     stamp = runner.stat().st_mtime_ns
+    if (work / "player").exists():
+        raise RuntimeError("Preparation created a player profile")
+    run(target, "--prepare")
+    read("warm", "[setup] Verified warm cache")
     print("PASS install, rejected disc, ZIP, local preparation", flush=True)
     script = base / "keyboard.txt"
-    script.write_text("2 key 0 W 4\n2 key 0 A 4\n8 key 0 S 4\n8 key 0 D 4\n"
+    script.write_text("0 plug 0\n2 key 0 W 4\n2 key 0 A 4\n8 key 0 S 4\n8 key 0 D 4\n"
                       "14 key 0 Space 3\n18 key 0 C 3\n22 key 0 F11 2\n"
                       + "".join(f"{n} motion 0 400 0\n" for n in range(26, 42))
-                      + "46 key 0 F5 2\n54 key 0 F8 2\n65 key 0 F1 2\n84 key 0 F1 2\n")
+                      + "46 key 0 F5 2\n54 key 0 F8 2\n65 key 0 F1 2\n84 key 0 F1 2\n"
+                      + "95 button 0 y 5\n")
     env["PS2_PAD_SCRIPT"] = str(script)
     run("powershell.exe", "-NoProfile", "-STA", "-ExecutionPolicy", "Bypass", "-File",
         am.ROOT / "tests/windows_form.ps1", "-Exe", target, "-Shortcut", link)
     text = read("play", "started fullscreen", "mouse stick left", "4000 cross, left stick 0 128",
                 "8000 square, left stick 255 128", "2000 circle", "0200 r2", "switched to windowed",
                 "Saved (F5)", "Loaded (F8)", "quick menu opens (key F1)", "quick menu closes (its key)",
-                "stopped after 100 frames", "[window] closed")
+                 "1000 triangle", "stopped after 100 frames", "SDL renderer software on dummy", "[window] closed")
+    if "[crash]" in text:
+        raise RuntimeError("Crash during launch")
     if not any(int(x) > 128 for x in re.findall(r"buttons 0000 none, left stick (\d+) 128", text)):
         raise RuntimeError("Mouse did not steer to the right")
     env.pop("PS2_PAD_SCRIPT")

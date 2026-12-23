@@ -16,6 +16,7 @@ import zipfile
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT / "scripts"))  # also works with embedded Windows Python
 import disc
+import warmup
 
 HOST = platform.system().lower()
 LOCAL = ROOT / "local" / HOST
@@ -27,7 +28,7 @@ US = "SLUS_206.42"
 PAL = "SLES_511.91"
 US_LAYOUT = "62d6380687050d425b0e3d5e58a2c54ec23909ef9ed8be816428edc7d1036c80"
 PAL_LAYOUT = "73a89cdd8d555a7fd3a22d3dd86d79783439cd8356b71e87481c3a30a72c1525"
-CHECKS = ["ps2aspecttest", "ps2padtest", "ps2savetest", "am-profile", "am-steering",
+CHECKS = ["ps2aspecttest", "ps2padtest", "ps2savetest", "ps2eeliveupgradetest", "am-vu-drain", "am-profile", "am-steering",
           "ps2enhancedsettingstest", "ps2enhancedmenutest", "ps2crttest",
           "ps2imagetest", "ps2keycardtest", "ps2displaylinestest"]
 if HOST == "windows":
@@ -293,7 +294,7 @@ def container_build(iso, testing, work):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=["inspect", "build", "play", "check"])
+    parser.add_argument("action", choices=["inspect", "build", "prepare", "play", "check"])
     parser.add_argument("iso", type=Path, nargs="?")
     parser.add_argument("--aspect", choices=["auto", "4:3", "16:9", "16:10", "21:9", "32:9"])
     parser.add_argument("--scale", type=int, choices=range(1, 5))
@@ -326,16 +327,10 @@ def main():
     if args.classic and (not args.steam or args.ally or args.racing):
         parser.error("--classic requires Steam mode without --ally or --racing")
     nested = HOST == "linux" and os.getenv("AM_CONTAINER_BUILD") == "1" and args.action == "build"
-    if args.container and (nested or args.action not in ("build", "play")):
-        parser.error("--container requires build or play with an ISO")
-    if HOST == "linux" and args.action != "inspect" and not nested:
-        import fcntl
-        LOCAL.mkdir(parents=True, exist_ok=True)
-        session = (LOCAL / "session.lock").open("a")
-        try:
-            fcntl.flock(session, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError:
-            raise ValueError("Auto Modellista is already preparing or running")
+    if args.container and (nested or args.action not in ("build", "prepare", "play")):
+        parser.error("--container requires build, prepare or play with an ISO")
+    if (args.action != "inspect" or args.remember) and not nested:
+        session = warmup.session_lock(LOCAL)
         if args.steam:
             remembered = LOCAL / "steam.txt"
             if remembered.is_file():
@@ -413,6 +408,8 @@ def main():
         compile_targets(build, "ps2run", *(CHECKS if testing else []))
         if testing:
             run("ctest", "--test-dir", build, "--output-on-failure", "-E", "blit-shader")
+    if args.action == "prepare":
+        warmup.prepare(work, build / ("ps2run" + EXE), boot, iso, variant, cxx, compiler_env)
     if args.action != "play":
         return
     data = work / ("qa" if args.headless else "player")

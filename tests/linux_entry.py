@@ -28,6 +28,12 @@ def main():
     work = local / f"{am.PAL}-{checksum[:16]}"
     mode = "container" if args.container else "native"
     build = work / ("build-container" if args.container else "build")
+    for expected in ("EE drained, VU drained", "Verified warm cache"):
+        log = subprocess.check_output(["python3", "-B", root / "am.py", "prepare", "--" + mode, disc],
+                                      text=True, cwd=folder)
+        if expected not in log or (work / "player").exists():
+            raise RuntimeError("Unexpected preparation result: " + log)
+        print("PASS " + expected, flush=True)
     pad = folder / "pad.txt"
     pad.write_text("0 plug 0\n2 button 0 back 7\n3 button 0 start 5\n30 button 0 b 4\n")
     env = dict(os.environ, SDL_AUDIODRIVER="dummy", SDL_VIDEODRIVER="dummy", PS2_SDL_RENDERER="1",

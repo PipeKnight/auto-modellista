@@ -25,6 +25,8 @@ if otool -L "$runner" | grep -E '/opt/homebrew/|/usr/local/'; then exit 1; fi
 if "$runner" >"$AM_WORK_DIR/usage.log" 2>&1; then exit 1; fi
 grep 'usage: ps2run' "$AM_WORK_DIR/usage.log"
 python3 -B tests/synthetic_disc.py "$AM_WORK_DIR"
+"$exe" prepare "$AM_WORK_DIR/test disc.iso" | grep -F '[setup] EE drained, VU drained'
+"$exe" prepare "$AM_WORK_DIR/test disc.iso" | grep -F '[setup] Verified warm cache'
 for type in iso zip; do
     log="$AM_WORK_DIR/play-$type.log"
     PS2_GS=software "$exe" play "$AM_WORK_DIR/test disc.$type" --headless -- --frames 3 >"$log" 2>&1 || {

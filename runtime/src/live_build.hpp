@@ -55,9 +55,9 @@ struct Process {
 
 // The compiler processes of the runner, whoever started them. stop_all() (registered with atexit by the first user) ends them.
 struct Toolchain {
-    std::mutex mutex;                         // guards alive and stopping
+    std::mutex mutex;                         // guards alive
     std::vector<Process> alive;
-    bool stopping = false;
+    std::atomic<bool> stopping{false};
     std::atomic<bool> normal_priority{false}; // true once a compile step starved at below normal priority (watch_priority)
     double starve_s = 5.0;                    // a step this long at below normal priority switches to normal for good (0: never)
 };

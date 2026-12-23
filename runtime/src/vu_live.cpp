@@ -10,6 +10,8 @@ namespace ps2::vu::live {
 std::atomic<bool> g_ready{false};
 void start(const std::string &) {}
 bool active() { return false; }
+bool drain() { return false; }
+void shutdown() {}
 void unknown(std::uint64_t, std::uint32_t, const std::uint8_t *) {}
 void note_call(std::uint64_t) {}
 std::vector<Program> take() { return {}; }
@@ -70,7 +72,9 @@ struct State {
     std::size_t chunk = 24;      // programs in one library at most: the busiest go first, so a scene gets fast soon
     bool with_targets = false;
     bool stopping = false;
-    bool worker = false;
+    std::atomic<bool> worker{false};
+    std::thread thread;
+    bool draining = false, failed = false;
     bool busy = false;
     fs::path cache;
     fs::path compiler;
@@ -204,17 +208,12 @@ void worker() {
     for (;;) {
         crash::test_poll(crash::Thread::LiveVu);
         std::vector<Pending> batch;
-        bool delay = true;
         {
             std::unique_lock lock(g->mutex);
-            g->wake.wait(lock, [] { return g->stopping || !g->pending.empty(); });
-            if (g->stopping) return;
-            delay = !g->busy;
-        }
-        // Wait a moment after a quiet time: a new scene brings its programs within a second or two, and one library for them is cheaper than many.
-        if (delay) std::this_thread::sleep_for(std::chrono::milliseconds(g->delay_ms));
-        {
-            std::lock_guard lock(g->mutex);
+            g->wake.wait(lock, [] { return g->stopping || g->draining || !g->pending.empty(); });
+            if (g->stopping || g->pending.empty()) return;
+            // Batch new arrivals during play, but never delay shutdown or preparation.
+            if (!g->busy) g->wake.wait_for(lock, std::chrono::milliseconds(g->delay_ms), [] { return g->stopping || g->draining; });
             if (g->stopping) return;
             // The busiest programs first (calls counted since they were met), a chunk at a time; the rest waits for the next round.
             std::sort(g->pending.begin(), g->pending.end(), [](const Pending &a, const Pending &b) {
@@ -238,6 +237,7 @@ void worker() {
         {
             std::lock_guard lock(g->mutex);
             if (g->stopping) return;
+            if (!ok) g->failed = true;
         }
         if (ok) {
             g->failures = 0;
@@ -254,10 +254,14 @@ void worker() {
 
 void stop() {
     if (!g) return;
-    lb::stop_all();
-    std::lock_guard lock(g->mutex);
-    g->stopping = true;
+    {
+        std::lock_guard lock(g->mutex);
+        g->stopping = true;
+        g->worker = false;
+    }
     g->wake.notify_all();
+    lb::stop_all();
+    if (g->thread.joinable()) g->thread.join();
 }
 
 }  // namespace
@@ -315,18 +319,33 @@ void start(const std::string &cache) {
     g->worker = true;
     say("compiling vector programs the build does not know with %s, into %s", ps2::os::utf8(g->compiler).c_str(), cache.c_str());
     std::atexit(stop);  // (lb::stop_all() is registered by the toolchain itself; this also wakes the worker)
-    std::thread([] {
+    g->thread = std::thread([] {
         if (!lb::write_headers(g->cache / "include", {{"cpu.hpp", kLiveHdrCpu}, {"fpu.hpp", kLiveHdrFpu}, {"vu.hpp", kLiveHdrVu}, {"vu_ops.hpp", kLiveHdrVuOps}})) {
             say("cannot write into %s: no vector programs are built", ps2::os::utf8(g->cache).c_str());
             std::lock_guard lock(g->mutex);
             g->worker = false;
+            g->failed = true;
             return;
         }
         worker();
-    }).detach();
+    });
 }
 
 bool active() { return g && g->worker; }
+
+void shutdown() { stop(); }
+
+bool drain() {
+    if (!g || !g->thread.joinable()) return false;
+    {
+        std::lock_guard lock(g->mutex);
+        g->draining = true;
+    }
+    g->wake.notify_all();
+    g->thread.join();
+    g->worker = false;
+    return !g->failed && g->pending.empty();
+}
 
 void note_call(std::uint64_t key) {
     std::lock_guard lock(g->mutex);

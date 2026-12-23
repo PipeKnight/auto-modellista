@@ -653,6 +653,8 @@ static int run_threads_headless(const std::function<int()> &emulate) {
     while (!done.load())
         if (ps2::render_pending(false, pictures.empty() ? none : save, nullptr, 8.0) == ps2::Rendered::idle) ps2::wait_render_work(4);
     emulation.join();
+    ps2::ee::live::shutdown();
+    ps2::vu::live::shutdown();
     std::fflush(nullptr);
     std::_Exit(result);
 }
@@ -1036,5 +1038,14 @@ int main(int argc, char **argv) {
         log_machine();
         return run_threads_headless(emulate);
     }
-    return emulate();
+    const int result = emulate();
+    if (ps2::os::env("AM_DRAIN_LIVE") == "1") {
+        if (result || !ps2::g_options.max_frames || ps2::frames_run() != ps2::g_options.max_frames ||
+            ps2::halt_reason() != "frame limit reached") return 6;
+        const bool ee = ps2::ee::live::drain();
+        const bool vu = ps2::vu::live::drain();
+        std::fprintf(stderr, "[setup] EE %s, VU %s\n", ee ? "drained" : "failed", vu ? "drained" : "failed");
+        if (!ee || !vu) return 6;
+    }
+    return result;
 }

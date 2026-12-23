@@ -1,0 +1,146 @@
+"""Prepare boot-time live translations without opening the player's profile."""
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import tempfile
+
+
+# Decline card creation and reach Arcade. The prompts alone never queue
+# vector programs. Unknown revisions get a boot check without scripted input.
+ROUTES = {
+    "us": (2100, ("150:cross:6", "1280:start:6", "1450:start:6", "1640:start:6",
+                  "1800:cross:6", "1960:cross:6")),
+    "pal": (2250, ("160:cross:6", "310:down:6", "335:cross:6", "410:cross:6",
+                   "1450:start:6", "1600:start:6", "1760:start:6", "1940:cross:6", "2100:cross:6")),
+    "generic": (15, ()),
+}
+
+
+def session_lock(local):
+    local.mkdir(parents=True, exist_ok=True)
+    session = (local / "session.lock").open("a+b")
+    try:
+        if os.name == "nt":
+            import msvcrt
+            session.seek(0)
+            msvcrt.locking(session.fileno(), msvcrt.LK_NBLCK, 1)
+        else:
+            import fcntl
+            fcntl.flock(session, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError as error:
+        session.close()
+        raise ValueError("Auto Modellista is already preparing or running") from error
+    return session
+
+
+def sha256(path):
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        while chunk := stream.read(4 << 20):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def complete(files, variant):
+    if variant != "generic" and not any(name.startswith("vu/") for name in files):
+        return False
+    return variant != "us" or any(name.startswith("ee/") and name.endswith(".mark") for name in files)
+
+
+def current(record, identity):
+    try:
+        state = json.loads(record.read_text(encoding="utf-8"))
+        if state["identity"] != identity or not isinstance(state["files"], dict):
+            return False
+        files = state["files"]
+        if not complete(files, identity["layout"]):
+            return False
+        if state["inventory"] != hashlib.sha256(json.dumps(files, sort_keys=True).encode()).hexdigest():
+            return False
+        return all(re.fullmatch(r"(ee|vu)/[0-9a-f]{8}-[\w-]+\.(dll|so|dylib|mark)", name)
+                   and sha256(record.parent / name) == digest for name, digest in files.items())
+    except (OSError, KeyError, TypeError, ValueError):
+        return False
+
+
+def publish(stage, work, variant):
+    # Keep unrelated translations from gameplay. Reserve stable names for
+    # setup's libraries so repeated repairs cannot accumulate duplicates.
+    outputs = {}
+    for unit in ("ee", "vu"):
+        libraries = {}
+        for path in sorted((stage / unit).iterdir()):
+            if path.suffix not in (".dll", ".so", ".dylib"):
+                continue
+            rank = "q" if path.stem.endswith("q") else ""
+            name = f"{path.name[:8]}-setup{len(libraries):04d}{rank}{path.suffix}"
+            libraries[path.name] = name
+            outputs[f"{unit}/{name}"] = path
+        for marker in (stage / unit).glob("*.mark"):
+            kind, library = marker.read_text().split()
+            if kind != "whole" or library not in libraries:
+                raise ValueError("Incomplete live translation: " + marker.name)
+            marker.write_text("whole " + libraries[library] + "\n")
+            outputs[f"{unit}/{marker.name}"] = marker
+    if not complete(outputs, variant):
+        raise ValueError(f"Missing boot-time translations; see {work / 'easy-setup.log'}")
+    files = {name: sha256(path) for name, path in outputs.items()}
+    for name, path in outputs.items():
+        dest = work / name
+        dest.parent.mkdir(exist_ok=True)
+        path.replace(dest)
+    return files
+
+
+def prepare(work, runner, boot, iso, variant, cxx, compiler_env):
+    frames, presses = ROUTES[variant]
+    record = work / "easy-setup.json"
+    print("[setup] Checking disc and build...", flush=True)
+    identity = dict(version=2, layout=variant, frames=frames, presses=list(presses), iso=sha256(iso), boot=sha256(boot),
+                    runner=sha256(runner), compiler=sha256(Path(cxx)), builder=compiler_env.get("AM_BUILDER_IMAGE"))
+    if current(record, identity):
+        print("[setup] Verified warm cache", flush=True)
+        return
+    record.unlink(missing_ok=True)
+    print(f"[setup] Warming up {frames} frames in a temporary profile...", flush=True)
+    with tempfile.TemporaryDirectory(prefix="setup-", dir=work) as folder:
+        stage = Path(folder)
+        for name in ("ee", "vu", "profile"):
+            (stage / name).mkdir()
+        data = stage / "profile"
+        # Do not inherit recording, state, profile, crash or controller overrides.
+        env = {k: v for k, v in os.environ.items() if not k.startswith(("PS2_", "AM_", "SDL_"))}
+        env.update(compiler_env)
+        env.update(AM_DRAIN_LIVE="1", AM_LIVE_CACHE=str(stage), PS2_GS="software",
+                   PS2_VU_CXX=str(cxx), PS2_EE_CXX=str(cxx), PS2_EE_LIVE=str(stage / "ee"),
+                   PS2_VU_LIVE=str(stage / "vu"), PS2_ENHANCED_SETTINGS=str(data / "graphics.ini"),
+                   PS2_VU_LIVE_JOBS="1", PS2_EE_LIVE_JOBS="2", PS2_VU_LIVE_PRIORITY="normal",
+                   PS2_NO_LOG_COPY="1")
+        flags = [arg for key in presses for arg in ("--press", key)]
+        cmd = [runner, boot, "--disc", iso, "--game-dir", data, "--memcard", data / "scratch.ps2",
+               "--quick-dir", data, "--no-record", "--frames", str(frames), *flags]
+        log = work / "easy-setup.log"
+        with log.open("wb") as stream:
+            result = subprocess.run(cmd, cwd=stage, env=env, stdout=stream, stderr=stream)
+        text = log.read_text(errors="replace")
+        if (result.returncode or "[setup] EE drained, VU drained" not in text or "[crash]" in text or
+                not re.search(rf"stopped after {frames} frames, \d+ cycles: frame limit reached", text)):
+            raise ValueError(f"Disc warmup failed ({result.returncode}); see {log}")
+        files = publish(stage, work, variant)
+        state = {"identity": identity, "files": files,
+                 "inventory": hashlib.sha256(json.dumps(files, sort_keys=True).encode()).hexdigest()}
+        pending = stage / record.name
+        pending.write_text(json.dumps(state, indent=2) + "\n", encoding="utf-8")
+        # A previous run may have divided VU programs into more batches.
+        for unit in ("ee", "vu"):
+            for path in (work / unit).glob("????????-setup*"):
+                if (re.fullmatch(r"[0-9a-f]{8}-setup\d{4}q?\.(dll|so|dylib)", path.name)
+                        and f"{unit}/{path.name}" not in files):
+                    path.unlink()
+        if any(sha256(work / name) != digest for name, digest in files.items()):
+            raise ValueError(f"Could not verify warmup results; see {log}")
+        pending.replace(record)
+        print(f"[setup] EE drained, VU drained; {len(files)} cache files verified", flush=True)

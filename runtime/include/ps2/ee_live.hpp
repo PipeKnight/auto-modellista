@@ -24,6 +24,10 @@ void start(std::span<const std::uint8_t> program, const std::string &cache, cons
 
 bool active();
 
+// Consume finished work and any upgrades it schedules on the emulation thread.
+bool drain();
+void shutdown();
+
 // The main processor reached pc where nothing is translated. True when code for pc was translated, compiled and loaded (the caller
 // looks again); false when that is not possible (nothing is changed; the reason is in the log).
 bool translate_missing(std::uint32_t pc);

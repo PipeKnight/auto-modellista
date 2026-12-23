@@ -20,7 +20,6 @@
 #include <filesystem>
 #include <fstream>
 #include <string>
-#include <thread>
 #include <vector>
 
 namespace fs = std::filesystem;
@@ -69,9 +68,8 @@ bool marker_says_quick(const fs::path &cache) {
 }
 
 int main() {
-    const fs::path cache = fs::temp_directory_path() / "ps2-ee-live-upgrade-test";
-    std::error_code error;
-    fs::remove_all(cache, error);
+    const fs::path cache = fs::current_path() / ("ee-test-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
+    if (!fs::create_directory(cache)) return 1;
 
     const std::vector<std::uint8_t> program = tiny_program();
     ps2::ee::live::start(program, cache.string(), "");
@@ -102,15 +100,9 @@ int main() {
     using Clock = std::chrono::steady_clock;
     const auto began = Clock::now();
     const auto waited = [&] { return std::chrono::duration<double>(Clock::now() - began).count(); };
-    bool quick_seen = false;
-    for (; waited() < 300; std::this_thread::sleep_for(std::chrono::milliseconds(50))) {
-        ps2::ee::live::frame_tick();
-        if (!quick_seen && ps2::has_code(kB)) {
-            quick_seen = true;
-            std::printf("quick library in use after %.1f s: ranks A %d, B %d, C %d\n", waited(), ps2::serving_rank(kA), ps2::serving_rank(kB), ps2::serving_rank(kC));
-        }
-        if (ps2::serving_rank(kA) == 1) break;   // the optimised library is in
-    }
+    // Preparation stops issuing frame ticks here. It must still publish the upgrade.
+    const bool quick_seen = ps2::serving_rank(kB) == 0;
+    if (!ps2::ee::live::drain()) return 1;
     const int ra = ps2::serving_rank(kA), rb = ps2::serving_rank(kB), rc = ps2::serving_rank(kC);
     const bool quick = marker_says_quick(cache);
     std::printf("after the upgrade (%.1f s): ranks A %d, B %d, C %d (1 = optimised library, 0 = quick one), quick marker %s\n", waited(), ra, rb, rc, quick ? "still set" : "cleared");
@@ -122,6 +114,5 @@ int main() {
     if (quick && ra == 1 && rb == 1 && rc == 1) { std::printf("  FAIL the marker still says quick\n"); ++failed; }
     if (!quick && (rb != 1 || rc != 1)) { std::printf("  FAIL the marker was cleared although the upgrade covers less than the quick library\n"); ++failed; }
     std::printf(failed ? "ee live upgrade: %d checks FAILED\n" : "ee live upgrade: PASS\n", failed);
-    std::fflush(stdout);
-    std::_Exit(failed ? 1 : 0);   // a build that is still under way must not hold the test up
+    return failed ? 1 : 0;
 }

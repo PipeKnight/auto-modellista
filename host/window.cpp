@@ -7,6 +7,8 @@
 #endif
 
 #include "ps2/system.hpp"
+#include "ps2/ee_live.hpp"
+#include "ps2/vu_live.hpp"
 
 #ifdef _WIN32
 #define NOMINMAX
@@ -2526,6 +2528,9 @@ int run_window(const std::function<int()> &emulate) {
     emulation.join();
     ps2::flush_memory_card();
     finish_window();
+    // The threaded host uses _Exit, so atexit cannot stop the compilers.
+    ps2::ee::live::shutdown();
+    ps2::vu::live::shutdown();
     if (ps2::g_options.on_exit) ps2::g_options.on_exit();  // the host's log copy hands over the last lines before the process ends
     std::fflush(nullptr);
     std::_Exit(result);

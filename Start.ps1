@@ -48,7 +48,7 @@ try {
         & python $script check
     } else {
         $Iso = (Get-Item -LiteralPath $Iso).FullName
-        $action = if ($Inspect) { 'inspect' } elseif ($Prepare) { 'build' } else { 'play' }
+        $action = if ($Inspect) { 'inspect' } elseif ($Prepare) { 'prepare' } else { 'play' }
         $options = @('--remember')
         if ($Racing) { $options += '--racing', '--progressive' }
         if ($Pal480p) { $options += '--pal-480p' }

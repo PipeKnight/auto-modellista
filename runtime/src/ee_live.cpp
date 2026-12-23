@@ -7,6 +7,8 @@ namespace ps2::ee::live {
 void start(const std::string &, const std::string &, const std::string &) {}
 void start(std::span<const std::uint8_t>, const std::string &, const std::string &) {}
 bool active() { return false; }
+bool drain() { return false; }
+void shutdown() {}
 bool translate_missing(std::uint32_t) { return false; }
 void frame_tick() {}
 }  // namespace ps2::ee::live
@@ -110,7 +112,7 @@ struct State {
     std::vector<std::string> quick_flags; // for the first translation of a window, which the game waits for: fast to compile, slower code
     bool two_step = false;                // quick_flags differ from flags: such a library is followed by one made with flags, in the background
     std::set<std::string> fast;           // window images whose whole library is a quick one, still to be made again (marker files)
-    std::atomic<int> priority_work{0};    // stops and background builds the game may wait for: the builds that only improve code hold back meanwhile
+    std::atomic<int> priority_work{0};    // foreground translations only: the sole worker must not wait on its own queue
     std::size_t jobs = 4;                 // compiler processes at a time for a background build
     std::size_t jobs_now = 4;             // for a build the game waits for: every processor thread there is
     bool keep_work = false;
@@ -141,14 +143,14 @@ struct State {
     };
     std::vector<Started> started;
     int bg_failures = 0;
+    bool incomplete = false;
     std::uint64_t looks = 0, look_us = 0, look_max_us = 0;   // the cost of frame_tick's look at the windows
-    std::mutex mutex;                     // guards queue, done, worker_started
+    std::mutex mutex;                     // guards queue and done
     std::condition_variable wake;
     std::deque<std::shared_ptr<BgJob>> queue;
     std::vector<std::shared_ptr<BgJob>> done;
     std::atomic<std::size_t> done_count{0};
-    bool worker_started = false;
-    std::atomic<bool> worker_busy{false};
+    std::thread worker;
     std::atomic<bool> quitting{false};
     std::mutex prep_mutex;                // the headers in the cache and the program analysis: made once, by whoever needs them first
     std::mutex generate_mutex;            // the translator is used by one thread at a time
@@ -521,7 +523,6 @@ void worker_main() {
             job = g->queue.front();
             g->queue.pop_front();
             job->state = kRunning;
-            g->worker_busy = true;
         }
         const auto began = Clock::now();
         recomp::LiveRequest request;
@@ -546,14 +547,13 @@ void worker_main() {
         job->error = built.why;
         job->no_code = !built.ok && built.generated.error.rfind("none of the entry points is code", 0) == 0;
         job->seconds = lb::seconds_since(began);
-        if (!job->upgrade) --g->priority_work;
         {
             std::lock_guard lock(g->mutex);
             job->state = built.ok ? kBuilt : kFailed;
             g->done.push_back(job);
             g->done_count = g->done.size();
-            g->worker_busy = false;
         }
+        g->wake.notify_all();
     }
 }
 
@@ -561,17 +561,23 @@ void quit_worker() {
     if (g->looks) std::fprintf(stderr, "[ee-live] background watch: %llu looks at %zu windows, %.0f us each on average, %.0f us at most; %zu windows translated in the background\n", static_cast<unsigned long long>(g->looks), g->windows.size(),
                                static_cast<double>(g->look_us) / static_cast<double>(g->looks), static_cast<double>(g->look_max_us), g->started.size());
     if (g->prepare.joinable()) g->prepare.join();
-    if (!g->worker_started) return;
-    g->quitting = true;
+    if (!g->worker.joinable()) return;
+    {
+        std::lock_guard lock(g->mutex);
+        g->quitting = true;
+    }
     g->wake.notify_all();
     lb::stop_all();   // a compile in progress ends, so that the worker does too
-    for (int i = 0; i < 300 && g->worker_busy.load(); ++i) std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    g->worker.join();
 }
 
 // The text of a marker file in the cache: which windows were translated as a whole, and whether by a quick build that is still to be
 // followed by one with the normal flags.
-void write_marker(const std::string &name, bool fast) {
-    std::ofstream(g->cache / (lb::hex(g->stamp >> 32, 8) + "-whole-" + name + ".mark")) << (fast ? "fast\n" : "whole image translated\n");
+void write_marker(const std::string &name, bool fast, const fs::path &library) {
+    std::ofstream out(g->cache / (lb::hex(g->stamp >> 32, 8) + "-whole-" + name + ".mark"));
+    out << (fast ? "fast " : "whole ") << ps2::os::utf8(library.filename()) << '\n';
+    out.close();
+    if (!out) g->incomplete = true;
 }
 
 void enqueue(const std::shared_ptr<BgJob> &job) {
@@ -584,12 +590,8 @@ void enqueue(const std::shared_ptr<BgJob> &job) {
             while (at != g->queue.end() && !(*at)->upgrade) ++at;
             g->queue.insert(at, job);
         }
-        if (!g->worker_started) {
-            g->worker_started = true;
-            std::thread(worker_main).detach();
-        }
+        if (!g->worker.joinable()) g->worker = std::thread(worker_main);
     }
-    if (!job->upgrade) ++g->priority_work;
     g->active.push_back(job);
     g->wake.notify_one();
 }
@@ -652,11 +654,12 @@ void finish_background(const std::shared_ptr<BgJob> &job) {
         std::size_t missing = 0;
         for (const std::uint32_t entry : job->quick_accepted) missing += job->accepted.count(entry) == 0;
         if (missing) {
+            g->incomplete = true;
             say("the library of window 0x%08X (image %s) made with the normal flags lacks %zu of the %zu entries of the quick one: the quick library stays in use for them and the image still counts as quick", job->base, job->name.c_str(), missing, job->quick_accepted.size());
             return;
         }
         g->fast.erase(job->name);
-        write_marker(job->name, false);
+        write_marker(job->name, false, job->library);
         say("switched in the library of window 0x%08X (image %s, %u KiB) made with the normal flags: %.1f s after the quick one (translate %.1f, compile %.1f, link %.1f), %zu instructions, %zu files", job->base, job->name.c_str(), size / 1024,
             lb::seconds_since(job->queued), job->timing.generate, job->timing.compile, job->timing.link, job->code, job->files);
         return;
@@ -682,7 +685,7 @@ void finish_background(const std::shared_ptr<BgJob> &job) {
     }
     g->whole.insert(job->name);
     if (job->quick) g->fast.insert(job->name);
-    write_marker(job->name, job->quick);
+    write_marker(job->name, job->quick, job->library);
     remember(job->name, job->base, job->image, {}, false);
     say("switched in the background translation of window 0x%08X (image %s, %u KiB%s): settled at frame %llu, ready %.1f s later (translate %.1f, compile %.1f, link %.1f), %zu entry points%s%s, %zu instructions, %zu files",
         job->base, job->name.c_str(), size / 1024, job->quick ? ", quick" : "", static_cast<unsigned long long>(job->frame), lb::seconds_since(job->queued), job->timing.generate, job->timing.compile, job->timing.link, job->entry_points,
@@ -741,7 +744,6 @@ bool use_background(std::uint32_t pc, std::uint32_t base, const std::string &nam
         if (at != g->queue.end()) {   // not started: the translation the game would wait for is the one it can start itself
             g->queue.erase(at);
             job->state = kCancelled;
-            --g->priority_work;
             g->active.erase(std::remove(g->active.begin(), g->active.end(), job), g->active.end());
             return false;
         }
@@ -861,7 +863,6 @@ void drop_stale_jobs() {
                 if (at != g->queue.end()) {
                     g->queue.erase(at);
                     job->state = kCancelled;
-                    if (!job->upgrade) --g->priority_work;
                     g->active.erase(g->active.begin() + static_cast<std::ptrdiff_t>(i));
                     continue;
                 }
@@ -929,6 +930,23 @@ void frame_tick() {
     watch_windows();
 }
 
+bool drain() {
+    if (!g || !g->ready) return false;
+    if (g->prepare.joinable()) g->prepare.join();
+    while (!g->active.empty()) {
+        std::unique_lock lock(g->mutex);
+        g->wake.wait(lock, [] { return !g->done.empty() || g->quitting; });
+        if (g->quitting) return false;
+        lock.unlock();
+        take_finished();  // can enqueue an optimized version of a quick translation
+    }
+    return !g->bg_failures && g->failed.empty() && !g->incomplete;
+}
+
+void shutdown() {
+    if (g && !g->quitting) quit_worker();
+}
+
 void start(const std::string &program, const std::string &cache, const std::string &game_dir) {
     const auto elf = read_file(ps2::os::path(program));
     start(elf, cache, game_dir);
@@ -980,15 +998,14 @@ void start(std::span<const std::uint8_t> program, const std::string &cache, cons
     std::error_code error;
     if (fs::is_directory(g->cache, error)) {
         const std::string mine = lb::hex(g->stamp >> 32, 8);
-        std::vector<fs::path> libraries;
+        std::vector<fs::path> libraries, markers;
+        std::set<std::string> loaded;
         for (const auto &e : fs::directory_iterator(g->cache, error)) {
             std::string prefix;
             const std::string file = ps2::os::utf8(e.path().filename());
-            if (e.is_regular_file() && file.size() > 18 && file.ends_with(".mark") && file.compare(8, 7, "-whole-") == 0) {
+            if (e.is_regular_file() && file.size() > 20 && file.ends_with(".mark") && file.compare(8, 7, "-whole-") == 0) {
                 if (file.compare(0, 8, mine) == 0) {
-                    const std::string name = file.substr(15, file.size() - 20);
-                    g->whole.insert(name);
-                    if (std::ifstream in(e.path()); in && in.get() == 'f') g->fast.insert(name);   // "fast": only a quick library so far
+                    markers.push_back(e.path());
                 } else {
                     fs::remove(e.path(), error);
                 }
@@ -1003,8 +1020,23 @@ void start(std::span<const std::uint8_t> program, const std::string &cache, cons
         for (const fs::path &p : libraries) {
             // A quick library has a q after the dash; it runs only where no better one of the same content has the function.
             const std::string name = ps2::os::utf8(p.filename());
-            if (load_library(p, modules, name.find('q', 9) == std::string::npos ? 1 : 0)) ++files;
+            if (load_library(p, modules, name.find('q', 9) == std::string::npos ? 1 : 0)) {
+                ++files;
+                loaded.insert(name);
+            }
             else fs::remove(p, error);
+        }
+        // A missing library must not leave the window marked as already translated.
+        for (const auto &path : markers) {
+            std::string kind, library;
+            if (!(std::ifstream(path) >> kind >> library) || !loaded.count(library) || (kind != "fast" && kind != "whole")) {
+                fs::remove(path, error);
+                continue;
+            }
+            const auto file = ps2::os::utf8(path.filename());
+            const auto name = file.substr(15, file.size() - 20);
+            g->whole.insert(name);
+            if (kind == "fast") g->fast.insert(name);
         }
     }
     if (files) say("loaded %zu translated code windows from %zu files in %s", modules, files, cache.c_str());
@@ -1020,7 +1052,7 @@ void start(std::span<const std::uint8_t> program, const std::string &cache, cons
     g->background = bg != "0" && bg != "off";
     g->verbose = !ps2::os::env("PS2_EE_LIVE_VERBOSE").empty();
     g->watch.assign(g->windows.size(), Watch{});
-    if (g->background) std::atexit([] { quit_worker(); });   // a build in progress ends with the program; the line of numbers is said
+    if (g->background) std::atexit(shutdown);
     g->ready = true;
     say("translating code the build does not have while the game runs%s, with %s, into %s", g->background ? " (windows that settle are translated in the background)" : "", ps2::os::utf8(g->compiler).c_str(), cache.c_str());
 }
@@ -1190,6 +1222,7 @@ void translate_program_calls(const std::vector<std::uint8_t> &image, std::uint32
         const Built built = while_pumping([&] { return build_library(request, "functions of the program that " + std::to_string(mine.size()) + " calls reach", false, nullptr, nullptr); });
         std::size_t modules = 0;
         if (!built.ok || !load_library(built.library, modules, 1)) {
+            g->incomplete = true;
             if (!built.why.empty()) say("%s", built.why.c_str());
             continue;
         }
@@ -1335,7 +1368,7 @@ bool translate_missing(std::uint32_t pc) {
     if (!request.focused) {
         g->whole.insert(name);
         if (quick) g->fast.insert(name);
-        write_marker(name, quick);
+        write_marker(name, quick, built.library);
     }
     if (!flat) remember(name, base, image, {pc}, region);   // a loaded program is not an overlay of the build: eerecomp checks those word for word
     if (quick) queue_upgrade(base, name, std::move(image), flat, std::move(request.candidates), std::move(request.entries), std::move(built.generated.accepted));

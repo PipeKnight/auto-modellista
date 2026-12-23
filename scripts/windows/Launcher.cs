@@ -111,6 +111,7 @@ internal sealed class Launcher : Form
                     if (String.IsNullOrEmpty(e.Data)) return;
                     lock (output) { output.WriteLine(e.Data); }
                     if (e.Data.StartsWith("[run]")) status("Starting the game...");
+                    else if (e.Data.StartsWith("[setup] ")) status(e.Data.Substring(8));
                     else if (e.Data.StartsWith("[window] started")) status("Game running");
                     else if (e.Data.StartsWith("[") && Char.IsDigit(e.Data.ElementAtOrDefault(1)))
                         status("Preparing game  " + e.Data.Split(']')[0] + "]");
