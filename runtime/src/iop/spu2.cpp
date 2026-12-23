@@ -87,6 +87,7 @@ struct Core {
     unsigned input_read = 0, input_count = 0;
     std::deque<Transfer> transfers;
     std::uint16_t regs[0x200] = {};
+    std::int32_t last_echo[2] = {};  // previous half-rate reverb sample for interpolation
     // reads of STATX that still say "not ready" after the core was just enabled (not part of a save state: it ends within moments)
     std::uint32_t statx_settling = 0;
 };
@@ -623,7 +624,6 @@ void tick() {
     std::int16_t out[kBatch * 2];
     std::int32_t sum[2][kBatch][2] = {}, wet[2][kBatch][2] = {}, echo[2][kBatch][2] = {};
     std::int16_t rings[2][8][kBatch] = {};
-    static std::int32_t last_echo[2][2] = {};
     // Optional 100 ms dry-mix windows. Read the actual contribution after
     // routing, pitch, ADSR and volume without changing any mixer state.
     static const bool trace_voices = os::env("PS2_VOICE_TRACE") == "1";
@@ -703,7 +703,7 @@ void tick() {
         for (unsigned n = 0; n < kBatch; ++n)
             render_input(c, route, sum[c][n], wet[c][n], c ? unused[0] : rings[0][0][n], c ? unused[1] : rings[0][1][n]);
         if (route.reverb) {
-            run_reverb(g_cores[c], g_next_tick / (2 * kCyclesPerSample), wet[c], echo[c], last_echo[c]);
+            run_reverb(g_cores[c], g_next_tick / (2 * kCyclesPerSample), wet[c], echo[c], g_cores[c].last_echo);
             for (unsigned n = 0; n < kBatch; ++n) {
                 rings[c][6][n] = clamp16(wet[c][n][0]);
                 rings[c][7][n] = clamp16(wet[c][n][1]);
@@ -1203,6 +1203,8 @@ void state(ps2::state::Stream &s) {
             s.pod(t.channel);
         });
         s.pod(k.regs);
+        if (s.version() >= 11) s.pod(k.last_echo);
+        else if (s.loading()) k.last_echo[0] = k.last_echo[1] = 0;
     }
     s.pod(g_spdif_out);
     s.pod(g_spdif_mode);

@@ -171,6 +171,14 @@ Windows cold runs, 2026-12-23, software renderer and scratch cards:
 | PAL | 2250 | 11,392,460,987 | 12 | 4 |
 | Synthetic | 15 | 88,473,630 | 0 | 0 |
 
+These are the initial cold runs. With a host-clock reading, PAL repair
+`bce1ip2j` stopped two cycles later than the initial pass. The current
+test and isolated setup use `--rtc 1797984000`, also included in the
+cache identity. PAL `q4imp0e5` matched **11,392,460,989** cycles on all
+four runs (cold, warm, rebuild and repaired); both replay runs loaded all
+12 vector programs with no new translation. The normal game uses its
+own clock settings.
+
 US on Linux `2heaflmh` passed the recovery test. A failed compiler
 stopped at the first missing translation without publishing success.
 After deleting the library named by a whole-window marker, the runner
@@ -655,6 +663,23 @@ car at 00505620 and 005056e0. Both state snapshots point to pad 004ea320
 and report 132.315 → 156.655 → 95.126 km/h. A fixed address is appropriate
 only for the particular saved state from which it was obtained.
 
+On Windows Vulkan, use `--mirror` for the second run to swap the two
+six-frame steering pulses, keeping the clock and pedals identical.
+Both discs loaded LGDEV 1.08. Each blocked 1,251 startup packets.
+
+| Disc | First turn (USB tick) | Matched unblocked ticks | Different before turn | Different after |
+|---|---:|---:|---:|---:|
+| US | 78088 | 8,756 | 0 | 159 |
+| PAL | 82280 | 9,182 | 0 | 0 |
+
+US `usb-xmj2czij` vs `usb-knaqffvp`: the first difference was at 78284,
++74 vs +1. The final braking speed also changed (50.942 vs 17.711 km/h).
+This establishes sensitivity to the driving sequence, not a pure
+self-aligning torque: contact, slip and speed also vary. PAL `usb-ukqrp6yk`
+vs `usb-cyk8e9m0` gave eight +25 packets at frames 5127–5137 in each run
+and otherwise idle levels. The PAL startup sweep ended at tick 4756 and
+the first unblocked command was at 11540. No physical motor was used.
+
 ## Shared desktop regressions
 
 Use the CMake tests `queue-memory`, `queue-exhausted`, `upload-ring`,
@@ -710,6 +735,44 @@ private rolling state. Repeat with `--sdl`. Check the captured dimensions,
 motion, persisted settings, Low Spec and a threaded F5 at 2× and F8 at
 3×. For sustained slow rendering use `--auto` on a constrained adapter;
 the test requires exactly one downshift and an unchanged graphics file.
+
+## Race audio and quick saves
+
+Run `python tests/quick_audio.py WORK --disc ISO --runner EXE` with
+`PS2_GPU_BACKEND=vulkan` and the private v10 rolling state. Record
+32 frames of Cross and release, replay with F5 at +50, exit, reload
+in a new process and compare the final 80 vblanks at +130.
+
+| Disc | Previous first L/R → after load | Corrected run | End cycles | Replay checkpoints |
+|---|---|---|---:|---:|
+| US | −24833/−8112 → −18940/−5610 | `9jnhjn2e` | 24,184,754,176 | 9 |
+| PAL 60 Hz | 3323/17643 → 2252/15247 | `zye1t5n2` | 25,744,847,480 | 8 |
+
+The previous builds (`p8zu2eg1`, `o03f_j_r`) lost precisely one
+stereo pair. States now store the preceding half-rate reverb sample on
+each core (v11, +16 bytes). Loading v4–10 starts this history at zero,
+as in a fresh process. Both Windows recordings matched the previous
+104,000 stereo frames byte for byte without a load. With a load, the
+entire 64,000-frame tail, final RGB and cycle count matched. Linux US
+`pztn2nh_` also matched, including sample 0, with 7/7 audio CTests.
+
+For private US audio checks, use the same headless command as the race,
+`--rtc 1797984000 --no-record`, `PS2_VOICE_TRACE=1` and
+`PS2_DUMP_AUDIO=chip.wav` in each output directory. Start from the
+frame-4400 grid state and stop at 5320, with `--press 4401:cross:919`
+and again without input. `python tests/disc_sound.py --disc ISO
+--grid GRID --idle IDLE` uses NumPy, Pillow and PyAV for offline
+analysis only. It decodes ADX blocks directly from the selected ISO.
+
+`sound-grid-ipxzdm80` and `sound-idle-0jsrbhzz`: four mono countdown
+clips (AFS00 70/69/68/53) matched the mixed waveforms at offsets
+47.60/107.76/167.92/227.44 vblanks on both runs. Stereo track 8
+matched at exactly +230 vblanks over six successive one-second windows
+in each run. Both had the starting effect at 0F0B0 (peak 14,106).
+At rest, all five checked driving voices were absent or silent. Cross
+produced the variable-pitch pair at 63068/331B0 even before launch,
+then increasing pitch and gain at E0000/E5C70 and a transient at F4988.
+This tests the chip mix; device output and pacing are separate checks.
 
 ## Open checks
 
