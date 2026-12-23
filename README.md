@@ -199,6 +199,9 @@ Windows EXE, `--direct --controller-layout wheel --wheel-ffb 5`.
 `--wheel-invert` reverses direction. F7 arms the motor only after
 initialization with steering centered and pedals released; press F7
 again to stop. Pause, focus loss and disconnect also disarm it.
+On the US and European discs the game's own switch is under **Options →
+Controller → Driving Force → Force feedback**. It starts on and is
+independent of the host switch. F6 calibrates the PC controls.
 Physical output has not been verified. See the [test scope](VALIDATION.md#usb-feedback).
 
 ## Local builds and disc revisions

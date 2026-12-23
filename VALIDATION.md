@@ -735,6 +735,23 @@ vs `usb-cyk8e9m0` gave eight +25 packets at frames 5127–5137 in each run
 and otherwise idle levels. The PAL startup sweep ended at tick 4756 and
 the first unblocked command was at 11540. No physical motor was used.
 
+### Driving Force options
+
+On both verified discs, cold boot with `PS2_PAD_PROFILE=wheel` and
+`PS2_WHEEL_FFB=trace`. Use the warmup route through the third Start,
+then select **Options → Controller → Driving Force → Force feedback**.
+The game's help calls this Driving Force (GT Force) steering reaction.
+Six-frame presses, timed in guest frames:
+
+| Disc | Down to Options; Cross | Down, Cross to Controller | Down, Cross to Driving Force | Down, Left, Right | Captures: on / off / on |
+|---|---|---|---|---|---|
+| US | 1810, 1850, 1890; 2000 | 2290, 2360 | 2540, 2600 | 2750, 2810, 2890 | 2790, 2850, 2960 |
+| PAL | 1950, 1990; 2140 | 2410, 2470 | 2680, 2740 | 2930, 2990, 3070 | 2970, 3030, 3140 |
+
+These are menu observations from private checkpoints with USB connected.
+The in-game default **on** does not arm a motor on the PC. The host
+defaults to **off** and a trace never opens an effect on a physical device.
+
 ## Shared desktop regressions
 
 Use the CMake tests `queue-memory`, `queue-exhausted`, `upload-ring`,
@@ -1269,9 +1286,33 @@ sidecar. This tests the profile commands independently of the launcher UI.
 updates and repair. `scripts/mac/check.sh` exercises Launch Services and
 verifies the signature before and after the run on the mounted disk image.
 
+### Alpha 0.1.3 package evidence
+
+[Run 51248091399](https://github.com/PipeKnight/auto-modellista/actions/runs/51248091399)
+and [native CI](https://github.com/PipeKnight/auto-modellista/actions/runs/51248071989)
+both passed on `a475df08d8ecd6d3b288b9945bc3951eb7073c95`. The following
+files passed signed workflow and commit verification again after download.
+
+| Package | Bytes | SHA-256 |
+|---|---:|---|
+| Windows portable | 1,207,808 | `64a0c1c14a100d7967cdc3dabdf2aba4fa38d4d20df754d5e37e8d436cdbefb6` |
+| Windows setup | 1,216,512 | `fe5a0c782f455d878c83a5c7c9bdb8a72afa6da5b2cfb0839e82e0df4320268c` |
+| Windows ZIP | 1,178,848 | `3116eb9b3da9ff9e9645efe9bb718191ff2d035e1e01af10d71fd926b4553e8a` |
+| Linux AppImage | 2,025,976 | `581a31c96b5f0c12f5803535625e4bb2c0983351b3be09428cd486ebdb99ad1e` |
+| Linux tar.gz | 1,077,019 | `fa14fe0fbf0dfc32bd99cba6aa6bf2c7e012355ada0c0a498d82ec374953ed74` |
+| Apple Silicon DMG | 16,619,905 | `d795cf202aab1800d7af792458bf90729b65c0965cde81e0c686f26b667e3619` |
+
+The Windows ZIP and setup EXE contain the identical portable EXE. The
+Linux tarball and extracted AppImage match recursively, including the
+profile. With the US disc, all three Linux launch paths (AppImage, tarball,
+extracted AppRun with `APPDIR` and no `APPIMAGE`) produced 310 frames and
+1,525,678,116 cycles on WebGPU/Vulkan llvmpipe. No compilation on repeat;
+runner SHA-256, inode and modification time and `keys.ini` hash unchanged.
+The ARM64 DMG tests used a synthetic disc on macOS 15.
+
 ## Open checks
 
 Test HUD on other courses and live mirror reflections, physical controller behavior
 and long-run performance. A compiled synthetic runner is a build check,
-not evidence of a particular disc working. No release packages or launcher
-listing have been submitted; RecompLauncher acceptance is pending.
+not evidence of a particular disc working. The desktop alpha is a private
+draft. RecompLauncher distribution and Developer Hub acceptance are pending.
