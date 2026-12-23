@@ -1158,6 +1158,94 @@ and new translations in both modes. The machines were not reserved;
 the CPU load snapshots do not rule out short interruptions. These
 results cover the recorded 610 vblanks, not an entire season.
 
+## PCSX2 comparison
+
+Windows x64, PCSX2 Qt 2.8.2.0, portable archive SHA-256
+`7dfc829ca1994cc1045ac49f05e39b6cf968b72e6a374c40e05c2a2b4ac200b4`.
+The isolated installation used the local SCPH-70012 USA 2.00 BIOS,
+a new 8 MB card, fast boot, EE/IOP and VU recompilers, MTVU, stock game
+fixes, 100% speed (NTSC 59.94 Hz), Cubeb stereo 48 kHz, time stretching,
+default deinterlacing and no cheats or widescreen patches. The only
+bundled patch for this CRC was the disabled 16:9 option. The boot log
+identified the same US ISO (`SLUS-20642`, `6D76177B`, entry `00100008`).
+Both applications used windowed 4:3 at 960×720, internal 1×, RTX 4070
+driver 621.47, Vulkan and Immediate presentation, with game speed capped.
+
+Decline card creation, then Arcade → Single Race → Suzuka → BGM 04
+(*Take it!*) → Dodge Viper GTS, normal red, AT, default tuning, three
+laps, boost on, CPU normal. Leave the default chase camera selected.
+Save separately in each application before the countdown. For this
+comparison hold Cross through the start and down the straight without
+steering or braking. This differs from the turning replay in point 18.
+The positions (three float words at `car+0x60`) and driver/AI bytes
+at `car+0x6f0` matched in all eight grid slots, starting at `0x534110`
+with stride `0xb60`. Identical grid coordinates do not guarantee
+identical AI trajectories.
+
+The original native `race.state` had metric units. Instead, boot with
+the US setup menu presses up to 4360, no metric override, and
+`--save-state 4400:grid.state`. The resulting private grid SHA-256
+starts `aa8d9efaef2e0847`. Both states then had US units (`0x53f3ef = 1`).
+The PCSX2 state screenshot matched the view at 4303 most closely among
+native frames 4290–4320. PCSX2 resumed with Cross down from that earlier
+grid, native with `--press 4401:cross:640` through 5040. Both held it
+through the full measured interval, well before the car could move.
+
+PresentMon lacked ETW access. Instead, a local explicit Vulkan timing
+layer recorded `QueryPerformanceCounter` before and after each
+`vkQueuePresentKHR` and the successful swapchain creations, only in
+the test processes. Each used a single 960×720 swapchain, mode 0
+(`VK_PRESENT_MODE_IMMEDIATE_KHR`), no present errors. Measure the
+intervals between calls, **not** screen scan-out or guest vblank logs.
+No screenshots during timing. Run order PCSX2, native, native, PCSX2;
+separate visible windows, normal audio and warmed driver caches. Both
+native runs used only the 130-program Easy Setup inventory.
+
+The native race counter `0x53f1bc` increments from 1 at 4622. Both
+reference runs presented 745 frames after resume and paused at counter
+427, also confirmed at `0x53f274` and by 7128 ms at `0x534884` in all
+three end states (native diagnostic save at 5048). Thus active PCSX2
+frames map to 4304–5048. Native presented 640 frames, 4401–5040.
+Trim both to 4401–5010, 609 intervals; compute lows as in point 18.
+
+| Run | FPS | 1% low | Worst ms @ frame | >100 ms | Moving FPS, 4622–5010 |
+|---|---:|---:|---:|---:|---:|
+| PCSX2 `refA` | 59.943 | 56.44 | 18.95 @ 4441 | 0 | 59.941 |
+| Native `runA` | 59.996 | 53.90 | 19.55 @ 4923 | 0 | 59.945 |
+| Native `runB` | 60.065 | 49.34 | 31.35 @ 4471 | 0 | 59.993 |
+| PCSX2 `refB` | 59.941 | 54.84 | 18.79 @ 4441 | 0 | 59.940 |
+
+Both held the cap; the small average difference reflects pacing and
+does not establish higher throughput. PCSX2 had better 1% lows in
+both pairs. Neither native run reported dry audio, stretching or drops.
+No equivalent PCSX2 audio counter was collected.
+
+In separate visual runs, align on the lap clock and resize to 640×480
+with bilinear filtering. The first four PCSX2 pictures are 960×720
+F8 captures; the last is a 640×480 state thumbnail. Native captures
+are 640×448 before aspect correction. Absolute RGB error is the mean
+over all channels on the 0–255 scale, not a correctness threshold.
+
+| Native frame | Both lap clocks | Place | Gear | Both mph | Mean absolute RGB error |
+|---:|---:|---:|---:|---:|---:|
+| 4704 | 1.363 | 8 | 1 | 36 | 5.60 |
+| 4801 | 2.969 | 8 | 2 | 66 | 6.64 |
+| 4910 | 4.798 | 7 | 3 | 87 | 5.53 |
+| 4987 | 6.079 | 6 | 4 | 98 | 6.19 |
+| 5006 | 6.392 | 6 | 4 | 101 | 4.96 |
+
+The Viper, opponents, road markings, mini-map and proximity indicators
+were present in the same views. The native images showed sharper
+outlines but more pronounced stair-stepping on thin trackside detail;
+the capture pipelines also scale differently. At counter 427 the two
+PCSX2 runs had identical eight-car data. Between PCSX2 and native the
+player's position differed by 0.0057 world units and speed was 174.3526
+vs 174.3268 km/h. The largest opponent position difference was 0.4739
+units. This is close on the opening straight, not lockstep simulation.
+The native launcher can prepare the disc without a separate BIOS and
+offers the optional metric HUD and trigger layout. Its local code
+generation and preparation add first-run cost compared with PCSX2.
+
 ## Open checks
 
 Test HUD on other courses and live mirror reflections, physical controller behavior
