@@ -55,8 +55,10 @@ virtual SDL controllers through the PS2 SIO2 protocol. CI uses this mode.
 
 - Default: classic controller, 4:3, 1×. `--racing` maps RT to pressure-sensitive
   Cross and LT to Square. Face buttons still work; hold R3 to access R2/L2.
-  US Arcade on Suzuka polled mode `0x73` (sticks and digital buttons).
-  RT accelerated and LT braked, but this mode does not request pressure bytes.
+  On both verified discs Arcade uses mode `0x73` (sticks and digital buttons).
+  Racing mode samples trigger pressure at the same poll and limits the
+  player's throttle and brake ramps. [Suzuka tests](VALIDATION.md#proportional-pedals)
+  use the game's default button bindings.
   `--progressive` smooths steering; the US player-one curve also uses road speed.
 - W/S accelerate and brake, A/D steer, Space handbrake, C camera, arrows
   navigate, Enter confirms and Esc pauses. `--mouse` uses a separate key file.

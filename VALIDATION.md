@@ -249,6 +249,14 @@ was byte-identical on both hosts (PPM SHA-256
 `782c79defb849d2b574aa3d96bed702cf46b748584c67c7ba8d4214e9a6dff82`).
 This checks one boot screen, not Linux race performance.
 
+On Ubuntu, `python3 -B tests/linux_entry.py --container` in a clean checkout
+builds the image and a synthetic disc. [Run 51208745306](https://github.com/PipeKnight/auto-modellista/actions/runs/51208745306)
+blocked a concurrent launch, opened the menu at frame 3 and closed normally
+at frame 15 / 88,473,630 cycles, twice. The second launch reused the
+disc, toolchain and executable. Both offline compiler probes returned 73
+when loaded by the host. This exercises the shortcut script with SDL dummy
+devices on Ubuntu, not the Steam client or Bazzite hardware.
+
 [CI run 51147910031](https://github.com/PipeKnight/auto-modellista/actions/runs/51147910031)
 linked the synthetic runner and passed all 15 tests on each of Windows x64,
 Linux x64 and macOS arm64. macOS has not been tested with the disc.
@@ -407,6 +415,24 @@ the adapter, before the simulated Outdated event could fire. Automatic
 recovery must cover adapter selection too. DXC and FXC separately reached
 15 frames / 88,473,630 cycles on the synthetic disc `compiler-mnckl8pp`.
 
+### Proportional pedals
+
+`python tests/race_pedals.py WORK --disc ISO --virtual` on Windows Vulkan.
+Load the private rolling start and replay coasting, pressure 32, 128 and
+255 and a matched classic control. Both races polled mode 0x73. Measured
+at +55 frames, in km/h:
+
+| Disc and test | Coast | Gas 32 / 128 / 255 | Brake 32 / 128 / 255 |
+|---|---:|---|---|
+| US `pedals-ms9b9vts` | 100.987 | 105.085 / 111.251 / 119.463 | 93.095 / 71.764 / 48.006 |
+| PAL `pedals-b0y61lb8` | 118.516 | 125.057 / 134.563 / 147.067 | 113.865 / 100.781 / 87.508 |
+
+Demand stayed at 16/64/127 for frames +31 to +55 and returned to zero
+by +75. Both 75-frame full-pressure traces matched their digital controls
+exactly, including speed. A virtual SDL controller changed from RT 128 to
+LT 64 and released, giving (64,0), (0,32), (0,0) at +25/+55/+75 on both
+discs. Physical controllers and alternate in-game bindings are separate checks.
+
 ### US garage checkpoints
 
 Private QA `garage-1rmv4j88`: use a fresh card at 4:3 and enable
@@ -442,6 +468,20 @@ route. The test names the garage `ad`, selects Type 1 and Dodge Viper GTS,
 names the car `a` and confirms the default plate. It checks the checksum,
 unchanged native image, advancing time, all other profile bytes, settings
 and preserved files after a changed card, a bit flip and a truncated file.
+
+Windows US Vulkan `garage [QA] b0c66zbm`: eight successful cold processes.
+The native card was created at 1050; the 7600-frame career run changed
+the counter from 991 to 8441. On restart it reached 11063. Importing the
+original Ally pair gave 8764 → 11386, the same 2622-tick increase. All
+other payload bytes matched after repairing the old displaced word. The
+captured garage `ad`, Viper GTS `a` and plate `AAAAA` matched visually
+and byte for byte between both reloads at 2480 and 2620 (PPM SHA-256
+`027537da4e49c6e9b1c5136d4a82d4dadb4e9b05a25bd70cf1b8f6fc997b3bb6`
+and `69f15df0ce456a02b212b18a0f12099628385e4513c9059e28ab10acfcb814c3`).
+The other card, checksum failure and truncation all used native data;
+the rejected files and the Ally original survived as exact `.previous`
+copies. Every supplied card stayed byte-identical with zero page writes
+and block erases; the graphics file was unchanged throughout.
 
 ## Open checks
 

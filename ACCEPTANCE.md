@@ -30,26 +30,30 @@ See [validation](VALIDATION.md) for the private US disc route and
   - [x] Five-aspect scale replay and US movie framing.
   - [ ] Startup fault and swap-chain recovery on Windows.
     - [x] PAL Vulkan: all five processes closed; recovered window pixels and final capture matched the control.
-    - [ ] US Vulkan and Direct3D 12: control and four acquisition faults on each backend.
+    - [x] US Vulkan: control and four acquisition faults, window hashes, final capture and cleanup markers.
+    - [ ] US Direct3D 12: control and four acquisition faults.
     - [ ] Windows: recover once during automatic adapter probe and shader setup; propagate forced backend and post-boot faults.
 
 ## Ally
 
-- [ ] 06. Resolve proportional throttle/brake: US Arcade polls `0x73`, 32/128/255 give the same speed. Find a supported analog path, preserve classic controls, verify distinct intermediate responses in a race.
+- [x] 06. Resolve proportional throttle/brake: US Arcade polls `0x73`, 32/128/255 gave the same speed. Preserve classic controls and verify distinct intermediate responses in a race.
   - [x] Guarded US/PAL digital ramp hooks, pressure polling, digital override and release tests.
-  - [ ] Matched coasting, three throttle and brake levels, stock controls and virtual SDL in both races.
-- [ ] 07. Career: create profile, change progress, exit, reload matched checkpoint in a new process. Verify changed-card and damaged-file fallback, upgrade and settings retention.
+  - [x] Matched coasting, three throttle and brake levels, stock controls and virtual SDL in both races.
+- [x] 07. Career: create profile, change progress, exit, reload matched checkpoint in a new process. Verify changed-card and damaged-file fallback, upgrade and settings retention.
   - [x] Native US card creation, autoload and checkpoint contents checked on a fresh game.
-  - [ ] Garage name, vehicle, play time and settings retained after a cold start.
-  - [ ] Native fallback, preservation of rejected files and Ally upgrade.
+  - [x] Garage name, vehicle, play time and settings retained after a cold start.
+  - [x] Native fallback, preservation of rejected files and Ally upgrade.
 - [ ] 08. Steam/Bazzite entry point, single-session lock, controller behavior, container build and live compiler. Check actual launch/relaunch, 3× preset, quick menu and save location.
   - [ ] Linux host build, launch and remembered disc, preset, quick menu and live translation.
-  - [ ] Podman synthetic disc build, offline compilation and host loading, second launch lock.
+  - [x] Podman synthetic disc build, offline compilation and host loading, second launch lock.
   - [ ] Physical handheld and Steam client launch.
 
 ## Windows native and common setup
 
 - [ ] 09. Standalone graphical Windows launcher, ISO import, build, launch, fullscreen, mouse, driving keys, F1/F5/F8/F11 and desktop shortcut. Test clean installation, repair and update in a path with spaces and brackets.
+  - [ ] Clean install, shortcut target, embedded support files, tool setup, rejection and ZIP import.
+  - [ ] GUI launch, controller and keyboard/mouse checks, saved settings and remembered ISO.
+  - [ ] Repair, relaunch and update without changing player data.
 - [ ] 10. Easy Setup: warm and drain EE/VU work, compatible cache identity, cold/warm runs, file locks, interrupted setup, missing cache entry, safe retry. Never touch the player card in setup.
 - [ ] 11. Disc coverage: alternate layouts/revisions, custom loader, valid and malformed ZIP, asset source and cache invalidation.
 
@@ -105,3 +109,8 @@ See [validation](VALIDATION.md) for the private US disc route and
 - 2026-12-23 — 07: US `garage-1rmv4j88` created BASLUS-20642SYS, then restored from disk. Named garage `ad` through the game menu; RAM and checkpoint agree at 4620 with no card writes. `mismatch-before` loaded the replacement card correctly but overwrote the only copy of the rejected checkpoint. Added mandatory preservation before replacement and F8 sidecar matching.
 - 2026-12-23 — 06: US local build 20/20. PAL `pedals-b0y61lb8` passed the full replay and virtual pad test. Brake 32/128/255 gave 113.865/100.781/87.508 km/h; both digital traces matched full pressure. Virtual demand changed from (64,0) to (0,32) to (0,0).
 - 2026-12-23 — 07: a checkpoint written with Ally `3cc031d` restored the named garage and red Viper but dropped the counter from 8764 to 3036 after reboot. Both native functions use `Garage_Work+0x670`, not `+0x650`. Implemented PROFILE2 and one-way import with original-file backup. Windows profile test passed all 11 blocks, F8 identity guard, backup collision and migration; private cold-boot matrix pending.
+- 2026-12-23 — 06 passed: US `pedals-ms9b9vts` and PAL `pedals-b0y61lb8` both passed all ten runs including virtual SDL. [Speeds and reproduction](VALIDATION.md#proportional-pedals). [CI 51207811482](https://github.com/PipeKnight/auto-modellista/actions/runs/51207811482) `6335a8c`: Windows 20/20, Linux 19/19, Apple Silicon 19/19 twice including PROFILE1 migration.
+- 2026-12-23 — 05: US Vulkan `surface [QA] ica67g40` passed saved-output validation through frame 4803 (23,609,675,776 cycles). Control 13 presents; Timeout, Outdated, Lost and Error 12 each, skipping only 4798. All five logs include `[window] closed`. FXC `window-qa-s9tzftfp` passed startup fallback, explicit and frame-5 failure propagation on the pre-probe test.
+- 2026-12-23 — 07: US Windows build with garage fixes passed 20/20 CTest. 09: first standalone EXE installed and created a shortcut; clean launch reproduced an empty `PSScriptRoot` in Windows PowerShell parameter defaults. Moved path resolution into the script body.
+- 2026-12-23 — 08: [CI 51208745306](https://github.com/PipeKnight/auto-modellista/actions/runs/51208745306) `72d9256` passed container setup, exclusive launch, fullscreen 3×, Select + Start, save path, relaunch without relinking, and offline EE/VU compiler probes loaded on Ubuntu. Also passed Windows 20/20, Ubuntu 19/19 and macOS 19/19 in source and bundle.
+- 2026-12-23 — 07 passed: `garage [QA] b0c66zbm` on US Vulkan. Eight cold processes; time 8441 → 11063, Ally 8764 → 11386. Frames 2480 and 2620 identical between restart and migration, including `ad`, red Viper and `AAAAA`. Both native fallback identities, settings and four exact backups verified. [Details](VALIDATION.md#us-garage-checkpoints).

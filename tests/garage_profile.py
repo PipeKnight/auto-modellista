@@ -34,7 +34,8 @@ def validate(raw, version=b"PROFILE2"):
 
 def garage(raw):
     g = raw[GARAGE:GARAGE + 0x704]
-    return g[:3] == b"ad\0" and g[0x28] == 1 and g[0x2c:0x2e] == b"\xc2\x01" and g[0x6a:0x6c] == b"a\0"
+    return (g[:3] == b"ad\0" and g[0x28] == 1 and g[0x2c:0x2e] == b"\xc2\x01" and
+            g[0x66:0x6c] == b"AAAAa\0" and g[0xa8] == ord("A"))
 
 
 def main():
@@ -122,6 +123,9 @@ def main():
     if args.legacy:
         reload("upgrade", (args.legacy / "memorycard.ps2").read_bytes(),
                (args.legacy / "garage-progress.bin").read_bytes())
+        for frame in (2480, 2620):
+            require(image(root / "restart", frame) == image(root / "upgrade", frame),
+                    f"migrated garage differs from current profile at {frame}")
     other, second = create("other", (230, 260, 460, 490))
     require(other != card and second[16:24] != empty[16:24], "second native profile is not distinct")
     invalid = bytearray(changed)
