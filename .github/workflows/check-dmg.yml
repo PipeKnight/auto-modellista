@@ -1,0 +1,50 @@
+name: Retest packaged DMG on Metal
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: Successful Release packages run ID
+        type: string
+        required: true
+
+permissions:
+  contents: read
+  actions: read
+jobs:
+  metal:
+    runs-on: macos-15
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+      - name: Fetch and verify the signed image from the release run
+        env:
+          RUN_ID: ${{ inputs.run_id }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [[ "$RUN_ID" =~ ^[0-9]+$ ]]
+          sha=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID" \
+            --jq 'select(.conclusion=="success" and .path==".github/workflows/release-packages.yml") | .head_sha')
+          [[ "$sha" =~ ^[0-9a-f]{40}$ ]]
+          gh run download "$RUN_ID" --name "desktop-$sha" --dir release
+          cd release
+          shasum -a 256 -c SHA256SUMS
+          gh attestation verify *.dmg --bundle provenance.jsonl --repo "$GITHUB_REPOSITORY" \
+            --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/release-packages.yml" \
+            --source-digest "$sha"
+      - name: Require Metal and exercise the mounted app
+        shell: bash
+        env:
+          AM_JOBS: "3"
+          HOMEBREW_NO_AUTO_UPDATE: '1'
+        run: |
+          test "$(uname -m)" = arm64
+          brew install ninja
+          mount="$RUNNER_TEMP/mount"
+          mkdir "$mount"
+          hdiutil verify release/*.dmg
+          hdiutil attach -readonly -nobrowse -mountpoint "$mount" release/*.dmg
+          trap 'hdiutil detach "$mount"' EXIT
+          bash scripts/mac/check.sh "$mount/Auto Modellista.app" "$RUNNER_TEMP" | tee "$RUNNER_TEMP/check.log"
+          grep '^PASS synthetic Metal launch' "$RUNNER_TEMP/check.log"

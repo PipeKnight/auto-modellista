@@ -446,6 +446,14 @@ cycles. The ZIP reused the same runner, extraction matched the ISO and the
 bundle signature remained valid. Windows CLI ISO and ZIP boots reached
 the same cycle count. This does not exercise Metal or the disc picker.
 
+[CI 51251336173](https://github.com/PipeKnight/auto-modellista/actions/runs/51251336173/job/158311211449)
+at `23f101e` exposed one Metal device (`Apple Paravirtual device`). The
+separate Launch Services run with `PS2_GS=gpu` presented through WebGPU,
+reached the same frame and cycle count, and closed normally. The two
+49-test runs passed. To check a specific release without rebuilding its
+DMG, dispatch `check-dmg.yml` with the successful package run ID while
+its artifact is available. That check requires a Metal device.
+
 On the **private Mac with the game**, run:
 
 ```sh
