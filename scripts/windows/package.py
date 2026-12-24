@@ -35,6 +35,7 @@ def main():
                                                       ".inc", ".wgsl", ".cmake", ".txt", ".in", ".md"):
                     raise ValueError(f"Unexpected support file: {name}")
                 archive.write(ROOT / name, name)
+            archive.write(ROOT / "scripts/VerifiedTools.ps1", "scripts/VerifiedTools.ps1")
         (folder / "Version.cs").write_text(
             f'[assembly: System.Reflection.AssemblyVersion("{args.version}.0")]\n'
             f'[assembly: System.Reflection.AssemblyInformationalVersion("{args.version}")]\n'
@@ -42,7 +43,8 @@ def main():
         subprocess.run([compiler, "/nologo", "/target:winexe", "/platform:x64", "/optimize+",
                         "/reference:System.IO.Compression.dll", "/reference:System.Windows.Forms.dll",
                         "/reference:System.Drawing.dll", "/resource:support.zip,support.zip,private",
-                        f"/out:{PRODUCT}", "Version.cs", ROOT / "scripts/windows/Launcher.cs"],
+                        f"/out:{PRODUCT}", "Version.cs", ROOT / "scripts/windows/Launcher.cs",
+                        ROOT / "scripts/windows/ToolIntegrity.cs"],
                        check=True, cwd=folder)
         built = folder / PRODUCT
         info = subprocess.check_output([built, "--version"], text=True).strip()

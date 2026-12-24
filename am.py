@@ -363,11 +363,19 @@ def container_build(iso, testing, work):
         raise ValueError("Install Podman for --container, or choose --native with a host Clang toolchain")
     scripts = ROOT / "scripts/linux"
     recipe = scripts / "Containerfile"
-    image = "localhost/auto-modellista-builder:" + hashlib.sha256(recipe.read_bytes()).hexdigest()[:16]
-    if subprocess.run(["podman", "image", "exists", image]).returncode:
-        run("podman", "build", "-t", image, "-f", recipe, scripts)
-    # The same recipe can resolve to newer packages after an image rebuild.
-    image = subprocess.check_output(["podman", "image", "inspect", "--format", "{{.Id}}", image], text=True).strip()
+    # Resolve the recipe through Podman's build cache, even when its tag
+    # already exists. Never start a container selected by a mutable tag.
+    tag = "localhost/auto-modellista-builder:" + hashlib.sha256(recipe.read_bytes()).hexdigest()[:16]
+    LOCAL.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=LOCAL) as stage:
+        iid = Path(stage) / "builder.id"
+        run("podman", "build", "--layers", "--iidfile", iid, "-t", tag, "-f", recipe, scripts)
+        image = iid.read_text(encoding="ascii").strip().removeprefix("sha256:")
+    if not re.fullmatch("[0-9a-f]{64}", image):
+        raise ValueError("Podman did not return a valid builder image ID")
+    actual = subprocess.check_output(["podman", "image", "inspect", "--format", "{{.Id}}", image], text=True)
+    if actual.strip().removeprefix("sha256:") != image:
+        raise ValueError("The installed Podman builder image does not match the build result")
     run("podman", "run", "--rm", "--pull=never", "--userns=keep-id", "--security-opt", "label=disable",
         "-v", f"{ROOT}:{ROOT}:ro", "-v", f"{LOCAL}:{LOCAL}:rw", "-v", f"{iso}:/input.iso:ro",
         "-w", ROOT, "-e", "AM_CONTAINER_BUILD=1", "-e", f"AM_JOBS={os.getenv('AM_JOBS', '4')}",

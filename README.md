@@ -6,7 +6,9 @@ machine and uses the selected ISO for assets. No game files are included.
 
 ## Desktop packages (alpha)
 
-[Download Alpha 0.1.3 for Windows, Linux or Apple Silicon](https://github.com/PipeKnight/auto-modellista/releases/tag/v0.1.3).
+[Download Alpha 0.1.4 for Windows, Linux or Apple Silicon](https://github.com/PipeKnight/auto-modellista/releases/tag/v0.1.4).
+
+Windows now checks the installed build tools before use. If direct launch detects damage, run setup again to restore the affected tools from verified archives. On Linux the optional Podman builder checks the image ID before using it for compilation.
 
 Use your own US (`SLUS-20642`) or European (`SLES-51191`) PS2 ISO.
 Keep the ISO available during play. The first preparation needs network

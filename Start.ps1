@@ -17,10 +17,13 @@ param(
     [ValidateSet('auto','1','2','3','4')][string]$Scale,
     [switch]$LowSpec,
     [string]$Aspect,
+    [string]$LauncherAssembly,
+    [switch]$Direct,
     [string]$Tools
 )
 $ErrorActionPreference = 'Stop'
 # Windows PowerShell 5.1 can evaluate parameter defaults before setting PSScriptRoot.
+$customTools = [bool]$Tools
 if (!$Tools) { $Tools = Join-Path $PSScriptRoot 'local\portable' }
 if ($Fullscreen -and $Windowed) { throw 'Choose either -Fullscreen or -Windowed' }
 if ($Headless -and ($Fullscreen -or $Windowed)) { throw 'Choose headless or a window mode' }
@@ -39,17 +42,16 @@ if (!$Check -and !$Iso) {
         $Iso = $picker.FileName
     }
 }
-if (@('env.ps1', 'python\python.exe', 'llvm-mingw\bin\clang++.exe', 'cmake\bin\cmake.exe',
-      'ninja\ninja.exe','mingit\usr\bin\bash.exe') | Where-Object { !(Test-Path -LiteralPath (Join-Path $Tools $_)) }) {
-    & "$PSScriptRoot\scripts\portable.ps1" -Dir $Tools
-    if (!(Test-Path -LiteralPath "$Tools\env.ps1")) { throw 'Portable setup failed' }
-}
+$helperPath = Join-Path $PSScriptRoot 'scripts\VerifiedTools.ps1'
+if ($PSVersionTable.PSVersion.Major -le 5) { $helperPath = [Management.Automation.WildcardPattern]::Escape($helperPath) }
+. $helperPath
+Initialize-VerifiedTools $Tools (Join-Path $PSScriptRoot 'scripts\portable.ps1') $LauncherAssembly -AutoModellista -ReadOnly:($Direct -or $customTools)
 $original = $env:Path
 try {
     $env:Path = "$Tools\llvm-mingw\bin;$Tools\cmake\bin;$Tools\ninja;$Tools\python;$Tools\mingit\usr\bin;$env:SystemRoot\System32"
     $script = Join-Path $PSScriptRoot 'am.py'
     if ($Check) {
-        & python $script check
+        & (Join-Path $Tools 'python\python.exe') -B $script check
     } else {
         $Iso = (Get-Item -LiteralPath $Iso).FullName
         $action = if ($Inspect) { 'inspect' } elseif ($Prepare) { 'prepare' } else { 'play' }
@@ -68,7 +70,7 @@ try {
         if ($LowSpec) { $options += '--low-spec' }
         if ($Aspect) { $options += '--aspect', $Aspect }
         if ($FrameLimit) { $options += '--', '--frames', "$FrameLimit" }
-        & python $script $action $Iso @options
+        & (Join-Path $Tools 'python\python.exe') -B $script $action $Iso @options
     }
     if ($LASTEXITCODE) { throw "Auto Modellista exited with code $LASTEXITCODE" }
 } finally {

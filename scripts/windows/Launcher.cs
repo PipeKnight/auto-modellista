@@ -97,8 +97,8 @@ internal sealed class Launcher : Form
             status("Checking launcher files...");
             Restore();
             string shell = Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe");
-            string args = "-NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File " +
-                Quote(Path.Combine(Data, "Start.ps1")) + " -Iso " + Quote(Path.GetFullPath(image)) + " " +
+            string args = "-NoLogo -NoProfile -NonInteractive -ExecutionPolicy RemoteSigned -File " +
+                Quote(Path.Combine(Data, "Start.ps1")) + " -LauncherAssembly " + Quote(Exe) + " -Iso " + Quote(Path.GetFullPath(image)) + " " +
                 String.Join(" ", options);
             var start = new ProcessStartInfo(shell, args) {
                 WorkingDirectory = Data, UseShellExecute = false, CreateNoWindow = true,
@@ -297,7 +297,7 @@ internal sealed class Launcher : Form
                     case "--disc": image = next(); break;
                     case "--install": install = next(); break;
                     case "--shortcut": link = next(); break;
-                    case "--direct": direct = true; break;
+                    case "--direct": direct = true; options.Add("-Direct"); break;
                     case "--inspect-disc": direct = true; options.Add("-Inspect"); break;
                     case "--prepare": direct = true; options.Add("-Prepare"); break;
                     case "--headless": direct = true; options.Add("-Headless"); break;
