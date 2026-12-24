@@ -14,8 +14,9 @@ git archive HEAD -- CMakeLists.txt am.py LICENSE ally cmake host recomp runtime 
     scripts/disc.py scripts/warmup.py scripts/fetch_{wgpu,lib}.sh \
     scripts/linux/{Containerfile,live-compiler.sh} 'tests/*.cpp' | tar -xf - -C "$app/source"
 install -m 755 scripts/desktop.py "$app/AppRun"
-cp recomplauncher.json scripts/linux/AutoModellista.{desktop,svg} "$app/"
-cp "$app/AutoModellista.svg" "$app/.DirIcon"
+cp recomplauncher.json scripts/linux/AutoModellista.desktop "$app/"
+cp store-art/icon.png "$app/AutoModellista.png"
+cp store-art/icon.png "$app/.DirIcon"
 echo "$version" > "$app/VERSION"
 test -x "$app/source/scripts/linux/live-compiler.sh"
 prefix="AutoModellista-v$version-Linux-x64"

@@ -24,6 +24,8 @@ mkdir -p "$contents/MacOS" "$contents/Frameworks" "$res/source" "$stage/mount"
 git archive HEAD -- CMakeLists.txt am.py LICENSE ally cmake host recomp runtime scripts/disc.py scripts/warmup.py scripts/desktop.py \
     'tests/*.cpp' | tar -xf - -C "$res/source"
 cp recomplauncher.json "$res/"
+cp store-art/icon.icns "$res/AppIcon.icns"
+iconutil -c iconset -o "$stage/AppIcon.iconset" "$res/AppIcon.icns"  # fails if macOS cannot read the icon
 if [[ ! -f local/darwin/third_party/wgpu-native/lib/libwgpu_native.a ]]; then
     AM_DEPS=local/darwin/third_party bash scripts/fetch_wgpu.sh
 fi
@@ -50,7 +52,7 @@ import plistlib, sys
 with open(sys.argv[1], 'wb') as out:
     plistlib.dump(dict(CFBundleName="Auto Modellista", CFBundleDisplayName="Auto Modellista",
                        CFBundleIdentifier="io.github.pipeknight.auto-modellista",
-                       CFBundleExecutable="AutoModellista", CFBundlePackageType="APPL",
+                       CFBundleExecutable="AutoModellista", CFBundleIconFile="AppIcon", CFBundlePackageType="APPL",
                        CFBundleShortVersionString=sys.argv[2], CFBundleVersion=sys.argv[2],
                        LSMinimumSystemVersion="15.0", NSHighResolutionCapable=True), out)
 PY

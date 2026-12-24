@@ -12,6 +12,7 @@ import zipfile
 ROOT = Path(__file__).resolve().parents[2]
 PRODUCT = "AutoModellista.exe"
 SETUP = "AutoModellista-Setup.exe"
+ICON = ROOT / "store-art/icon.ico"
 
 
 def main():
@@ -43,7 +44,7 @@ def main():
         subprocess.run([compiler, "/nologo", "/target:winexe", "/platform:x64", "/optimize+",
                         "/reference:System.IO.Compression.dll", "/reference:System.Windows.Forms.dll",
                         "/reference:System.Drawing.dll", "/resource:support.zip,support.zip,private",
-                        f"/out:{PRODUCT}", "Version.cs", ROOT / "scripts/windows/Launcher.cs",
+                        f"/win32icon:{ICON}", f"/out:{PRODUCT}", "Version.cs", ROOT / "scripts/windows/Launcher.cs",
                         ROOT / "scripts/windows/ToolIntegrity.cs"],
                        check=True, cwd=folder)
         built = folder / PRODUCT
@@ -52,7 +53,7 @@ def main():
             raise RuntimeError(f"Unexpected version: {info!r}")
         subprocess.run([compiler, "/nologo", "/target:winexe", "/platform:x64", "/optimize+",
                         "/reference:System.Windows.Forms.dll", "/reference:System.Drawing.dll",
-                        f"/resource:{PRODUCT},{PRODUCT},private", f"/out:{SETUP}", "Version.cs",
+                        f"/resource:{PRODUCT},{PRODUCT},private", f"/win32icon:{ICON}", f"/out:{SETUP}", "Version.cs",
                         ROOT / "scripts/windows/Installer.cs"], check=True, cwd=folder)
         installer = folder / SETUP
         if subprocess.check_output([installer, "--version"], text=True).strip() != f"Auto Modellista Setup {args.version}":
