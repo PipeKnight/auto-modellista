@@ -2,7 +2,7 @@
 # environment script on the strength of a ready marker alone.
 function Initialize-VerifiedTools {
     param([string]$RootPath, [string]$Installer, [string]$LauncherAssembly,
-          [switch]$ReadOnly, [switch]$AutoModellista)
+          [switch]$ReadOnly, [switch]$Direct, [switch]$AutoModellista)
 
     if (-not ('ToolIntegrity' -as [type])) {
         if ($LauncherAssembly) {
@@ -22,11 +22,13 @@ function Initialize-VerifiedTools {
     if ($PSVersionTable.PSVersion.Major -le 5) { $scriptPath = [Management.Automation.WildcardPattern]::Escape($Installer) }
     . $scriptPath -Dir $RootPath
     $environmentPath = Join-Path $RootPath 'env.ps1'
-    $environmentHash = '85227866814312eef494664396e8829f18ecaedc6ff7db11e53a87c74a967dfc'
-    $environmentOK = $AutoModellista -or [ToolIntegrity]::TextMatches($environmentPath, $environmentHash)
+    $environmentHash = '7fe744b9659409fe4b8e5ef2cdd6450c40ddf17a6da04c849af23b7181e91d83'
+    $environmentOK = $ReadOnly -or [ToolIntegrity]::TextMatches($environmentPath, $environmentHash)
     $pending = @($tools | Where-Object { ![ToolIntegrity]::Matches((Join-Path $RootPath $_.Name), $_.Name) })
     if (!$pending.Count -and $environmentOK) { return }
-    if ($ReadOnly) {
+    # Direct launch may rebuild the generated environment from the pinned script,
+    # but must never download or run damaged tools. Custom toolchains stay read-only.
+    if ($ReadOnly -or ($Direct -and $pending.Count)) {
         throw 'Missing or damaged portable tools. Run --prepare for managed tools or restore the custom toolchain.'
     }
 

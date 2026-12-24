@@ -45,7 +45,7 @@ if (!$Check -and !$Iso) {
 $helperPath = Join-Path $PSScriptRoot 'scripts\VerifiedTools.ps1'
 if ($PSVersionTable.PSVersion.Major -le 5) { $helperPath = [Management.Automation.WildcardPattern]::Escape($helperPath) }
 . $helperPath
-Initialize-VerifiedTools $Tools (Join-Path $PSScriptRoot 'scripts\portable.ps1') $LauncherAssembly -AutoModellista -ReadOnly:($Direct -or $customTools)
+Initialize-VerifiedTools $Tools (Join-Path $PSScriptRoot 'scripts\portable.ps1') $LauncherAssembly -AutoModellista -ReadOnly:$customTools -Direct:$Direct
 $original = $env:Path
 try {
     $env:Path = "$Tools\llvm-mingw\bin;$Tools\cmake\bin;$Tools\ninja;$Tools\python;$Tools\mingit\usr\bin;$env:SystemRoot\System32"
