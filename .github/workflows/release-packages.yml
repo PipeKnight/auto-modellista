@@ -2,6 +2,13 @@ name: Release packages
 on:
   workflow_dispatch:
     inputs:
+      macos_runner:
+        description: Apple Silicon runner image
+        type: choice
+        default: macos-26
+        options:
+          - macos-26
+          - macos-15
       version:
         description: Three-part desktop version
         type: string
@@ -24,8 +31,10 @@ jobs:
         include:
           - { system: windows, os: windows-2025 }
           - { system: linux, os: ubuntu-24.04 }
-          - { system: macos, os: macos-15 }
+          - { system: macos, os: "${{ inputs.macos_runner == 'macos-15' && 'macos-15' || 'macos-26' }}" }
     runs-on: ${{ matrix.os }}
+    env:
+      MACOSX_DEPLOYMENT_TARGET: "15.0"
     timeout-minutes: 50
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
