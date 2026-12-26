@@ -8,7 +8,7 @@ See [validation](VALIDATION.md) for the private US disc route and
 
 ## Remaining acceptance evidence
 
-15 of 21 items complete as of 2026-12-23. The six remaining checks need
+15 of 21 items complete as of 2026-12-26. The six remaining checks need
 the following observations. Keep the hardware logs, states and disc data local.
 
 | Item | Where to test | Evidence needed to close |
@@ -18,15 +18,20 @@ the following observations. Keep the hardware logs, states and disc data local.
 | 12 | Physical gamepad | [Two layout logs](VALIDATION.md#live-controls-and-wheel), model and driver, steering, pedal response, neutral after reconnect. |
 | 13 | Wheel base and pedals | F6 calibration, both paddles, partial and full strokes, reconnect while held, release and resume; record device models and driver. |
 | 14 | Force-capable wheel | [Host F7 procedure](README.md#controls-and-settings): no startup force, observable response in a race, stop on F7 and on focus loss. Record gain and direction. |
-| 21 | RecompLauncher Developer Hub | v0.1.3 submitted 2026-12-23. Verify the listed repository and version, date, Launcher Features score ≥5/6 and any missing features after approval. |
+| 21 | RecompLauncher Developer Hub | Verify the current release after review. The Hub now shows four features. The previous 5/6 result applies to v0.1.3 on 2026-12-24 only. |
 
-**Release status:** [Alpha v0.1.3](https://github.com/PipeKnight/auto-modellista/releases/tag/v0.1.3)
+**Release status:** [Alpha v0.1.4](https://github.com/PipeKnight/auto-modellista/releases/tag/v0.1.4)
+shipped on GitHub on 2026-12-24 at `9f26ee3`. [Packaging and verification](https://github.com/PipeKnight/auto-modellista/actions/runs/51550620862)
+passed. The Developer Hub shows the Windows ZIP awaiting security review.
+[RecompLauncher](https://recomplauncher.com/game/auto-modellista) still offers
+v0.1.3 on Windows, Linux and macOS.
+
+**Previous release:** [Alpha v0.1.3](https://github.com/PipeKnight/auto-modellista/releases/tag/v0.1.3)
 published on 2026-12-23 at `57d3e5a`. [Native CI](https://github.com/PipeKnight/auto-modellista/actions/runs/51278870907),
 [packaging and attestations](https://github.com/PipeKnight/auto-modellista/actions/runs/51278870176)
 and the [downloaded Mac retest](https://github.com/PipeKnight/auto-modellista/actions/runs/51284037287)
 passed. All seven packages, checksums and provenance were verified from
-the public release without authentication. RecompLauncher received the
-submission and completed automatic checks. Virus scan and review pending.
+the public release without authentication.
 
 ## Baseline
 
@@ -166,7 +171,11 @@ submission and completed automatic checks. Virus scan and review pending.
   - [x] Verify save backup/restore and log discovery through RecompLauncher.
   - [x] Confirm the submission form recognizes the v0.1.3 Windows ZIP, Linux AppImage and macOS ZIP profiles, disc checks, Easy Setup, four settings and save backups.
   - [x] Submit the listing with the icon and screenshots for review.
-  - [ ] Verify the actual Developer Hub card, published version, date, score and missing features.
+  - [x] Verified v0.1.3 live on 2026-12-24 at 5/6. The Hub credits Easy Setup, Settings in the Launcher, Save Backups, Setup Step and Checks the Player's Copy. Mods is absent. The selected Windows ZIP, Linux AppImage and macOS ZIP match the tested release packages.
+  - [x] Recheck the public version and Developer Hub on 2026-12-26. Live v0.1.3 now shows 3/4: Easy Setup, Game Settings and Cloud Saves. Straight to Game is missing. The Hub has no live score for v0.1.4.
+  - [x] Validate `start.opens: "game"` against the [current SDK guide](https://recomplauncher.com/sdk-files/guide.md#opens-what-play-opens) and schema. The profile already passes `--direct` and the selected ISO on all three platforms.
+  - [x] Verify the updated Windows profile through Play in an isolated RecompLauncher library. The test used a local build and a synthetic disc.
+  - [ ] Confirm the current release and actual Hub score after review. Keep the new scale separate from the six-feature requirement.
 
 ## Progress log
 
@@ -353,3 +362,6 @@ submission and completed automatic checks. Virus scan and review pending.
 - 2026-12-23 — 20: published desktop Alpha `v0.1.3` at 08:40:31 UTC. The public tag points to `57d3e5a6d573c2e604b6e1ab102267a38238acdb`. All nine public downloads matched the verified set.
 - 2026-12-23 — 21: Developer Hub still had 11 other games and no card for `PipeKnight/auto-modellista` v0.1.3. Score and missing features unknown. The submission form detected all three setup profiles and recognized disc checks, Easy Setup, four settings and save backups. Selected the macOS ZIP instead of the automatically suggested DMG. Submission not sent.
 - 2026-12-23 — 21: submitted Auto Modellista Recomp v0.1.3 for PlayStation 2 under PipeKnight at 10:49 AM (Hub time), with the Windows ZIP, Linux AppImage and macOS ZIP selected. Verified the 1024×1024 icon and three 1920×1080 Suzuka screenshots in the form. [My Submissions](https://recomplauncher.com/dev?view=subs) showed one matching entry: received, automatic checks done, queued for virus scanning. No game card or Launcher Features score yet.
+- 2026-12-26 — 04/08/12–14: no configured Mac or handheld test target on the Windows host. SDL2 enumerated zero joysticks and zero haptic devices; XInput returned 1167 for all four slots. Physical checks remain open.
+- 2026-12-26 — 21: both Hub views show 3/4 for the live listing. The Windows ZIP for v0.1.4 is awaiting review (5/74 engines flagged it); the two Linux files and macOS ZIP show 0/74. The updated profile is absent from both published tags.
+- 2026-12-26 — 21: built a local Windows ZIP from `3594113` with `start.opens` set to `game`. `tests/package_entry.py` passed input rejection, setup, warm cache, settings, log discovery, F5/F8 and backup restore. RecompLauncher beta.70 `--play` with the prepared synthetic ISO showed the game window without the WinForms launcher, ran 60 frames / 353,894,520 cycles, saved and loaded, and preserved the setup receipt. This test did not change the live listing.

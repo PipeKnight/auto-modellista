@@ -19,6 +19,7 @@
     "label": "Build locally and warm up the race cache"
   },
   "start": {
+    "opens": "game",
     "program": ["AutoModellista.exe", "AutoModellista.AppImage", "AppRun", "Auto Modellista.app"],
     "args": ["--direct", "--disc", "{input:game}", "--data-dir", "{data}"],
     "env": {"AM_LAUNCHER_DATA": "{data}"}

@@ -44,6 +44,8 @@ def main():
             profile = folder / "squashfs-root/recomplauncher.json"
     assert profile.read_bytes() == (am.ROOT / profile.name).read_bytes()
     spec = json.loads(profile.read_text(encoding="utf-8"))
+    assert spec["start"]["opens"] == "game"
+    assert spec["start"]["args"][:3] == ["--direct", "--disc", "{input:game}"]
     disc = folder / "test disc.iso"
     disc.write_bytes(image(am.PAL))
     pad = folder / "input.txt"
