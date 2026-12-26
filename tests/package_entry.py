@@ -106,7 +106,14 @@ def main():
     assert logs and any("stopped after 50 frames" in p.read_text(errors="replace") for p in logs)
     player, = saves.glob(am.PAL + "-*")
     assert (player / "keys.ini").is_file() and (player / "graphics.ini").is_file()
-    assert str(player / "memorycard.ps2") in output
+    # ps2nr shortens the home directory in player logs. Still require the
+    # exact slot, per-disc folder and filename for this installation.
+    card_path = player / "memorycard.ps2"
+    logged = [str(card_path)]
+    if card_path.is_relative_to(Path.home()):
+        logged.append(str(Path("~") / card_path.relative_to(Path.home())))
+    assert any("[mc] card in slot 1: " + name in output for name in logged), [
+        line for line in output.splitlines() if "[mc]" in line]
     assert all(p.suffix in (".ps2", ".ini", ".bin") or p.name == "memorycard.ps2.lock" for p in player.iterdir())
     assert list(data.rglob("*.state")) and not list(saves.rglob("*.state"))
     # The synthetic program never writes a card. Seed one from the test's
