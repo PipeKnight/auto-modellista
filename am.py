@@ -18,6 +18,7 @@ ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT / "scripts"))  # also works with embedded Windows Python
 import disc
 import warmup
+import ps2nr_sdk
 
 HOST = platform.system().lower()
 LOCAL = ROOT / "local" / HOST
@@ -29,16 +30,10 @@ US = "SLUS_206.42"
 PAL = "SLES_511.91"
 US_LAYOUT = "62d6380687050d425b0e3d5e58a2c54ec23909ef9ed8be816428edc7d1036c80"
 PAL_LAYOUT = "73a89cdd8d555a7fd3a22d3dd86d79783439cd8356b71e87481c3a30a72c1525"
-CHECKS = ["ps2aspecttest", "ps2padtest", "ps2savetest", "ps2eeliveupgradetest", "am-vu-drain", "am-profile", "am-steering",
-          "ps2enhancedsettingstest", "ps2enhancedmenutest", "ps2crttest",
-          "ps2imagetest", "ps2keycardtest", "ps2displaylinestest", "ps2discinputtest",
-          "am-wheel-feedback", "am-wheel-motor", "am-queue-memory", "am-upload-ring", "am-gs-read",
-          "menu_audio_test", "test_audio_cadence", "test_audio_stall", "am-mix-headroom",
-          "ps2viftest", "ps2vifunpacktest", "ps2vifdefertest", "ps2vuregtest",
-          "ps2spu2core0test", "ps2spustoppedtest", "ps2spu2summarytest", "ps2decodecachetest", "am-vector-fields",
-          "am-auto-scale"]
-if HOST == "windows":
-    CHECKS.append("am-compiler-handles")
+CHECKS = ["ps2padtest", "ps2savetest", "ps2viftest", "ps2spu2core0test",
+          "ps2displaylinestest", "ps2discinputtest", "ps2decodecachetest",
+          "ps2spustoppedtest", "ps2spu2summarytest", "ps2vuregtest", "ps2vuroundtest"]
+BUILD_SUFFIX = "-" + ps2nr_sdk.REV[:12]
 
 
 def source_image(path):
@@ -242,7 +237,7 @@ def configure(root, build, cxx, *args):
         framework = ROOT.parent.parent / "Frameworks/SDL2.framework"
         if not (framework / "Headers/SDL.h").is_file():
             raise ValueError("Missing bundled SDL2 framework. Reinstall the application.")
-        args = (*args, f"-DAM_SDL_FRAMEWORK={framework}", "-DCMAKE_OSX_ARCHITECTURES=arm64")
+        args = (*args, f"-DCMAKE_FRAMEWORK_PATH={framework.parent}", "-DCMAKE_OSX_ARCHITECTURES=arm64")
     run("cmake", *fresh, "-S", root, "-B", build, "-G", "Ninja", "-DCMAKE_BUILD_TYPE=Release",
         f"-DCMAKE_CXX_COMPILER={cxx}", "-DCMAKE_CXX_FLAGS=-ffp-contract=off",
         "-DPS2_WIN_STATIC=ON", *args)
@@ -507,14 +502,18 @@ def main():
         raise ValueError("Cached boot code differs; move the affected local folder aside")
     if not boot.exists():
         boot.write_bytes(elf)
-    suffix = "-container" if nested or args.container else ""
+    # Stage before entering the container: the ps2nr checkout stays on the host.
+    sdk = ps2nr_sdk.prepare(LOCAL / "sdk")
+    suffix = ("-container" if nested or args.container else "") + BUILD_SUFFIX
     build = work / ("build" + suffix)
+    cache = work / ("live" + suffix)
+    cache.mkdir(exist_ok=True)
     testing = args.test or args.action == "check"
     compiler_env = {}
     if receipt:
         print("progress 0.10 Building the local runner", flush=True)
     if args.container:
-        cxx, compiler_env = container_build(iso, testing, work)
+        cxx, compiler_env = container_build(iso, testing, cache)
     else:
         root = build_root()
         local = LOCAL
@@ -531,27 +530,39 @@ def main():
             cxx = str(Path(cxx).resolve())
         tools = local / ("tools" + suffix)
         gpu = dependencies()
-        configure(root, tools, cxx)
+        if root != ROOT:
+            sdk = root / sdk.relative_to(ROOT)
+        configure(sdk, tools, cxx)
         compile_targets(tools, "eerecomp")
         generated = build.parent / ("generated" + suffix)
         if root != ROOT:
             gpu = root / gpu.relative_to(ROOT)
         generate(tools / ("eerecomp" + EXE), boot, generated, variant)
-        configure(root, build, cxx, f"-DPS2_GENERATED={generated}", f"-DPS2_WGPU_DIR={gpu}", f"-DAM_VARIANT={variant}")
+        configure(sdk, build, cxx, f"-DPS2_GENERATED={generated}", f"-DPS2_WGPU_DIR={gpu}",
+                  f"-DCMAKE_PREFIX_PATH={gpu.parent / 'sdl2'}", "-DPS2_REQUIRE_SDL2=ON", f"-DAM_VARIANT={variant}")
         compile_targets(build, "ps2run", *(CHECKS if testing else []))
+        if HOST == "windows":
+            for dll in (gpu.parent / "dxc").glob("*.dll"):
+                shutil.copyfile(dll, build / dll.name)
         if testing:
-            run("ctest", "--test-dir", build, "--output-on-failure", "-E", "blit-shader")
+            test_env = dict(os.environ, PS2_PAD_NO_HARDWARE="1", SDL_VIDEODRIVER="dummy", SDL_AUDIODRIVER="dummy")
+            if HOST == "windows":
+                test_env["PATH"] = str(gpu.parent / "sdl2/bin") + os.pathsep + test_env["PATH"]
+            for target in CHECKS:
+                for profile in (("classic", "racing-triggers", "wheel") if target == "ps2padtest" else ("classic",)):
+                    subprocess.run([build / (target + EXE)], cwd=build, check=True,
+                                   env=dict(test_env, PS2_PAD_PROFILE=profile))
     if args.action == "prepare":
         if receipt:
             print("progress 0.50 Checking the disc and race cache", flush=True)
-        warmup.prepare(work, build / ("ps2run" + EXE), boot, iso, variant, cxx, compiler_env)
+        warmup.prepare(cache, build / ("ps2run" + EXE), boot, iso, variant, cxx, compiler_env)
         if receipt:
             # Only publish the verified inventory. The per-disc manifest is
             # still authoritative on every repair, even if the receipt exists.
             receipt.parent.mkdir(parents=True, exist_ok=True)
             with tempfile.TemporaryDirectory(dir=receipt.parent) as tmp:
                 pending = Path(tmp) / receipt.name
-                shutil.copyfile(work / "easy-setup.json", pending)
+                shutil.copyfile(cache / "easy-setup.json", pending)
                 pending.replace(receipt)
             print("progress 1.0 Auto Modellista is ready", flush=True)
     if args.action != "play":
@@ -567,9 +578,10 @@ def main():
         temp = remembered.with_suffix(".tmp")
         temp.write_text(("container" if args.container else "native") + "\n" + str(iso), encoding="utf-8")
         temp.replace(remembered)
-    env = dict(os.environ, PS2_VU_CXX=cxx, PS2_EE_CXX=cxx, PS2_VU_LIVE=str(work / "vu"),
-               PS2_EE_LIVE=str(work / "ee"), PS2_WINDOW_TITLE="Auto Modellista",
+    env = dict(os.environ, PS2_VU_CXX=cxx, PS2_EE_CXX=cxx, PS2_VU_LIVE=str(cache / "vu"),
+               PS2_EE_LIVE=str(cache / "ee"), PS2_WINDOW_TITLE="Auto Modellista",
                PS2_ENHANCED_SETTINGS=str(data / "graphics.ini"),
+               AM_WINDOWED="1" if args.windowed else "0",
                PS2_PAD_PROFILE="wheel" if args.wheel else "racing-triggers" if args.racing else "classic",
                PS2_WHEEL_FFB=args.wheel_ffb or "0", PS2_WHEEL_FFB_INVERT="1" if args.wheel_invert else "0",
                AM_STEERING="progressive" if args.progressive else "direct",
@@ -579,7 +591,7 @@ def main():
     env.update(compiler_env)
     env.update(render_options(args.scale, args.low_spec, args.ally))
     if data != quick:
-        env.update(PS2_KEYS=str(data / "keys.ini"), PS2_LOG_DIR=str(data.parents[1] / "logs"))
+        env["PS2_KEYS"] = str(data / "keys.ini")
     if args.ally:
         env.update(PS2_LOOK="4", PS2_SHARP_2D="2", PS2_NO_BEEP="1")
     if args.mouse:
@@ -589,17 +601,37 @@ def main():
         env["PS2_KEYS"] = str(keys)
     flags = []
     if not args.headless:
-        flags.append("--fullscreen" if args.fullscreen else "--windowed" if args.windowed else "--window")
-    if args.aspect:
-        flags.extend(["--aspect", args.aspect])
+        flags.append("--fullscreen" if args.fullscreen else "--window")
+    if args.aspect and args.aspect not in ("auto", "4:3"):
+        if args.aspect != "16:9":
+            print("This backend currently uses 16:9 for wider displays.", file=sys.stderr)
+        flags.append("--widescreen")
     if MAC_APP and os.environ.get("AM_FINDER_READY"):
         # Tell the Finder launcher preparation finished before the game starts.
         (LOCAL / Path(os.environ["AM_FINDER_READY"]).name).touch(exist_ok=False)
     # Windows GUI executables need explicit handles to preserve a redirected
     # CLI log. Without these, only the CMake and test output reaches the file.
     streams = dict(stdout=sys.stdout, stderr=sys.stderr) if HOST == "windows" else {}
-    run_player(build / ("ps2run" + EXE), boot, "--disc", iso, "--game-dir", data,
-               "--memcard", data / "memorycard.ps2", "--quick-dir", quick, *flags, *extra, env=env, **streams)
+    # The ps2nr runner keeps its log rotation beside quick states. Expose
+    # the latest session to the launcher without sharing states across discs.
+    logs = quick / "logs"
+    previous = set(logs.glob("ps2run_*.log")) if data != quick else set()
+    try:
+        run_player(build / ("ps2run" + EXE), boot, "--disc", iso, "--game-dir", data,
+                   "--memcard", data / "memorycard.ps2", "--quick-dir", quick, *flags, *extra, env=env, **streams)
+    finally:
+        if data != quick:
+            try:
+                created = [p for p in logs.glob("ps2run_*.log") if p not in previous and not p.is_symlink()]
+                if created:
+                    folder = data.parents[1] / "logs"
+                    folder.mkdir(parents=True, exist_ok=True)
+                    with tempfile.TemporaryDirectory(dir=folder) as temp:
+                        copy = Path(temp) / "latest.log"
+                        shutil.copyfile(max(created, key=lambda p: p.stat().st_mtime_ns), copy)
+                        copy.replace(folder / (work.name + ".log"))
+            except OSError as error:
+                print(f"Could not copy session log: {error}", file=sys.stderr)
 
 
 if __name__ == "__main__":

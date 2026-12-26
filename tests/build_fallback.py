@@ -19,7 +19,9 @@ import sys
 import tempfile
 from pathlib import Path
 
-root = Path(__file__).resolve().parents[1]
+from synthetic_disc import am
+
+root = am.ps2nr_sdk.prepare(am.LOCAL / "sdk")
 cxx = os.environ.get('PS2_TEST_CXX') or shutil.which('clang++')
 bash = shutil.which('bash')
 for tool, found in (('clang++', cxx), ('cmake', shutil.which('cmake')), ('ninja', shutil.which('ninja')), ('bash', bash)):

@@ -34,7 +34,7 @@ def main():
     env = {k: v for k, v in os.environ.items() if not k.startswith(("SDL_", "PS2_", "AM_")) or
            k in ("PS2_GPU_LOW_POWER", "PS2_VU_CXX", "PS2_EE_CXX")}
     env.update(PS2_TEST_HIDDEN_WINDOW="1", PS2_GPU_BACKEND="vulkan", PS2_GS="gpu",
-               PS2_EE_LIVE=str(work / "ee"), PS2_VU_LIVE=str(work / "vu"), PS2_VU_LIVE_DELAY_MS="600000",
+               PS2_EE_LIVE=str(work / ("live" + am.BUILD_SUFFIX) / "ee"), PS2_VU_LIVE=str(work / ("live" + am.BUILD_SUFFIX) / "vu"), PS2_VU_LIVE_DELAY_MS="600000",
                PS2_ENHANCED_SETTINGS=str(saved), PS2_KEYS=str(root / "keys.ini"), PS2_NO_LOG_COPY="1",
                PS2_GPU_SUBMIT_THREAD="1", SDL_AUDIODRIVER="dummy", PS2_ONE_THREAD="1")
     if args.sdl:
@@ -44,7 +44,7 @@ def main():
         folder = root / name
         folder.mkdir()
         end = start + duration
-        cmd = [args.runner.resolve(), work / serial, "--disc", iso, "--windowed", "--no-record",
+        cmd = [args.runner.resolve(), work / serial, "--disc", iso, "--window", "--no-record",
                "--load-state", work / "qa/rolling.state", "--game-dir", folder, "--quick-dir", folder,
                "--memcard", folder / "test.ps2", "--frames", str(end)]
         launch = dict(env, **options)

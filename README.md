@@ -1,5 +1,21 @@
 # Auto Modellista — PS2 desktop recompilation
 
+## ps2nr SDK build
+
+Keep a local checkout of `PipeKnight/ps2nr` beside this repository or set
+`PIPEKNIGHT_PS2_SOURCE` to its path. Git and Python 3.10+ are required to export the SDK.
+Run `python scripts/ps2nr_sdk.py local/backend.zip` to create and check the archive for this game.
+The helper pins `e5728d994ca47bf59c842d82a982723facb08b56` and verifies SHA-256. The SDK includes the game profile;
+skip the historical patch series. Original PS2 runtime by exoteric33 and contributors,
+adapted for this game by PipeKnight. Earlier release and gameplay notes refer to their
+respective builds.
+
+
+The ps2nr runner uses the F1 quick menu. F11 saves the fullscreen preference.
+The current display choices are 4:3 and 16:9. Wider presets fall back to 16:9.
+The enhanced graphics menu, ultrawide HUD positioning and movie framing
+described for earlier releases still need porting and gameplay checks.
+
 One source tree for Windows x64, Linux x64 and Apple Silicon macOS. Bring an
 Auto Modellista PS2 ISO. The launcher translates the EE executable on your
 machine and uses the selected ISO for assets. No game files are included.
@@ -130,40 +146,35 @@ surface; it cannot recover a failed GPU or resume an interrupted session.
   `--progressive` smooths steering; the US player-one curve also uses road speed.
 - W/S accelerate and brake, A/D steer, Space handbrake, C camera, arrows
   navigate, Enter confirms and Esc pauses. `--mouse` uses a separate key file.
-- Press **F1 → Change keys**, highlight a PS2 button, press Enter or the
+- Press **F1 → Change keys**, highlight a PS2 button, move right to the
+  controller column, press Enter or the
   lower face button, then press the desired gamepad button. The two gamepad
   assignments swap; keyboard and mouse controls stay available. Esc or Guide
   cancels capture. **Put back the default keys** restores both sets. Menu
   controls always use the physical buttons: Back + Start opens the menu,
-  Back + left stick opens graphics, A accepts and B goes back.
+  A accepts and B goes back.
 - The game saves bindings to `keys.ini` (`keys-mouse.ini` with `--mouse`).
   To edit by hand, use SDL button names, e.g. `pad_cross = x` and
   `pad_square = a`. Use `none` to remove a digital binding. Return to the
   window to reload. Analog triggers still follow the selected layout.
-- F10 → General → Audio headroom reduces loud peaks before clipping.
-  Start at 3 dB if loud sounds distort. The default is 0 dB. The setting
-  takes effect immediately and is saved as `mix_headroom_db` in `keys.ini`.
-- F1 quick menu, F3 performance, F5/F8 quick save/load, F10 graphics, F11
-  fullscreen. F2 cycles picture styles. On a controller hold Select and press
-  L3 to open graphics; use the shoulder buttons for tabs and the D-pad to
-  move and edit. F11 persists across launches. Use `--fullscreen` or
+- F1 quick menu, F5/F8 quick save/load, F11 fullscreen. F2 cycles picture
+  styles. F11 persists across launches. Use `--fullscreen` or
   `--windowed` (`-Fullscreen` or `-Windowed` in PowerShell) for a one-session
-  override. The enhanced menu includes HUD layout, internal resolution
-  (1–4×), CAS and CRT filters. Wide modes include 16:9, 16:10, 21:9 and
-  experimental 32:9. Race HUD anchoring uses separate PAL and US layouts.
+  override. Use the F1 widescreen setting for 4:3 or 16:9. A saved choice
+  in `keys.ini` takes priority over the launcher preset.
 - F5 saves the current race or menu in `player/states/`. F8 resumes it
   without rolling back newer memory-card saves. The `.state.ps2` file is
   a snapshot of the card at F5. Keep using the game's own save option for
-  career progress. This build reads quick-state versions 4–11; states it
-  writes need a version 11 reader to restore the reverb history.
+  career progress. This build writes version 13 states. Compatibility
+  with earlier release states has not been verified.
   If F8 reports an unusable quick save, close the game and move the newest
   `.state` and its matching sidecar files out of `player/states/`. F8 will
   then try the next most recent save.
 - `--scale auto` (Windows EXE `--render-scale auto`, PowerShell `-Scale auto`)
   starts at 2× and drops to 1× once if two consecutive one-second windows
-  run more than 3% over the frame budget. Opening F1/F10 or a stall over
+  run more than 3% over the frame budget. Opening F1 or a stall over
   100 ms restarts the measurement. The automatic change lasts for this run.
-  Choose 1–4× in F10 to take control. The final selection applies on resume
+  Choose 1–4× in F1 to take control. The final selection applies on resume
   and is saved if successful. First use can pause while shaders compile.
 - `--low-spec` (`-LowSpec`) starts at 1× with fewer workers. An explicit
   scale overrides Low Spec and the Ally preset. With no override or preset,
@@ -253,8 +264,7 @@ checks. This is a development checkout, not a packaged release.
 | [Auto Modellista Ally](https://github.com/Cyberbonzo/auto-modellista-ally) | `3cc031d35821cab71db39c08e11c13099311262a` | Steering, US garage hooks, speed and metric HUD; see [Ally license](ally/LICENSE) |
 | [Automobilista-native](https://github.com/muhammadraihansbq-sty/Automobilista-native) | `b1ae5c4c053ea50649c31ae39b502e45869ea45a` | Windows launcher behavior, mouse profile, fullscreen and driving-key conventions reimplemented in the shared launcher |
 
-Based on [ps2-native-recomp](https://github.com/exoteric33/ps2-native-recomp)
-by exoteric33 and ps2-web-recomp by Samir Nuri. Widescreen locations from
+Based on ps2-native-recomp by exoteric33 and ps2-web-recomp by Samir Nuri. Widescreen locations from
 nemesis2000's PCSX2 patches; continuous US projection adapted from the PAL
 approach. PAL progressive video is adapted from PeterDelta's conditional
 480p patch. Pressure, input recording, background card writes and SDL wheel

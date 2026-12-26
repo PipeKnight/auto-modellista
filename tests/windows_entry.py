@@ -72,7 +72,7 @@ def main():
     if iso.read_bytes() != image(am.PAL):
         raise RuntimeError("Wrong imported disc")
     work, = (data / "local/windows").glob("SLES_511.91-*")
-    runner = work / "build/ps2run.exe"
+    runner = work / ("build" + am.BUILD_SUFFIX) / "ps2run.exe"
     stamp = runner.stat().st_mtime_ns
     if (work / "player").exists():
         raise RuntimeError("Preparation created a player profile")

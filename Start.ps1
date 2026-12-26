@@ -25,6 +25,11 @@ $ErrorActionPreference = 'Stop'
 # Windows PowerShell 5.1 can evaluate parameter defaults before setting PSScriptRoot.
 $customTools = [bool]$Tools
 if (!$Tools) { $Tools = Join-Path $PSScriptRoot 'local\portable' }
+if (!$customTools -and !$LauncherAssembly -and
+    ((Get-Item -LiteralPath $Tools -Force -ErrorAction SilentlyContinue).Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+    # Keep a developer's shared toolchain intact and verify a local copy.
+    $Tools = Join-Path $PSScriptRoot 'local\private-portable'
+}
 if ($Fullscreen -and $Windowed) { throw 'Choose either -Fullscreen or -Windowed' }
 if ($Headless -and ($Fullscreen -or $Windowed)) { throw 'Choose headless or a window mode' }
 if ($Prepare -and $Inspect) { throw 'Choose preparation or inspection' }
@@ -48,7 +53,7 @@ if ($PSVersionTable.PSVersion.Major -le 5) { $helperPath = [Management.Automatio
 Initialize-VerifiedTools $Tools (Join-Path $PSScriptRoot 'scripts\portable.ps1') $LauncherAssembly -AutoModellista -ReadOnly:$customTools -Direct:$Direct
 $original = $env:Path
 try {
-    $env:Path = "$Tools\llvm-mingw\bin;$Tools\cmake\bin;$Tools\ninja;$Tools\python;$Tools\mingit\usr\bin;$env:SystemRoot\System32"
+    $env:Path = "$Tools\llvm-mingw\bin;$Tools\cmake\bin;$Tools\ninja;$Tools\python;$Tools\mingit\cmd;$Tools\mingit\usr\bin;$env:SystemRoot\System32"
     $script = Join-Path $PSScriptRoot 'am.py'
     if ($Check) {
         & (Join-Path $Tools 'python\python.exe') -B $script check

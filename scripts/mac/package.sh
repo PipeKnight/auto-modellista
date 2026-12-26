@@ -21,8 +21,10 @@ app="$stage/Auto Modellista.app"
 contents="$app/Contents"
 res="$contents/Resources"
 mkdir -p "$contents/MacOS" "$contents/Frameworks" "$res/source" "$stage/mount"
-git archive HEAD -- CMakeLists.txt am.py LICENSE ally cmake host recomp runtime scripts/disc.py scripts/warmup.py scripts/desktop.py \
-    'tests/*.cpp' | tar -xf - -C "$res/source"
+git archive HEAD -- LICENSE scripts/disc.py scripts/desktop.py | tar -xf - -C "$res/source"
+cp am.py "$res/source/"
+cp scripts/{ps2nr_sdk,warmup}.py "$res/source/scripts/"
+python3 scripts/ps2nr_sdk.py "$res/source/ps2nr-sdk.zip"
 cp recomplauncher.json "$res/"
 cp store-art/icon.icns "$res/AppIcon.icns"
 iconutil -c iconset -o "$stage/AppIcon.iconset" "$res/AppIcon.icns"  # fails if macOS cannot read the icon

@@ -1,6 +1,7 @@
 """Exercise the quick keys across processes with a disposable SIO2 card."""
 import argparse
 from pathlib import Path
+from synthetic_disc import am
 import os
 import subprocess
 import sys
@@ -13,10 +14,10 @@ def require(ok, message):
 
 
 def run(work, disc, base, start, dirty, keys, end):
-    env = dict(os.environ, PS2_EE_LIVE=str(work / "ee"), PS2_VU_LIVE=str(work / "vu"),
+    env = dict(os.environ, PS2_EE_LIVE=str(work / ("live" + am.BUILD_SUFFIX) / "ee"), PS2_VU_LIVE=str(work / ("live" + am.BUILD_SUFFIX) / "vu"),
                AM_PROFILE_PATH="", PS2_ENHANCED_SETTINGS=str(base / "graphics.ini"),
                PS2_TEST_KEYS=keys, PS2_TEST_CARD_DIRTY=str(dirty) if dirty else "", PS2_CARD_TIMING="1")
-    exe = work / "build" / ("ps2run.exe" if sys.platform == "win32" else "ps2run")
+    exe = work / ("build" + am.BUILD_SUFFIX) / ("ps2run.exe" if sys.platform == "win32" else "ps2run")
     boot = work / work.name.split("-")[0]
     cmd = [exe, boot, "--disc", disc, "--game-dir", base,
            "--memcard", base / "card.ps2", "--quick-dir", base, "--frames", str(end),

@@ -31,7 +31,7 @@ def main():
     def run(exe, name, db, report=False):
         folder = root / name
         log = folder / "run.log"
-        env = dict(os.environ, PS2_EE_LIVE=str(work / "ee"), PS2_VU_LIVE=str(work / "vu"),
+        env = dict(os.environ, PS2_EE_LIVE=str(work / ("live" + am.BUILD_SUFFIX) / "ee"), PS2_VU_LIVE=str(work / ("live" + am.BUILD_SUFFIX) / "vu"),
                    PS2_VU_LIVE_JOBS="1", PS2_VU_LIVE_DELAY_MS="600000", PS2_ONE_THREAD="1",
                    PS2_SCALE="1", PS2_GS="software", PS2_SDL_RENDERER="1", PS2_PAD_PROFILE="classic",
                    PS2_KEYS=str(folder / "keys.ini"), PS2_ENHANCED_SETTINGS=str(folder / "graphics.ini"),

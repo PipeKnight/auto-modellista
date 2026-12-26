@@ -2,6 +2,7 @@
 import argparse
 import os
 from pathlib import Path
+from synthetic_disc import am
 import re
 import subprocess
 import sys
@@ -22,9 +23,9 @@ def main():
     serial = work.name.split("-")[0]
     start = REPLAYS[serial].start
     end = start + 13
-    shader = Path(__file__).resolve().parents[1] / "runtime/src/gs/gpu/blit.wgsl"
+    shader = am.ps2nr_sdk.prepare(am.LOCAL / "sdk") / "runtime/src/gs/gpu/blit.wgsl"
     api = "Vulkan" if args.backend == "vulkan" else "Direct3D 12"
-    exe = work / "build" / ("ps2run.exe" if sys.platform == "win32" else "ps2run")
+    exe = work / ("build" + am.BUILD_SUFFIX) / ("ps2run.exe" if sys.platform == "win32" else "ps2run")
     base = args.existing or Path(tempfile.mkdtemp(prefix="surface [QA] ", dir=work / "qa"))
     print(base, flush=True)
 
@@ -33,14 +34,14 @@ def main():
         env = dict(os.environ, PS2_TEST_HIDDEN_WINDOW="1", PS2_GPU_BACKEND=args.backend, PS2_SCALE="1",
                    PS2_PRESENT_SKIP="0", PS2_GPU_PROFILE=f"{start},{end+1},{profile}", PS2_GS="gpu",
                    PS2_BLIT_CHECK=str(shader),
-                   PS2_EE_LIVE=str(work / "ee"), PS2_VU_LIVE=str(work / "vu"), SDL_AUDIODRIVER="dummy",
+                   PS2_EE_LIVE=str(work / ("live" + am.BUILD_SUFFIX) / "ee"), PS2_VU_LIVE=str(work / ("live" + am.BUILD_SUFFIX) / "vu"), SDL_AUDIODRIVER="dummy",
                    PS2_ENHANCED_SETTINGS=str(folder / "graphics.ini"), PS2_NO_LOG_COPY="1", AM_PROFILE_PATH="")
         env.pop("PS2_PRESENT_FAKE", None)
         if code:
             env["PS2_PRESENT_FAKE"] = f"{code}:8"
-        cmd = [exe, work / serial, "--disc", args.disc.resolve(), "--windowed", "--no-record",
+        cmd = [exe, work / serial, "--disc", args.disc.resolve(), "--window", "--no-record",
                "--game-dir", folder, "--quick-dir", folder, "--memcard", folder / "test.ps2",
-               "--aspect", "16:9", "--load-state", work / "qa/rolling.state", "--press", f"{start+1}:cross:20",
+               "--widescreen", "--load-state", work / "qa/rolling.state", "--press", f"{start+1}:cross:20",
                "--frames-dir", folder, "--frame-every", "0", "--frame-at", str(end), "--frames", str(end)]
         with (folder / "run.log").open("xb") as log:
             subprocess.run(cmd, check=True, env=env, stdout=log, stderr=log, timeout=600)

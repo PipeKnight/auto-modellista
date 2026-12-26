@@ -1,4 +1,4 @@
-"""Verify a private runner's warmup, repair and relaunch with no player data."""
+"""Verify a ps2nr runner's warmup, repair and relaunch with no player data."""
 import argparse
 import json
 import os
@@ -26,7 +26,7 @@ def main():
     original = args.work.resolve(strict=True)
     if (original / serial).read_bytes() != elf:
         parser.error("Prepared runner does not match the disc")
-    runner = args.runner.resolve(strict=True) if args.runner else original / "build" / ("ps2run" + am.EXE)
+    runner = args.runner.resolve(strict=True) if args.runner else original / ("build" + am.BUILD_SUFFIX) / ("ps2run" + am.EXE)
     if not shutil.which(args.cxx):
         parser.error("Pass --cxx with the path to clang++")
     compiler = Path(shutil.which(args.cxx)).absolute()
@@ -102,7 +102,8 @@ def main():
     def launch(folder, cache, marker_only=False):
         folder.mkdir()
         env = {k: v for k, v in os.environ.items() if not k.startswith(("AM_", "PS2_", "SDL_"))}
-        env.update(AM_DRAIN_LIVE="1", PS2_GS="software", PS2_VU_CXX=str(compiler),
+        env.update(PS2_EE_LIVE_DRAIN="1", PS2_VU_LIVE_DRAIN="1", PS2_EE_LIVE_QUICK="off",
+                   PS2_GS="software", PS2_VU_CXX=str(compiler), PS2_EE_CXX=str(compiler),
                    PS2_EE_LIVE=str(cache / "ee"), PS2_VU_LIVE=str(cache / "vu"),
                    PS2_VU_LIVE_JOBS="1", PS2_EE_LIVE_JOBS="1", PS2_VU_LIVE_DELAY_MS="600000",
                    PS2_VU_LIVE_PRIORITY="normal")
@@ -119,7 +120,7 @@ def main():
         stop = f"[ee] stopped after {frames} frames,"
         if not marker_only:
             stop, = (s for s in log.read_text(errors="replace").splitlines() if s.startswith("[ee] stopped"))
-        if stop not in text or "[setup] EE drained, VU drained" not in text:
+        if stop not in text or "timed out draining pending translations" in text or "[crash]" in text:
             raise RuntimeError("Cold/warm stop mismatch")
         return text
 

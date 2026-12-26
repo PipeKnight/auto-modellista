@@ -27,13 +27,12 @@ def main():
     print(root, flush=True)
     ini = root / "graphics.ini"
     script = root / "pad.txt"
-    script.write_text("0 plug 0\n2 button 0 back 5\n3 button 0 leftstick 3\n16 button 0 dpdown 3\n"
-                      "28 button 0 dpdown 3\n40 button 0 a 4\n55 button 0 b 3\n")
+    script.write_text("0 plug 0\n3 key 0 F11 2\n")
     env = {k: v for k, v in os.environ.items() if not k.startswith(("PS2_", "AM_", "SDL_"))}
     env.update(PS2_ENHANCED_SETTINGS=str(ini), PS2_EE_LIVE="0", PS2_VU_LIVE="0",
                PS2_NO_LOG_COPY="1", PS2_ONE_THREAD="1", SDL_AUDIODRIVER="dummy", SDL_VIDEODRIVER="dummy",
-               PS2_GS="software", PS2_SDL_RENDERER="1")
-    cmd = [work / "build" / ("ps2run" + am.EXE), work / serial, "--disc", args.disc.resolve(),
+               PS2_GS="cpu", PS2_SDL_RENDERER="1", SDL_RENDER_DRIVER="software", PS2_IOP_LIVE="0")
+    cmd = [work / ("build" + am.BUILD_SUFFIX) / ("ps2run" + am.EXE), work / serial, "--disc", args.disc.resolve(),
            "--game-dir", root, "--quick-dir", root, "--memcard", root / "test.ps2", "--no-record", "--frames", "15"]
 
     def launch(name, *flags, fail=False, **variables):
@@ -50,34 +49,36 @@ def main():
         text = log.read_text(errors="replace")
         if not fail and ("stopped after 15 frames" not in text or "frame limit reached" not in text):
             raise ValueError(f"{name}: unexpected stop; check {log}")
-        if "--window" in flags and (text.count("[window] closed") != 1 or "[crash]" in text or
+        if ("--window" in flags or "--fullscreen" in flags) and (text.count("[window] closed") != 1 or "[crash]" in text or
                                     "SDL renderer software on dummy" not in text):
             raise ValueError(f"{name}: expected a clean software-only window session; check {log}")
         return text
 
-    ini.write_text("fullscreen = on\n")
+    ini.write_text("# preserve this line\nfullscreen = on\nhud_margin = 16\n")
     for name, initial, final in (("saved-on", "fullscreen", "off"), ("saved-off", "windowed", "on")):
         log = launch(name, "--window", PS2_PAD_SCRIPT=str(script))
-        if ("the enhanced menu opens (Select + L3" not in log or f"started {initial}" not in log
-                or f"fullscreen = {final}" not in ini.read_text()):
+        if ("switched to " not in log or f"started {initial}" not in log
+                or not all(line in ini.read_text() for line in
+                           ("# preserve this line", "hud_margin = 16", f"fullscreen = {final}"))):
             raise ValueError(f"Fullscreen toggle failed: {name}")
-    for flag in ("windowed", "fullscreen"):
-        if f"started {flag}" not in launch(flag, "--window", "--" + flag):
+    for flag, option in (("windowed", "--window"), ("fullscreen", "--fullscreen")):
+        if f"started {flag}" not in launch(flag, option, AM_WINDOWED=str(int(flag == "windowed"))):
             raise ValueError(f"Override failed: {flag}")
     if "fullscreen = on" not in ini.read_text():
         raise ValueError("A command-line override changed the saved preference")
-    print("PASS saved fullscreen on/off, controller toggles and overrides", flush=True)
+    print("PASS saved fullscreen on/off, F11 toggles and overrides", flush=True)
     keys = root / "keys.ini"
     keys.write_text("# preserve this line\ncross = W\n")
     # Open Change keys and assign X to Cross. The script clock keeps
     # advancing while the emulation is held in the quick menu.
     steps = ["0 plug 0", "2 key 0 F1 1", "9 key 0 Up 1", "15 key 0 Up 1", "21 button 0 a 2"]
-    steps.extend(f"{30 + 5*i} key 0 Down 1" for i in range(12))
-    steps.extend(["95 button 0 a 3", "107 button 0 x 3", "125 key 0 F1 2"])
+    # One input-mode row, then the twelve direction and stick bindings.
+    steps.extend(f"{30 + 5*i} key 0 Down 1" for i in range(13))
+    steps.extend(["96 key 0 Right 1", "104 button 0 a 3", "117 button 0 x 3", "135 key 0 F1 2"])
     script.write_text("\n".join(steps) + "\n")
     log = launch("remap", "--window", PS2_KEYS=str(keys), PS2_PAD_SCRIPT=str(script))
     saved = keys.read_text()
-    if "Cross now has pad x" not in log or any(line not in saved for line in
+    if "Cross now has X." not in log or any(line not in saved for line in
             ("# preserve this line", "cross = W", "pad_cross = x", "pad_square = a")):
         raise ValueError(f"Remap did not persist: {root}")
     script.write_text("0 plug 0\n2 button 0 a 5\n2 key 0 W 8\n5 unplug 0\n11 plug 0\n12 button 0 x 2\n")

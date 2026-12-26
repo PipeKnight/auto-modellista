@@ -17,7 +17,7 @@ if "$exe" inspect "$AM_WORK_DIR/bad disc.iso" >"$AM_WORK_DIR/inspect.log" 2>&1; 
 fi
 grep 'no primary volume descriptor' "$AM_WORK_DIR/inspect.log"
 "$exe" check
-runner=( "$AM_WORK_DIR"/fixture-*/build/ps2run )
+runner=( "$AM_WORK_DIR"/fixture-*/build-*/ps2run )
 [[ ${#runner[@]} == 1 && -x "$runner" ]]
 lipo "$runner" -verify_arch arm64
 otool -L "$runner" | grep 'SDL2.framework'
@@ -34,7 +34,7 @@ for type in iso zip; do
     }
     grep 'SLES_511.91: layout=generic' "$log"
     grep 'stopped after 3 frames, .*frame limit reached' "$log"
-    game=( "$AM_WORK_DIR"/SLES_511.91-*/build/ps2run )
+    game=( "$AM_WORK_DIR"/SLES_511.91-*/build-*/ps2run )
     [[ ${#game[@]} == 1 && -x "${game[0]}" ]]
     identity=$(stat -f '%i:%m' "${game[0]}")
     if [[ $type == iso ]]; then original=$identity; else [[ $original == "$identity" ]]; fi

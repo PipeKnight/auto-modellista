@@ -85,7 +85,7 @@ def main():
                    k in ("PS2_VU_CXX", "PS2_EE_CXX")}
             env.update(PS2_GPU_BACKEND="vulkan", PS2_GS="gpu", PS2_SCALE="1", PS2_DUMP_AUDIO=str(sound),
                        PS2_TRACK="@53f170+60,c", PS2_NO_LOG_COPY="1", PS2_VU_LIVE_JOBS="1", PS2_EE_LIVE_JOBS="1",
-                       PS2_EE_LIVE=str(work / "ee"), PS2_VU_LIVE=str(work / "vu"),
+                       PS2_EE_LIVE=str(work / ("live" + am.BUILD_SUFFIX) / "ee"), PS2_VU_LIVE=str(work / ("live" + am.BUILD_SUFFIX) / "vu"),
                        PS2_ENHANCED_SETTINGS=str(root / "graphics.ini"), PS2_PAD_PROFILE="classic")
             if name == "race":
                 env["PS2_TEST_KEYS"] = f"{save}:save"

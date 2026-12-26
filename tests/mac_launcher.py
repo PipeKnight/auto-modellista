@@ -32,7 +32,7 @@ def main():
             raise RuntimeError(result.stdout[-2500:])
         print("PASS", expected, flush=True)
     receipt = data / "setup/auto-modellista.json"
-    manifest, = data.glob("SLES_511.91-*/easy-setup.json")
+    manifest, = data.glob(f"SLES_511.91-*/live{am.BUILD_SUFFIX}/easy-setup.json")
     before = manifest.read_bytes()
     assert receipt.read_bytes() == before
 
@@ -58,7 +58,7 @@ def main():
                        check=True, timeout=180)
         log = max((data / "logs").glob("ps2run_*.log"), key=lambda f: f.stat().st_mtime_ns)
         text = log.read_text(errors="replace")
-        for marker in (" on Metal", "presenting through WebGPU", "--aspect 16:9", "PS2_SCALE=1",
+        for marker in (" on Metal", "presenting through WebGPU", "--widescreen", "PS2_SCALE=1",
                        "PS2_PAD_PROFILE=racing-triggers", "Saved (F5)", "Loaded (F8)",
                        "lt 0 rt 128", "lt 255 rt 0", "stopped after 60 frames, 353894520 cycles",
                        "[window] closed"):

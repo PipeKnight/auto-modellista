@@ -143,7 +143,8 @@ def publish(stage, work, variant):
         for path in sorted((stage / unit).iterdir()):
             if path.suffix not in (".dll", ".so", ".dylib"):
                 continue
-            rank = "q" if path.stem.endswith("q") else ""
+            # The loader reads the quick and whole-image flags from the filename.
+            rank = "".join(flag for flag in "qw" if flag in path.stem[9:])
             name = f"{path.name[:8]}-setup{len(libraries):04d}{rank}{path.suffix}"
             libraries[path.name] = name
             outputs[f"{unit}/{name}"] = path
@@ -182,7 +183,8 @@ def prepare(work, runner, boot, iso, variant, cxx, compiler_env):
         # Do not inherit recording, state, profile, crash or controller overrides.
         env = {k: v for k, v in os.environ.items() if not k.startswith(("PS2_", "AM_", "SDL_"))}
         env.update(compiler_env)
-        env.update(AM_DRAIN_LIVE="1", AM_LIVE_CACHE=str(stage), PS2_GS="software",
+        env.update(PS2_VU_LIVE_DRAIN="1", PS2_EE_LIVE_DRAIN="1", PS2_EE_LIVE_DRAIN_SECONDS="1800", PS2_EE_LIVE_QUICK="off",
+                   AM_LIVE_CACHE=str(stage), PS2_GS="cpu",
                    PS2_VU_CXX=str(cxx), PS2_EE_CXX=str(cxx), PS2_EE_LIVE=str(stage / "ee"),
                    PS2_VU_LIVE=str(stage / "vu"), PS2_ENHANCED_SETTINGS=str(data / "graphics.ini"),
                    PS2_VU_LIVE_JOBS="1", PS2_EE_LIVE_JOBS="2", PS2_VU_LIVE_PRIORITY="normal",
@@ -195,7 +197,10 @@ def prepare(work, runner, boot, iso, variant, cxx, compiler_env):
         log = work / "easy-setup.log"
         code = run_warmup(cmd, stage, env, log)
         text = log.read_text(errors="replace")
-        if (code or "[setup] EE drained, VU drained" not in text or "[crash]" in text or
+        # VU drain failures set the process status. EE drain timeouts are logged.
+        if (code or "[crash]" in text or "timed out draining pending translations" in text or
+                "could not write the whole image marker" in text or
+                "setup did not finish compiling" in text or
                 not re.search(rf"stopped after {frames} frames, \d+ cycles: frame limit reached", text)):
             raise ValueError(f"Disc warmup failed ({code}); see {log}")
         if variant != "generic" and not reached_race(text, frames):
@@ -208,7 +213,7 @@ def prepare(work, runner, boot, iso, variant, cxx, compiler_env):
         # A previous run may have divided VU programs into more batches.
         for unit in ("ee", "vu"):
             for path in (work / unit).glob("????????-setup*"):
-                if (re.fullmatch(r"[0-9a-f]{8}-setup\d{4}q?\.(dll|so|dylib)", path.name)
+                if (re.fullmatch(r"[0-9a-fA-F]{8}-setup\d{4}q?w?\.(dll|so|dylib)", path.name)
                         and f"{unit}/{path.name}" not in files):
                     path.unlink()
         if any(sha256(work / name) != digest for name, digest in files.items()):

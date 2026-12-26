@@ -6,6 +6,29 @@ or a result from another port does not verify gameplay or a shipped release.
 See [validation](VALIDATION.md) for the private US disc route and
 [upstream revisions](README.md#origins) for the three source projects.
 
+## ps2nr migration — 2026-12-26
+
+The local candidate `043bddb` starts at `2c29d34` and pins public
+`PipeKnight/ps2nr` at `a3898ec`. The release checklist below records the earlier
+builds. Only the checks in this section apply to the migration.
+
+- [x] Both SDK workflows check out the public revision without a backend
+  token. Local Windows EXE and Easy Setup ZIP built; the embedded launcher
+  profile matches the checkout, including `start.opens: "game"`. The packaging
+  scripts retain the cover icons and tool integrity checks.
+- [x] Windows diagnostic build, US `SLUS_206.42`: four CPU frames and two
+  120-frame Vulkan runs, each ending at 592,370,108 cycles. The second run
+  loaded the translated EE cache. Virtual pad checks: classic 104, racing
+  triggers 114, wheel 22. These short runs do not establish race behaviour.
+- [ ] Restore the enhanced F10 menu, all five aspect ratios, HUD positioning
+  and movie framing. The current launcher only offers 4:3 and 16:9 overrides;
+  the runner maps the other explicit ratios to 16:9. Verify audio settings
+  and persistence against the last release.
+- [ ] Test US and PAL discs through a race, steering and pedals, memory card
+  reload, and F5/F8. Check compatibility with existing saves on copies.
+- [ ] Verify packages, icons, tool integrity and installed launches on
+  Windows x64, Linux x64 and macOS arm64. Release approval is pending.
+
 ## Remaining acceptance evidence
 
 15 of 21 items complete as of 2026-12-26. The six remaining checks need

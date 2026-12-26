@@ -2,23 +2,25 @@
 import argparse
 import os
 from pathlib import Path
+from synthetic_disc import am
 import re
 import subprocess
 import sys
 import tempfile
 
-from hud_race import image, require
+from hud_race import aspect_flags, image, require
 
 
 def capture(work, folder, disc, state, aspect, frames):
+    flags = aspect_flags(aspect)
     folder.mkdir()
-    exe = work / "build" / ("ps2run.exe" if sys.platform == "win32" else "ps2run")
-    env = dict(os.environ, PS2_EE_LIVE=str(work / "ee"), PS2_VU_LIVE=str(work / "vu"),
+    exe = work / ("build" + am.BUILD_SUFFIX) / ("ps2run.exe" if sys.platform == "win32" else "ps2run")
+    env = dict(os.environ, PS2_EE_LIVE=str(work / ("live" + am.BUILD_SUFFIX) / "ee"), PS2_VU_LIVE=str(work / ("live" + am.BUILD_SUFFIX) / "vu"),
                PS2_SCALE="1", PS2_TRACE_DISPLAY="1", PS2_2D_LOG="draw",
                PS2_ENHANCED_SETTINGS=str(folder / "graphics.ini"), AM_PROFILE_PATH="")
     cmd = [exe, work / work.name.split("-")[0], "--disc", disc, "--load-state", state,
            "--game-dir", folder, "--quick-dir", folder, "--memcard", folder / "test.ps2",
-           "--aspect", aspect, "--frames-dir", folder, "--frame-every", "0",
+           *flags, "--frames-dir", folder, "--frame-every", "0",
            "--frames", str(frames[-1]+1)]
     for frame in frames:
         cmd += ["--frame-at", str(frame)]

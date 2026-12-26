@@ -4,6 +4,7 @@ from collections import Counter
 from dataclasses import dataclass
 import os
 from pathlib import Path
+from synthetic_disc import am
 import re
 import subprocess
 import sys
@@ -36,16 +37,25 @@ def require(ok, message):
         raise ValueError(message)
 
 
+def aspect_flags(aspect):
+    if aspect == "4:3":
+        return []
+    if aspect == "16:9":
+        return ["--widescreen"]
+    raise ValueError(f"{aspect} capture requires the enhanced renderer. Use --existing to verify prior captures.")
+
+
 def capture(work, disc, folder, aspect, edges, replay, scale=1):
+    flags = aspect_flags(aspect)
     folder.mkdir()
     settings = folder / "graphics.ini"
     settings.write_text(f"hud_edge_anchored = {int(edges)}\nhud_margin = 16\n")
     env = dict(os.environ, PS2_ENHANCED_SETTINGS=str(settings), PS2_2D_LOG="draw",
-               PS2_SCALE=str(scale), PS2_TRACK=f"{replay.camera:x},4", PS2_EE_LIVE=str(work / "ee"),
-               PS2_VU_LIVE=str(work / "vu"), AM_METRIC="1", AM_PROFILE_PATH="")
-    exe = work / "build" / ("ps2run.exe" if sys.platform == "win32" else "ps2run")
+               PS2_SCALE=str(scale), PS2_TRACK=f"{replay.camera:x},4", PS2_EE_LIVE=str(work / ("live" + am.BUILD_SUFFIX) / "ee"),
+               PS2_VU_LIVE=str(work / ("live" + am.BUILD_SUFFIX) / "vu"), AM_METRIC="1", AM_PROFILE_PATH="")
+    exe = work / ("build" + am.BUILD_SUFFIX) / ("ps2run.exe" if sys.platform == "win32" else "ps2run")
     cmd = [exe, work / work.name.split("-")[0], "--disc", disc, "--game-dir", folder,
-           "--quick-dir", folder, "--memcard", folder / "test.ps2", "--aspect", aspect,
+           "--quick-dir", folder, "--memcard", folder / "test.ps2", *flags,
            "--frames-dir", folder, "--frame-every", "0", "--load-state", work / "qa/rolling.state",
            "--press", f"{replay.start+1}:cross:50", "--frames", str(replay.frames[-1]+1)]
     for frame in replay.frames:
@@ -153,7 +163,7 @@ def scale_matrix(base, work, disc, replay):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("work", type=Path, help="private build directory for the chosen disc")
+    parser.add_argument("work", type=Path, help="ps2nr build directory for the chosen disc")
     parser.add_argument("--disc", type=Path, help="disc for a fresh capture")
     parser.add_argument("--existing", type=Path, help="verify an existing capture directory")
     parser.add_argument("--scales", action="store_true", help="check the five fixed aspects across scales 1 to 4")

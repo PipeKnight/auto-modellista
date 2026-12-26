@@ -23,7 +23,9 @@ import subprocess
 import sys
 import tempfile
 
-root = Path(__file__).resolve().parents[1]
+from synthetic_disc import am
+
+root = am.ps2nr_sdk.prepare(am.LOCAL / "sdk")
 cxx = sys.argv[1] if len(sys.argv) > 1 else shutil.which('clang++')
 if not cxx:
     sys.exit('no clang++ on the PATH')

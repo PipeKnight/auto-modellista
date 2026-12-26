@@ -97,7 +97,7 @@ def main():
     def launch(folder, initial, stop_frame, flags, **extra):
         env = {k: v for k, v in os.environ.items() if not k.startswith(("SDL_", "PS2_", "AM_")) or
                k in ("PS2_VU_CXX", "PS2_EE_CXX", "PS2_GPU_BACKEND", "SDL_AUDIODRIVER")}
-        env.update(PS2_EE_LIVE=str(work / "ee"), PS2_VU_LIVE=str(work / "vu"), PS2_SCALE="1",
+        env.update(PS2_EE_LIVE=str(work / ("live" + am.BUILD_SUFFIX) / "ee"), PS2_VU_LIVE=str(work / ("live" + am.BUILD_SUFFIX) / "vu"), PS2_SCALE="1",
                    PS2_GS="gpu", PS2_NO_LOG_COPY="1", PS2_DUMP_AUDIO=str(folder / "chip.wav"),
                    PS2_ENHANCED_SETTINGS=str(folder / "graphics.ini"), **extra)
         cmd = [args.runner.resolve(), work / serial, "--disc", iso, "--load-state", initial,
@@ -113,7 +113,7 @@ def main():
 
     if args.device:
         def window(folder, **extra):
-            return launch(folder, state, start + 180, ["--windowed", "--aspect", "16:9"],
+            return launch(folder, state, start + 180, ["--window", "--widescreen"],
                           PS2_PAD_PROFILE="racing-triggers", **extra)
         return device_pair(root, start, window)
 

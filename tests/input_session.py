@@ -22,7 +22,7 @@ def check(text, profile, scripted=False):
     need("port 1 poll: pad is in analog" in text, "No guest analog poll")
     rows = [(int(mask, 16), int(x), int(lt), int(rt)) for mask, x, lt, rt in re.findall(
         r"^\[pad\] frame \d+ port 1 buttons ([0-9A-F]{4}) [^,]+, left stick (\d+) \d+, "
-        r"right stick \d+ \d+, lt (\d+) rt (\d+)$", text, re.M)]
+        r"right stick \d+ \d+, l[2t] (\d+) r[2t] (\d+)$", text, re.M)]
     need(rows, "No port 1 input changes")
     need(min(row[1] for row in rows) <= 16 and max(row[1] for row in rows) >= 239,
          "Turn fully left and right")

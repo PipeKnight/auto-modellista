@@ -25,12 +25,16 @@ def main():
     out = args.out.resolve()
     out.mkdir(parents=True, exist_ok=True)
     compiler = Path(os.environ["SystemRoot"]) / "Microsoft.NET/Framework64/v4.0.30319/csc.exe"
-    files = subprocess.check_output(["git", "ls-files", "-z", "--", "CMakeLists.txt", "LICENSE",
-        "Start.ps1", "am.py", "ally", "cmake", "host", "recomp", "runtime", "scripts/disc.py", "scripts/warmup.py",
-        "scripts/fetch_*.sh", "scripts/portable.ps1", "tests/*.cpp"], cwd=ROOT).decode().split("\0")
+    files = subprocess.check_output(["git", "ls-files", "-z", "--", "LICENSE",
+        "Start.ps1", "am.py", "scripts/disc.py", "scripts/warmup.py",
+        "scripts/fetch_*.sh", "scripts/portable.ps1"], cwd=ROOT).decode().split("\0")
     with tempfile.TemporaryDirectory(dir=out) as stage:
         folder = Path(stage)
+        import sys
+        subprocess.run([sys.executable, ROOT / "scripts/ps2nr_sdk.py", folder / "ps2nr-sdk.zip"], check=True)
         with zipfile.ZipFile(folder / "support.zip", "w", zipfile.ZIP_DEFLATED) as archive:
+            archive.write(folder / "ps2nr-sdk.zip", "ps2nr-sdk.zip")
+            archive.write(ROOT / "scripts/ps2nr_sdk.py", "scripts/ps2nr_sdk.py")
             for name in filter(None, files):
                 if Path(name).suffix.lower() not in ("", ".py", ".sh", ".ps1", ".cpp", ".hpp", ".h",
                                                       ".inc", ".wgsl", ".cmake", ".txt", ".in", ".md"):

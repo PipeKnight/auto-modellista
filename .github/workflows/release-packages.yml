@@ -40,6 +40,16 @@ jobs:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
         with:
           persist-credentials: false
+      - name: Check out ps2nr game SDK
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          repository: PipeKnight/ps2nr
+          ref: e5728d994ca47bf59c842d82a982723facb08b56
+          persist-credentials: false
+          path: .ps2nr
+      - name: Locate ps2nr SDK
+        shell: bash
+        run: echo "PIPEKNIGHT_PS2_SOURCE=${{ github.workspace }}/.ps2nr" >> "$GITHUB_ENV"
       - name: Windows portable, installation, upgrade and Easy Setup
         if: runner.os == 'Windows'
         run: |
@@ -103,20 +113,7 @@ jobs:
           curl -fsSL --retry 3 https://recomplauncher.com/schema/recomplauncher.json -o schema.json
           python3 -m pip install jsonschema==4.25.1
           python3 -c 'import json, jsonschema; jsonschema.validate(json.load(open("recomplauncher.json")),json.load(open("schema.json")))'
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
-        if: github.event.repository.private
-        with:
-          node-version: '24'
-          package-manager-cache: false
-      - name: Sign a detached private provenance bundle
-        if: github.event.repository.private
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          npm ci --prefix .github/private-attest --ignore-scripts --no-audit --no-fund
-          node .github/private-attest/sign.mjs
       - name: Attest the seven tested assets
-        if: ${{ !github.event.repository.private }}
         id: public-attestation
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6
         with:

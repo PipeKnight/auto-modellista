@@ -92,8 +92,9 @@ def main():
     exe = args.runner.resolve(strict=True)
     serial, elf = am.identify(iso)
     require(am.layout(serial, elf) == "us" and (work / serial).read_bytes() == elf, "US disc mismatch")
+    live = work / ("live" + am.BUILD_SUFFIX)
     if "setup" in args.cache:
-        setup = (args.setup or work).resolve(strict=True)
+        setup = (args.setup or live).resolve(strict=True)
         record = setup / "easy-setup.json"
         manifest = json.loads(record.read_text())
         identity = manifest["identity"]
@@ -120,7 +121,7 @@ def main():
                 int(rows[-1].split()[1]) >= end, "Missing replay checkpoints")
         inputs = base / "route.inputs"
         inputs.write_bytes(("\n".join(prefix) + f"\ne {end}\n").encode())
-        flags = ["--replay", inputs, "--aspect", "4:3", "--rtc", str(am.warmup.REPLAY_EPOCH)]
+        flags = ["--replay", inputs, "--rtc", str(am.warmup.REPLAY_EPOCH)]
     else:
         require(args.frames == 610 and args.modes == ["sdl"], "Use --modes sdl for the historic trigger test")
         (base / "input.txt").write_text("0 plug 0\n4460 axis 0 righttrigger 4096 410\n4870 axis 0 lefttrigger 32767 140\n")
@@ -140,7 +141,7 @@ def main():
                     continue
                 if kind == "vu" and cache == "cold":
                     continue
-                for file in (work / kind).iterdir():
+                for file in (live / kind).iterdir():
                     if file.is_file() and file.suffix in (".dll", ".so", ".dylib", ".mark"):
                         shutil.copy2(file, path / kind / file.name)
             env = {k: v for k, v in os.environ.items() if not k.startswith(("SDL_", "PS2_", "AM_")) or
@@ -164,9 +165,9 @@ def main():
             if not args.inputs:
                 env.update(PS2_PAD_PROFILE="racing-triggers", PS2_PAD_SCRIPT=str(base / "input.txt"),
                            PS2_PAD_LOG="1", PS2_TRACK="53428c,4")
-                flags = ["--aspect", "16:9", "--frames-dir", path, "--frame-every", "0",
+                flags = ["--widescreen", "--frames-dir", path, "--frame-every", "0",
                          "--frame-at", "4860", "--frame-at", "5000", "--rtc", "1797967322"]
-            cmd = [exe, work / serial, "--disc", iso, "--windowed", "--no-record", "--frames", str(end),
+            cmd = [exe, work / serial, "--disc", iso, "--window", "--no-record", "--frames", str(end),
                    "--load-state", work / "qa/race.state", "--game-dir", path, "--quick-dir", path,
                    "--memcard", path / "test.ps2", *flags]
             started = time.monotonic()

@@ -38,10 +38,7 @@
       "choices": [
         {"label": "Game setting", "args": []},
         {"label": "4:3", "args": ["--aspect", "4:3"]},
-        {"label": "16:9", "args": ["--aspect", "16:9"]},
-        {"label": "16:10", "args": ["--aspect", "16:10"]},
-        {"label": "21:9", "args": ["--aspect", "21:9"]},
-        {"label": "32:9", "args": ["--aspect", "32:9"]}
+        {"label": "16:9", "args": ["--aspect", "16:9"]}
       ]
     },
     {

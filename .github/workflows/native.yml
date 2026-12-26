@@ -18,6 +18,16 @@ jobs:
       AM_JOBS: "3"
     steps:
       - uses: actions/checkout@v6
+      - name: Check out ps2nr game SDK
+        uses: actions/checkout@v6
+        with:
+          repository: PipeKnight/ps2nr
+          ref: e5728d994ca47bf59c842d82a982723facb08b56
+          persist-credentials: false
+          path: .ps2nr
+      - name: Locate ps2nr SDK
+        shell: bash
+        run: echo "PIPEKNIGHT_PS2_SOURCE=${{ github.workspace }}/.ps2nr" >> "$GITHUB_ENV"
       - if: runner.os == 'Linux'
         run: |
           sudo apt-get update
@@ -42,9 +52,9 @@ jobs:
         shell: bash
         run: |
           case "$RUNNER_OS" in
-            Windows) python=local/portable/python/python.exe; tool=local/windows/tools/eerecomp.exe ;;
-            macOS) python=python3; tool=local/darwin/tools/eerecomp ;;
-            Linux) python=python3; tool=local/linux/tools/eerecomp ;;
+            Windows) python=local/portable/python/python.exe; tool=local/windows/tools-e5728d994ca4/eerecomp.exe ;;
+            macOS) python=python3; tool=local/darwin/tools-e5728d994ca4/eerecomp ;;
+            Linux) python=python3; tool=local/linux/tools-e5728d994ca4/eerecomp ;;
           esac
           "$python" -B tests/disc_py_input.py
           "$python" -B tests/disc_selection.py --tool "$tool"
