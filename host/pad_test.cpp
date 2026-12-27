@@ -14,6 +14,7 @@
 #include "window.hpp"
 #include "keymap.hpp"
 #include "wheel.hpp"
+#include "start_hint.hpp"
 #include "enhanced_settings.hpp"
 
 #include <SDL.h>
@@ -453,6 +454,22 @@ constexpr Expect kButtons[] = {
 
 }
 
+// the note at the start that says how to leave the game
+void test_start_hint() {
+    const auto shown = [](int pictures, bool wanted, int menu_at, int other_until) {
+        start_hint::Hint hint;
+        int times = 0, first = 0;
+        for (int i = 1; i <= pictures; ++i)
+            if (hint.due(wanted, i == menu_at, i < other_until) && ++times == 1) first = i;
+        return std::pair<int, int>{times, first};
+    };
+    const int n = start_hint::kPictures;
+    check(shown(1000, true, 0, 0) == std::pair<int, int>{1, n}, "the start hint comes once, after the first second of pictures");
+    check(shown(1000, true, 0, 700) == std::pair<int, int>{1, 700}, "it waits for another note to go");
+    check(shown(1000, true, 10, 0).first == 0, "not after the player has opened the menu");
+    check(shown(1000, false, 0, 0).first == 0, "PS2_START_HINT=0 leaves it out");
+}
+
 int main(int argc, char **argv) {
     std::setvbuf(stdout, nullptr, _IONBF, 0);
     SDL_SetMainReady();
@@ -721,6 +738,7 @@ int main(int argc, char **argv) {
     remap_controls(racing);
     unplug(0);
     pump();
+    test_start_hint();
     std::printf("pad test: %d checks, %d failed\n", g_checks, g_failed);
     SDL_Quit();
     return g_failed ? 1 : 0;

@@ -92,6 +92,7 @@ def main():
         return
     if am.HOST != "windows":
         parser.error("--dx12 requires Windows")
+    env["PS2_GPU_SOFTWARE_ADAPTER"] = "1"  # these phases also run where Windows only offers its Basic Render Driver
     if args.compiler:
         env["PS2_DX12_COMPILER"] = args.compiler
     for phase in ("probe", "startup"):

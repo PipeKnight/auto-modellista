@@ -63,6 +63,7 @@
 #include "wheel_force.hpp"
 #include "ps2/pace.hpp"
 #include "ps2/video.hpp"
+#include "start_hint.hpp"
 #include "stretch.hpp"
 #ifdef PS2_GPU
 #include "../runtime/src/gs/gpu/gpu.hpp"
@@ -1635,6 +1636,40 @@ void show_notice() {
     if (!g_note_text.empty() && static_cast<Sint32>(SDL_GetTicks() - g_note_until) >= 0) {
         g_note_text.clear();
         if (!g_menu.is_open()) menu_paint(false);
+    }
+#ifdef PS2_GPU
+    // No usable graphics card: say so for 12 s in all. Another note may stand in between; then this one comes back.
+    // Its last moment counts too, although the note is already cleared above: otherwise some time is always left and it never goes.
+    static Uint32 card_shown = 0, card_seen = 0;
+    static bool card_up = false;
+    if (card_shown < 12000 && ps2::gs::gpu::g_no_card.load() && g_window) {
+#if defined(_WIN32)
+        static const std::string card_note = "No graphics card with Direct3D 12 or Vulkan could be used.\nThe processor draws the picture. That is usually too slow to play.";
+#elif defined(__APPLE__)
+        static const std::string card_note = "No graphics card with Metal could be used.\nThe processor draws the picture. That is usually too slow to play.";
+#else
+        static const std::string card_note = "No graphics card with Vulkan could be used.\nThe processor draws the picture. That is usually too slow to play.";
+#endif
+        const Uint32 now = SDL_GetTicks();
+        if (card_up) card_shown += now - card_seen;
+        card_seen = now;
+        card_up = g_note_text == card_note;
+        if (g_note_text.empty() && card_shown < 12000 && !g_menu.is_open()) {
+            if (!card_shown) std::fprintf(stderr, "[window] the player is told that no graphics card could be used\n");
+            g_note_text = card_note;
+            g_note_until = now + 12000 - card_shown;
+            card_up = true;
+            menu_paint(false);
+        }
+    }
+#endif
+    static start_hint::Hint hint;
+    static const bool hint_wanted = ps2::os::env("PS2_START_HINT") != "0";
+    if (g_window && hint.due(hint_wanted, g_menu.is_open(), !g_note_text.empty())) {
+        std::fprintf(stderr, "[window] the player is told: %s\n", start_hint::kText);
+        g_note_text = start_hint::kText;
+        g_note_until = SDL_GetTicks() + start_hint::kMilliseconds;
+        menu_paint(false);
     }
 }
 

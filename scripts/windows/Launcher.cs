@@ -168,7 +168,7 @@ internal sealed class Launcher : Form
         var header = new Panel { Dock = DockStyle.Top, Height = 85, BackColor = Color.FromArgb(21, 33, 54) };
         Controls.Add(header);
         TextAt(header, Title, 22, 8, 460, 45, 23, Color.White);
-        TextAt(header, "PS2   /   WINDOWS  x64                                      ALPHA   " + Release.Version,
+        TextAt(header, "PS2   /   WINDOWS  x64                                    VERSION   " + Release.Version,
                26, 54, 574, 26, 10, Color.LightSteelBlue);
         actions.SetBounds(0, 85, 636, 362);
         Controls.Add(actions);
