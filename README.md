@@ -4,11 +4,11 @@ One source tree for Windows x64, Linux x64 and Apple Silicon macOS. Bring an
 Auto Modellista PS2 ISO. The launcher translates the EE executable on your
 machine and uses the selected ISO for assets. No game files are included.
 
-## Desktop packages (alpha)
+## Desktop packages
 
-[Download Alpha 0.1.4 for Windows, Linux or Apple Silicon](https://github.com/PipeKnight/auto-modellista/releases/tag/v0.1.4).
+[Download version 1.0.0 for Windows, Linux or Apple Silicon](https://github.com/PipeKnight/auto-modellista/releases/tag/v1.0.0). See [what is new](docs/RELEASE-1.0.0.md).
 
-Windows now checks the installed build tools before use. If direct launch detects damage, run setup again to restore the affected tools from verified archives. On Linux the optional Podman builder checks the image ID before using it for compilation.
+On Windows the program checks the installed build tools before use. If it finds damage, run setup again to restore them from verified archives. On Linux the optional Podman builder checks the image ID before using it for compilation.
 
 Use your own US (`SLUS-20642`) or European (`SLES-51191`) PS2 ISO.
 Keep the ISO available during play. The first preparation needs network
@@ -143,6 +143,11 @@ surface; it cannot recover a failed GPU or resume an interrupted session.
 - F10 → General → Audio headroom reduces loud peaks before clipping.
   Start at 3 dB if loud sounds distort. The default is 0 dB. The setting
   takes effect immediately and is saved as `mix_headroom_db` in `keys.ini`.
+- "F1: menu and quit" appears for five seconds at each start.
+- Without Direct3D 12, Vulkan or Metal the processor draws the picture and
+  a note says so for 12 seconds. This is usually too slow to play. The
+  program no longer uses a graphics card that only exists in software, such
+  as the Microsoft Basic Render Driver.
 - F1 quick menu, F3 performance, F5/F8 quick save/load, F10 graphics, F11
   fullscreen. F2 cycles picture styles. On a controller hold Select and press
   L3 to open graphics; use the shoulder buttons for tabs and the D-pad to
@@ -243,7 +248,7 @@ selected image. Rerun **Prepare / repair** after changing discs or tools.
 Building the runner alone does not establish gameplay, audio, HUD or save
 compatibility. Track open work in the [acceptance checklist](ACCEPTANCE.md).
 See [validation notes](VALIDATION.md) for the actual disc
-checks. This is a development checkout, not a packaged release.
+checks.
 
 ## Origins
 
