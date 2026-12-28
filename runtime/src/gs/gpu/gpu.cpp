@@ -4011,11 +4011,21 @@ static std::string find_dxc() {
     return {};
 }
 
+// Is a graphics card that a program only plays welcome? No: Microsoft's stand-in (the Basic Render Driver, all that Windows offers where the
+// chip has no Direct3D 12) crashed while it built our draw programs, and the software renderer needs no such detour. For tests:
+// PS2_GPU_SOFTWARE_ADAPTER=1, or PS2_GPU_FALLBACK, which asks for one.
+static bool software_adapters() {
+#ifdef __EMSCRIPTEN__
+    return true;
+#else
+    return os::env("PS2_GPU_SOFTWARE_ADAPTER") == "1" || std::getenv("PS2_GPU_FALLBACK") != nullptr;
+#endif
+}
+
 static const char *g_dx12_compiler = nullptr;  // "DXC" or "FXC" once Direct3D 12 is open
 
 // One try at starting a graphics API: an instance, an adapter and a device. On failure everything made is released again and false comes
-// back, so the next API can be tried. A software adapter (Direct3D's WARP) is only taken when software_ok: a real graphics chip on
-// another API is better.
+// back, so the next API can be tried. A software adapter (Direct3D's WARP, lavapipe) is only taken when software_ok: see software_adapters().
 static bool open_backend([[maybe_unused]] std::uint32_t backends, const char *name, bool software_ok, [[maybe_unused]] const std::string &dxc_dll) {
 #ifdef __EMSCRIPTEN__
     g_instance = wgpuCreateInstance(nullptr);
@@ -4085,7 +4095,7 @@ static bool open_backend([[maybe_unused]] std::uint32_t backends, const char *na
         const char *api = info.backendType == WGPUBackendType_Vulkan ? "Vulkan" : info.backendType == WGPUBackendType_D3D12 ? "Direct3D 12" : info.backendType == WGPUBackendType_Metal ? "Metal" : "other";
         const bool software = info.adapterType == WGPUAdapterType_CPU;
         if (software && !software_ok)
-            std::fprintf(stderr, "[gpu] %s has only a software adapter (%.*s): looking for a real graphics chip on another API first\n", name, static_cast<int>(info.device.length), info.device.data);
+            std::fprintf(stderr, "[gpu] %s has only a software adapter (%.*s): not used (PS2_GPU_SOFTWARE_ADAPTER=1 allows it)\n", name, static_cast<int>(info.device.length), info.device.data);
         else
             std::fprintf(stderr, "[gpu] %.*s (%.*s) on %s\n", static_cast<int>(info.device.length), info.device.data, static_cast<int>(info.description.length), info.description.data, api);
         wgpuAdapterInfoFreeMembers(info);
@@ -4163,7 +4173,8 @@ bool init(Mode m) {
 #endif
     }
 #endif
-    // First round: real graphics chips only; second round (when there is more than one API to try): software adapters too.
+    // First round: real graphics chips only; second round, only where software adapters are welcome: those too.
+    const bool software_ok = software_adapters();
     const Try *chosen = nullptr;
     const std::string dxc = find_dxc();
 #ifdef _WIN32
@@ -4186,7 +4197,7 @@ bool init(Mode m) {
         ~Startup() { clear(); }
     } startup;
 #endif
-    for (int round = 0; round < 2 && !chosen; ++round) {
+    for (int round = 0; round < (software_ok ? 2 : 1) && !chosen; ++round) {
         for (const Try &t : order) {
 #ifdef __EMSCRIPTEN__
             const bool dx12 = false;  // the browser picks the graphics API; the web build has no WGPUInstanceBackend flags
@@ -4198,10 +4209,10 @@ bool init(Mode m) {
             if (dx12) ps2::crash::test_here("dx12-probe");
 #endif
             // DXC where Direct3D 12 may run; if that cannot start with it, the same API is tried again with FXC before the next API.
-            bool opened = dx12 && !dxc.empty() && open_backend(t.backends, t.name, round == 1 || order.size() == 1, dxc);
+            bool opened = dx12 && !dxc.empty() && open_backend(t.backends, t.name, software_ok && (round == 1 || order.size() == 1), dxc);
             if (!opened) {
                 if (dx12 && !dxc.empty()) std::fprintf(stderr, "[gpu] Direct3D 12 could not start with DXC: trying FXC\n");
-                opened = open_backend(t.backends, t.name, round == 1 || order.size() == 1, std::string());
+                opened = open_backend(t.backends, t.name, software_ok && (round == 1 || order.size() == 1), std::string());
             }
             if (opened) {
                 chosen = &t;

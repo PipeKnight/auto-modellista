@@ -3,6 +3,7 @@
 #include "../gs.hpp"
 #include "image.hpp"
 
+#include <atomic>
 #include <cstdint>
 #include <vector>
 
@@ -27,6 +28,7 @@ struct SurfaceTarget {
 
 extern Mode g_current_mode;  // set by init(); read through mode() on every shape, so it is not a call
 inline Mode mode() { return g_current_mode; }
+inline std::atomic<bool> g_no_card{false};  // a card was wanted and none could be used: the software renderer draws, and the window says so
 bool init(Mode m);
 // Drawing thread only, at a frame boundary. Failure leaves the previous
 // resolution and all its GPU resources active.

@@ -1979,9 +1979,33 @@ windowed 1× 16:9 and racing triggers. F5/F8, logs and separate saves
 passed, ending at 310 / 1,525,678,116. The Linux 0.95.0-beta.2 test
 used a synthetic disc and checked virtual triggers through disconnect.
 
+## Version 1.0.0
+
+**A computer without a usable graphics card.** The change comes from my Enthusia and Wangan Midnight ports. The runner
+passes over a graphics card that only exists in software (Microsoft Basic Render Driver, lavapipe), draws with the
+processor and says so over the picture for 12 seconds. A player of another of my ports had such a computer, and the runner
+crashed inside that driver. `PS2_GPU_SOFTWARE_ADAPTER=1` allows such a driver for tests;
+`tests/window_startup.py --dx12` sets it.
+
+**The hint "F1: menu and quit"** (`host/start_hint.hpp`) comes from my WRC: Rally Evolved port. It stands over the picture
+for five seconds, once per start, and waits while another note is up. `PS2_START_HINT=0` leaves it out. `ps2padtest`
+checks when it appears.
+
+**Checks of 1.0.0, 27 December 2026, Linux x64.** The packages are built from a commit that differs from the release in
+texts only.
+
+| Check | Result |
+| --- | --- |
+| Package tests (`tests/package_entry.py`) of the AppImage and of `AppRun` | passed |
+| 1.0.0 set up over the published 0.1.4, US and Europe | setup finished after 794 s and 741 s; cards, `keys.ini` and quick saves unchanged by checksum |
+| F8 on a quick save made with 0.1.4, NVIDIA Vulkan | loads (US frame 373, Europe frame 371) |
+| Pictures of the first 50 seconds, NVIDIA Vulkan | the hint is visible for five seconds and covers no text on the memory card question (US) and the language menu (Europe) |
+| The same without a usable card (US) | the note appears over the picture, the hint follows it |
+| A file that is no disc image | refused with a reason |
+| Every choice of every setting in `recomplauncher.json`, 150 frames each, processor drawing, both discs | all starts finished |
+
 ## Open checks
 
 Test HUD on other courses and live mirror reflections, physical controller behavior
 and long-run performance. A compiled synthetic runner is a build check,
-not evidence of a particular disc working. The desktop alpha is a private
-draft. RecompLauncher distribution and Developer Hub acceptance are pending.
+not evidence of a particular disc working.

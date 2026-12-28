@@ -564,7 +564,14 @@ void Menu::draw(int window_width, int window_height, const Values &values, Pictu
 
 void Menu::draw_note(int window_width, int window_height, const std::string &text, Picture &out) {
     const int pad = 5;
-    const int units_w = 2 * pad + static_cast<int>(text.size()) * 6, units_h = 2 * pad + 8;
+    std::vector<std::string> lines(1);  // a line break starts a new line
+    for (const char ch : text) {
+        if (ch == '\n') lines.emplace_back();
+        else lines.back() += ch;
+    }
+    std::size_t longest = 0;
+    for (const auto &line : lines) longest = std::max(longest, line.size());
+    const int units_w = 2 * pad + static_cast<int>(longest) * 6, units_h = 2 * pad + 8 + 11 * static_cast<int>(lines.size() - 1);
     const int s = std::clamp(std::min(window_height / 240, window_width * 9 / 10 / units_w), 1, 6);
     out.width = units_w * s;
     out.height = units_h * s;
@@ -577,7 +584,7 @@ void Menu::draw_note(int window_width, int window_height, const std::string &tex
     c.fill(0, out.height - frame, out.width, frame, kFrame);
     c.fill(0, 0, frame, out.height, kFrame);
     c.fill(out.width - frame, 0, frame, out.height, kFrame);
-    c.text(pad * s, pad * s, s, text, kTitle);
+    for (std::size_t i = 0; i < lines.size(); ++i) c.text(pad * s, (pad + 11 * static_cast<int>(i)) * s, s, lines[i], kTitle);
 }
 
 void Menu::draw_performance(int window_width, int window_height, const Values &v, Picture &out) {
