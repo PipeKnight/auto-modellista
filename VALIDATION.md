@@ -2006,6 +2006,22 @@ texts only.
 
 ## After 1.0.0
 
+**Starts that stay at a few pictures a second** (`runtime/src/gs/gpu/slow_uploads.hpp`, from my Battle Gear 3 port; not in a release yet).
+Seen in my Battle Gear 3 and Tourist Trophy ports on Linux with an NVIDIA card that other programs use as well: the card's memory that the processor writes to
+directly can become very slow for one whole run. The program now times its uploads and changes over to ordinary memory when they lose
+too much time. It acts on Linux with Vulkan only. Compared from power-on into the American race, a picture every 100 frames:
+
+| Compared | Result |
+|---|---|
+| The published 1.0.0 and the fix, 1x | 50 of 50 pictures the same |
+| The published 1.0.0 and the fix, 2x | 22 of 22 the same; 1.0.0 did not get further in the time allowed |
+| Slow uploads imitated (`PS2_TEST_SLOW_UPLOADS=200`), 1x and 2x | changes over; 50 of 50 the same as without |
+| Slow textures imitated (`PS2_TEST_SLOW_TEXTURES=1`), 1x and 2x | 50 of 50 the same; at 1x they stay just below the limit, at 2x it changes over |
+
+1.0.0 crawled at 6 to 10 pictures a second in two runs that evening. Half an hour later two copies of it and two with the fix ran side by
+side at the same normal speed. That fits the fault, but I did not catch its cause in those two runs. `ps2uploadtest` checks the rule for
+the change without the game. All 50 tests pass.
+
 **Full screen on X11 without a window manager** (`host/full_screen.hpp`, from my Enthusia port; not in a release yet). On a bare X server
 SDL reports the size of the display while the window keeps its own: on a 1600x1200 screen the published 1.0.0 stayed at 960x720 and most
 of the picture was cut off. With the change the window is 1600x1200 and the picture is whole. Under openbox both fill the screen.
