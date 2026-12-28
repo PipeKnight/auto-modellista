@@ -32,7 +32,8 @@ US_LAYOUT = "62d6380687050d425b0e3d5e58a2c54ec23909ef9ed8be816428edc7d1036c80"
 PAL_LAYOUT = "73a89cdd8d555a7fd3a22d3dd86d79783439cd8356b71e87481c3a30a72c1525"
 CHECKS = ["ps2padtest", "ps2savetest", "ps2viftest", "ps2spu2core0test",
           "ps2displaylinestest", "ps2discinputtest", "ps2decodecachetest",
-          "ps2spustoppedtest", "ps2spu2summarytest", "ps2vuregtest", "ps2vuroundtest"]
+          "ps2spustoppedtest", "ps2spu2summarytest", "ps2vuregtest", "ps2vuroundtest",
+          "ps2aspecttest", "ps2enhancedsettingstest", "ps2enhancedmenutest"]
 BUILD_SUFFIX = "-" + ps2nr_sdk.REV[:12]
 
 
@@ -549,6 +550,10 @@ def main():
             if HOST == "windows":
                 test_env["PATH"] = str(gpu.parent / "sdl2/bin") + os.pathsep + test_env["PATH"]
             for target in CHECKS:
+                if target == "ps2aspecttest":
+                    for case in ("classification", "shadow", "hud", "scissor", "transitions", "switching"):
+                        subprocess.run([build / (target + EXE), case], cwd=build, check=True, env=test_env)
+                    continue
                 for profile in (("classic", "racing-triggers", "wheel") if target == "ps2padtest" else ("classic",)):
                     subprocess.run([build / (target + EXE)], cwd=build, check=True,
                                    env=dict(test_env, PS2_PAD_PROFILE=profile))
@@ -602,10 +607,10 @@ def main():
     flags = []
     if not args.headless:
         flags.append("--fullscreen" if args.fullscreen else "--window")
-    if args.aspect and args.aspect not in ("auto", "4:3"):
-        if args.aspect != "16:9":
-            print("This backend currently uses 16:9 for wider displays.", file=sys.stderr)
+    if args.aspect == "16:9":
         flags.append("--widescreen")
+    elif args.aspect:
+        flags.extend(["--aspect", args.aspect])
     if MAC_APP and os.environ.get("AM_FINDER_READY"):
         # Tell the Finder launcher preparation finished before the game starts.
         (LOCAL / Path(os.environ["AM_FINDER_READY"]).name).touch(exist_ok=False)

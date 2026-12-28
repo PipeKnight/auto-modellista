@@ -38,11 +38,11 @@ def require(ok, message):
 
 
 def aspect_flags(aspect):
-    if aspect == "4:3":
-        return []
     if aspect == "16:9":
         return ["--widescreen"]
-    raise ValueError(f"{aspect} capture requires the enhanced renderer. Use --existing to verify prior captures.")
+    if aspect in ("4:3", "16:10", "21:9", "32:9"):
+        return ["--aspect", aspect]
+    raise ValueError(f"Unknown fixed aspect {aspect}")
 
 
 def capture(work, disc, folder, aspect, edges, replay, scale=1):

@@ -68,11 +68,11 @@ else
     grep -F '[window] closed' "$metal"
     echo "PASS synthetic Metal launch ($devices devices)"
     build=$(dirname "${runner[0]}")
-    cmake --build "$build" --target am-display-readback am-scale-switch
+    cmake --build "$build" --parallel "${AM_JOBS:-3}" --target am-display-readback am-scale-switch
     for scale in 1 3 4; do
         PS2_GS=gpu PS2_SCALE=$scale PS2_GPU_SUBMIT_THREAD=1 "$build/am-display-readback"
     done
-    for fault in '' boot:allocation boot:shader live:allocation live:shader; do
+    for fault in '' boot:allocation boot:bindings boot:shader live:allocation live:bindings live:shader; do
         PS2_GS=gpu PS2_SCALE=2 PS2_AUTO_SCALE=1 PS2_GPU_SUBMIT_THREAD=1 \
             PS2_TEST_SCALE_FAIL="$fault" "$build/am-scale-switch"
     done

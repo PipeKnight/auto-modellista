@@ -67,6 +67,33 @@ def main():
     if "fullscreen = on" not in ini.read_text():
         raise ValueError("A command-line override changed the saved preference")
     print("PASS saved fullscreen on/off, F11 toggles and overrides", flush=True)
+    # Private SDL event script. The menu holds guest frames while its own clock runs.
+    graphics = root / "enhanced.ini"
+    graphics.write_text("picture_look = 2  ; player preference\naspect = 4:3\n"
+                        "image_filter = original\nsharpening = 0.35\nfuture_option = custom\n")
+    legacy = root / "old-keys.ini"
+    legacy.write_text("look = sharp_edges\ncross = W\n")
+    events = ["F10", "Right", "E", "Right", "Down", "Down", "Right",
+              "Down", "Right", "Down", "Down", "Right", "F3", "F10"]
+    script.write_text("0 plug 0\n" + "".join(f"{2 + 6*i} key 0 {key} 1\n" for i, key in enumerate(events)))
+    private = dict(PS2_ENHANCED_SETTINGS=str(graphics), PS2_KEYS=str(legacy), PS2_PAD_SCRIPT=str(script))
+    text = launch("enhanced", "--window", **private)
+    saved = graphics.read_text()
+    for token in ("aspect = 16:9", "picture_look = 3  ; player preference", "image_filter = cas",
+                  "sharpening = 0.400000", "crt_profile = 1", "performance_overlay = on", "future_option = custom"):
+        if token not in saved:
+            raise ValueError(f"Missing enhanced preference {token}: {root}")
+    if "quick menu opens (key F10)" not in text or "quick menu closes" not in text or "cross = W" not in legacy.read_text():
+        raise ValueError(f"Enhanced menu damaged shared bindings or failed to close: {root}")
+    # With session overrides, repeat the same menu edits. Only the unlocked values change.
+    launch("enhanced-overrides", "--window", "--aspect", "21:9", "--image-filter", "original",
+           "--sharpening", "85", **private)
+    saved = graphics.read_text()
+    for token in ("aspect = 16:9", "image_filter = cas", "sharpening = 0.400000",
+                  "picture_look = 4  ; player preference", "performance_overlay = off", "crt_profile = 2"):
+        if token not in saved:
+            raise ValueError(f"Enhanced override or relaunch failed for {token}: {root}")
+    print("PASS F10, F3, CRT and CAS preferences, legacy bindings and session overrides", flush=True)
     keys = root / "keys.ini"
     keys.write_text("# preserve this line\ncross = W\n")
     # Open Change keys and assign X to Cross. The script clock keeps

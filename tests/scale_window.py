@@ -78,7 +78,7 @@ def main():
         require(text.count("[video] automatic resolution 1x") == 1 and saved.read_text() == "scale = 4\n",
                 "Expected one transient 2x -> 1x change")
         return
-    for reason in ("allocation", "shader"):
+    for reason in ("allocation", "bindings", "shader"):
         text = run("boot-" + reason, 1, **automatic, PS2_TEST_SCALE_FAIL="boot:" + reason)
         require("2x unavailable at startup, retrying at 1x" in text and saved.read_text() == "scale = 4\n",
                 "Startup fallback changed settings")

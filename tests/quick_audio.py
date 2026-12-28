@@ -55,8 +55,8 @@ def device_pair(root, start, run):
 def recovery(root, quick, load, run, original):
     """Damage disposable copies only. A late error must undo partial deserialization."""
     data = quick.read_bytes()
-    require(data[-8:] == b"end\0\0\0\0\0" and int.from_bytes(data[8:12], "little") == 11,
-            "Expected a v11 state for the SIF reply queue check")
+    require(data[-8:] == b"end\0\0\0\0\0" and int.from_bytes(data[8:12], "little") == 14,
+            "Expected a v14 state for the SIF reply queue check")
     # Keep the end marker and make the last queue claim more replies than
     # fit. A small count keeps this test safe even on the previous reader.
     cases = (("empty", b"", "newest quick save cannot be used"),

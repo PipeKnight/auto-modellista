@@ -5,16 +5,19 @@
 Keep a local checkout of `PipeKnight/ps2nr` beside this repository or set
 `PIPEKNIGHT_PS2_SOURCE` to its path. Git and Python 3.10+ are required to export the SDK.
 Run `python scripts/ps2nr_sdk.py local/backend.zip` to create and check the archive for this game.
-The helper pins `6753caa7e348e86d3a47f1337602522bc476d17e` and verifies SHA-256. The SDK includes the game profile;
+The helper pins `0c5b62434f392b3b6e33bea18f05b04f3060d184` and verifies SHA-256. The SDK includes the game profile;
 skip the historical patch series. Original PS2 runtime by exoteric33 and contributors,
 adapted for this game by PipeKnight. Earlier release and gameplay notes refer to their
 respective builds.
 
 
-The ps2nr runner uses the F1 quick menu. F11 saves the fullscreen preference.
-The current display choices are 4:3 and 16:9. Wider presets fall back to 16:9.
-The enhanced graphics menu, ultrawide HUD positioning and movie framing
-described for earlier releases still need porting and gameplay checks.
+Use F1 to select the aspect ratio, HUD position, edge margin and VSync.
+F11 saves the fullscreen preference. `--aspect` overrides the saved ratio
+for one launch. Choices are `auto`, `4:3`, `16:9`, `16:10`, `21:9` and
+experimental `32:9`. The US and PAL profiles adjust the camera, HUD and
+movie framing. F10 opens the Enhanced menu. Switch sections with Q/E or
+L1/R1. CRT and CAS filters require WebGPU presentation. F3 toggles the
+performance overlay. Visual checks in a race are pending.
 
 One source tree for Windows x64, Linux x64 and Apple Silicon macOS. Bring an
 Auto Modellista PS2 ISO. The launcher translates the EE executable on your
@@ -170,20 +173,20 @@ surface; it cannot recover a failed GPU or resume an interrupted session.
   L3 to open graphics; use the shoulder buttons for tabs and the D-pad to
   move and edit. F11 persists across launches. Use `--fullscreen` or
   `--windowed` (`-Fullscreen` or `-Windowed` in PowerShell) for a one-session
-  override. Use the F1 widescreen setting for 4:3 or 16:9. A saved choice
-  in `keys.ini` takes priority over the launcher preset.
+  override. F1 and F10 save the aspect ratio in `graphics.ini`. An explicit
+  launcher choice takes priority for that session.
 - F5 saves the current race or menu in `player/states/`. F8 resumes it
   without rolling back newer memory-card saves. The `.state.ps2` file is
   a snapshot of the card at F5. Keep using the game's own save option for
-  career progress. This build writes version 13 states. Compatibility
-  with earlier release states has not been verified.
+  career progress. This build writes version 14 states, which include
+  the reverb filter history. Keep a backup before trying an older save.
   If F8 reports an unusable quick save, close the game and move the newest
   `.state` and its matching sidecar files out of `player/states/`. F8 will
   then try the next most recent save.
 - `--scale auto` (Windows EXE `--render-scale auto`, PowerShell `-Scale auto`)
   starts at 2× and drops to 1× once if two consecutive one-second windows
-  run more than 3% over the frame budget. Opening F1 or a stall over
-  100 ms restarts the measurement. The automatic change lasts for this run.
+  run more than 3% over the frame budget. Repeated long frames can trigger
+  an earlier drop. The automatic change lasts for this run.
   Choose 1–4× in F1 to take control. The final selection applies on resume
   and is saved if successful. First use can pause while shaders compile.
 - `--low-spec` (`-LowSpec`) starts at 1× with fewer workers. An explicit
