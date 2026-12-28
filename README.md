@@ -286,6 +286,8 @@ calibration (patch `9cb8f04`) adapted from PipeKnight's Sega Rally 2006 backend.
 The same backend supplied USB feedback, queue recovery, readback ordering,
 sound pacing, mixer headroom, frame timer and log shutdown fixes. Their
 regressions include fixtures from PipeKnight's shared PS2 QA suite.
+The SPU2 timing tests adapt the [Tourist Trophy field checks](https://github.com/PipeKnight/tourist-trophy/blob/6a4bb0a6bff0e9a361a848073d7fadb2035ab854/tools/field_audio.py)
+by PipeKnight, Samir Nuri and exoteric33 (MIT) for Suzuka, uncapped playback and F5/F8.
 See [MIT license](LICENSE) and [IPU notice](runtime/src/ipu/NOTICE).
 Third-party libraries retain their own licenses. Unofficial project, unaffiliated
 with Capcom or Sony.

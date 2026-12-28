@@ -10,6 +10,7 @@ import subprocess
 import tempfile
 import wave
 
+from field_audio import check_clock
 from synthetic_disc import am
 from hud_race import image, require, visible
 
@@ -109,12 +110,12 @@ def main():
         with wave.open(str(sound), "rb") as f:
             require((f.getframerate(), f.getnchannels(), f.getsampwidth()) == (48000, 2, 2), "Wrong SPU format")
             pcm = array("h", f.readframes(f.getnframes()))
-        require(len(pcm) == 2*(end-start)*800, "Sound duration differs from NTSC timeline")
+        check_clock(len(pcm)//2, end-start)
         if name == "race":
             # Check both channels independently during play. The game can mute
             # its soundtrack while switching to the results or replay.
             for tick in range(0, save-start-600, 60):
-                second = pcm[tick*1600:(tick+60)*1600]
+                second = pcm[2*round(tick*4004/5):2*round((tick+60)*4004/5)]
                 require(any(second[::2]) and any(second[1::2]), f"Silent channel near {start+tick}")
         print(name, stop[1], "cycles,", len(pcm)//2, "stereo frames,", min(pcm), max(pcm), flush=True)
         return stop[1], pcm
