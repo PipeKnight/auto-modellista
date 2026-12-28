@@ -27,7 +27,7 @@ def main():
     checksum = hashlib.sha256(am.identify(disc)[1]).hexdigest()
     work = local / f"{am.PAL}-{checksum[:16]}"
     mode = "container" if args.container else "native"
-    build = work / ("build-container" if args.container else "build")
+    build = work / (("build-container" if args.container else "build") + am.BUILD_SUFFIX)
     for expected in ("EE drained, VU drained", "Verified warm cache"):
         log = subprocess.check_output(["python3", "-B", root / "am.py", "prepare", "--" + mode, disc],
                                       text=True, cwd=folder)

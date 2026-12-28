@@ -5,7 +5,7 @@
 Keep a local checkout of `PipeKnight/ps2nr` beside this repository or set
 `PIPEKNIGHT_PS2_SOURCE` to its path. Git and Python 3.10+ are required to export the SDK.
 Run `python scripts/ps2nr_sdk.py local/backend.zip` to create and check the archive for this game.
-The helper pins `c13aea2b8914f1a1d09dd58277cf757f6af4b7c1` and verifies SHA-256. The SDK includes the game profile;
+The helper pins `e5b28c5b4f483acd5d4d249d74f465509be62108` and verifies SHA-256. The SDK includes the game profile;
 skip the historical patch series. Original PS2 runtime by exoteric33 and contributors,
 adapted for this game by PipeKnight. Earlier release and gameplay notes refer to their
 respective builds.
@@ -169,7 +169,8 @@ surface; it cannot recover a failed GPU or resume an interrupted session.
   program no longer uses a graphics card that only exists in software, such
   as the Microsoft Basic Render Driver.
 - F1 quick menu, F3 performance, F5/F8 quick save/load, F10 graphics, F11
-  fullscreen. F2 cycles picture styles. On a controller hold Select and press
+  fullscreen. Ctrl+F10 opens RetroAchievements and Shift+F10 signs out.
+  F2 cycles picture styles. On a controller hold Select and press
   L3 to open graphics; use the shoulder buttons for tabs and the D-pad to
   move and edit. F11 persists across launches. Use `--fullscreen` or
   `--windowed` (`-Fullscreen` or `-Windowed` in PowerShell) for a one-session
