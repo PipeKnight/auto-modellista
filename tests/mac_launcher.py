@@ -56,7 +56,12 @@ def main():
     try:
         subprocess.run([launcher, "--play", game_id, "--handoff"], env=env, cwd=folder,
                        check=True, timeout=180)
-        log = max((data / "logs").glob("ps2run_*.log"), key=lambda f: f.stat().st_mtime_ns)
+        # The manifest is inside the revision-specific live cache. The
+        # launcher keeps one log per disc and saves under the same disc ID.
+        work = manifest.parents[1]
+        log = data / "logs" / (work.name + ".log")
+        session, = (work / "player/logs").glob("ps2run_*.log")
+        assert log.read_bytes() == session.read_bytes()
         text = log.read_text(errors="replace")
         for marker in (" on Metal", "presenting through WebGPU", "--widescreen", "PS2_SCALE=1",
                        "PS2_PAD_PROFILE=racing-triggers", "Saved (F5)", "Loaded (F8)",
@@ -64,7 +69,7 @@ def main():
                        "[window] closed"):
             assert marker in text, (marker, text[-1800:])
         assert before == manifest.read_bytes() == receipt.read_bytes()
-        assert (data / "saves" / manifest.parent.name / "keys.ini").is_file()
+        assert (data / "saves" / work.name / "keys.ini").is_file()
         assert list(data.rglob("*.state")) and not list((data / "saves").rglob("*.state"))
     finally:
         trail = library / "launcher-trail.log"
