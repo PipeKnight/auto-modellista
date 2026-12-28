@@ -2004,6 +2004,13 @@ texts only.
 | A file that is no disc image | refused with a reason |
 | Every choice of every setting in `recomplauncher.json`, 150 frames each, processor drawing, both discs | all starts finished |
 
+## After 1.0.0
+
+**Full screen on X11 without a window manager** (`host/full_screen.hpp`, from my Enthusia port; not in a release yet). On a bare X server
+SDL reports the size of the display while the window keeps its own: on a 1600x1200 screen the published 1.0.0 stayed at 960x720 and most
+of the picture was cut off. With the change the window is 1600x1200 and the picture is whole. Under openbox both fill the screen.
+Restoring the saved settings uses the same path. `ps2fullscreentest` checks it without the game. Simulated screens only.
+
 ## Open checks
 
 Test HUD on other courses and live mirror reflections, physical controller behavior

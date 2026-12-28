@@ -52,6 +52,7 @@
 #include <thread>
 #include <vector>
 
+#include "full_screen.hpp"
 #include "keymap.hpp"
 #include "quickmenu.hpp"
 #include "enhanced_settings.hpp"
@@ -997,8 +998,9 @@ void cycle_look(int step = 1) {
 // --- the quick menu ---
 
 void toggle_fullscreen() {
-    const bool full = SDL_GetWindowFlags(g_window) & SDL_WINDOW_FULLSCREEN;
-    if (SDL_SetWindowFullscreen(g_window, full ? 0 : SDL_WINDOW_FULLSCREEN_DESKTOP) != 0) {
+    const bool full = fullscreen::is_on(g_window);
+    fullscreen::set(g_window, !full);
+    if (fullscreen::is_on(g_window) == full) {
         std::fprintf(stderr, "[window] cannot change fullscreen mode: %s\n", SDL_GetError());
         return;
     }
@@ -1035,7 +1037,7 @@ void menu_paint(bool show_again = true) {
     v.sharp_now = g_sharp_now;
     v.sharp_next = g_sharp_next;
     v.sharp_locked = g_sharp_locked;
-    v.fullscreen = SDL_GetWindowFlags(g_window) & SDL_WINDOW_FULLSCREEN;
+    v.fullscreen = fullscreen::is_on(g_window);
     v.aspect = ps2::aspect_name(ps2::g_options.aspect);
     if (ps2::g_options.aspect == ps2::AspectMode::Ratio32x9) v.aspect = "32:9 experimental";
     v.aspect_locked = ps2::g_options.aspect_forced;
@@ -1442,8 +1444,7 @@ void menu_command(quickmenu::Command c, int step) {
         if (!g_sharpening_locked) g_sharpening = s.sharpening;
         apply_image();
         apply_crt();
-        const bool full = (SDL_GetWindowFlags(g_window) & SDL_WINDOW_FULLSCREEN) != 0;
-        if (full != s.fullscreen) SDL_SetWindowFullscreen(g_window, s.fullscreen ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0);
+        fullscreen::set(g_window, s.fullscreen);
         set_notice("Enhanced settings restored; 2D filter and VSync apply after restart");
         break;
     }
@@ -2455,7 +2456,8 @@ bool open_window(bool fullscreen) {
     if (!g_vsync_locked) ps2::os::set_env("PS2_PRESENT_MODE", enhanced::settings().vsync ? "fifo" : "immediate");
     g_performance_overlay = enhanced::settings().performance_overlay;
     ps2::set_hud_layout(enhanced::settings().hud_edge_anchored, enhanced::settings().hud_margin);
-    Uint32 flags = SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI | (fullscreen ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0u);
+    const bool guard = fullscreen && ::fullscreen::needs_guard();  // X11 without a window manager: see full_screen.hpp
+    Uint32 flags = SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI | (fullscreen && !guard ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0u);
     // Exercise a native swap chain without stealing keyboard focus during QA.
     const bool hidden = !fullscreen && ps2::os::env("PS2_TEST_HIDDEN_WINDOW") == "1";
     if (hidden) flags |= SDL_WINDOW_HIDDEN;
@@ -2476,11 +2478,12 @@ bool open_window(bool fullscreen) {
         std::fprintf(stderr, "SDL: %s\n", SDL_GetError());
         return false;
     }
+    if (guard) ::fullscreen::set(g_window, true);
     if (!hidden) {
         SDL_ShowWindow(g_window);
         SDL_RaiseWindow(g_window);
     }
-    std::fprintf(stderr, "[window] started %s\n", SDL_GetWindowFlags(g_window) & SDL_WINDOW_FULLSCREEN ? "fullscreen" : "windowed");
+    std::fprintf(stderr, "[window] started %s\n", ::fullscreen::is_on(g_window) ? "fullscreen" : "windowed");
 #ifdef _WIN32
     SDL_SysWMinfo wm_info;
     SDL_VERSION(&wm_info.version);
