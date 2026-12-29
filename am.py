@@ -38,7 +38,8 @@ PAL_LAYOUT = "73a89cdd8d555a7fd3a22d3dd86d79783439cd8356b71e87481c3a30a72c1525"
 CHECKS = ["ps2padtest", "ps2savetest", "ps2viftest", "ps2spu2core0test",
           "ps2displaylinestest", "ps2discinputtest", "ps2decodecachetest",
           "ps2spustoppedtest", "ps2spu2summarytest", "ps2vuregtest", "ps2vuroundtest",
-          "ps2aspecttest", "ps2enhancedsettingstest", "ps2enhancedmenutest", "ps2uploadtest"]
+          "ps2aspecttest", "ps2enhancedsettingstest", "ps2enhancedmenutest", "ps2uploadtest",
+          "ps2frameclocktest", "ps2startsdltest"]
 BUILD_SUFFIX = "-" + ps2nr_sdk.REV[:12]
 
 
