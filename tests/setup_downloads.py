@@ -139,6 +139,9 @@ class Steps(unittest.TestCase):
             text = self.lines("1", lambda: am.fetch([sys.executable, "-c", code, temp], None, Path(temp), 0.11, "Downloading"))
         self.assertEqual(text.split("\n")[:2], ["progress 0.110 Downloading", "progress 0.110 Downloading, 3 MB"])
 
+    def test_last_line(self):
+        self.assertEqual(self.lines("1", lambda: am.warmup.progress(1, "ready")), "progress 1.0 ready\n")
+
     def test_first_race(self):
         log = [b"[ee-live +0.3s f60] no code\n", b"[track] frame 2500 0 0\n", b"[track] frame 2501 0 0\n",
                b"[vu-live +9.0s] 24 new vector programs compiled in 2 s\n", b"[track] frame 5000 0 0\n",

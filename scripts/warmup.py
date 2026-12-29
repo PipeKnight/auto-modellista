@@ -52,7 +52,8 @@ def reporting():
 
 def progress(part, text):
     if reporting():
-        print(f"progress {part:.3f} {text}", flush=True)
+        part_text = "1.0" if part == 1 else f"{part:.3f}"  # tests/package_entry.py waits for the last one
+        print(f"progress {part_text} {text}", flush=True)
 
 
 def forward_progress(lines, stream, end):
