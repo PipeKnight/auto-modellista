@@ -172,7 +172,9 @@ def layout(serial, elf):
 
 
 def run(*cmd, **kwargs):
-    subprocess.run([str(x) for x in cmd], cwd=ROOT, check=True, **kwargs)
+    # A launcher without a console can leave an unusable number as our standard input. Windows then refuses every
+    # start that redirects its output (WinError 50 or 6), so nothing here may inherit it.
+    subprocess.run([str(x) for x in cmd], cwd=ROOT, check=True, stdin=subprocess.DEVNULL, **kwargs)
 
 
 def available_memory():
@@ -206,7 +208,7 @@ def run_steps(cmd, first, last, text):
         return run(*cmd)
     cmd = [str(x) for x in cmd]
     shown = None
-    with subprocess.Popen(cmd, cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT) as proc:
+    with subprocess.Popen(cmd, cwd=ROOT, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT) as proc:
         for raw in proc.stdout:
             line = raw.decode("utf-8", "replace").rstrip()
             sys.stdout.buffer.write(raw)  # may hold a path the console cannot spell
@@ -227,7 +229,7 @@ def fetch(cmd, env, folder, at, text):
     cmd = [str(x) for x in cmd]
     warmup.progress(at, text)
     shown = 0
-    with subprocess.Popen(cmd, cwd=ROOT, env=env) as proc:
+    with subprocess.Popen(cmd, cwd=ROOT, env=env, stdin=subprocess.DEVNULL) as proc:
         while True:
             try:
                 code = proc.wait(timeout=1)
@@ -452,7 +454,7 @@ def container_build(iso, testing, work):
         image = iid.read_text(encoding="ascii").strip().removeprefix("sha256:")
     if not re.fullmatch("[0-9a-f]{64}", image):
         raise ValueError("Podman did not return a valid builder image ID")
-    actual = subprocess.check_output(["podman", "image", "inspect", "--format", "{{.Id}}", image], text=True)
+    actual = subprocess.check_output(["podman", "image", "inspect", "--format", "{{.Id}}", image], stdin=subprocess.DEVNULL, text=True)
     if actual.strip().removeprefix("sha256:") != image:
         raise ValueError("The installed Podman builder image does not match the build result")
     run("podman", "run", "--rm", "--pull=never", "--userns=keep-id", "--security-opt", "label=disable",
