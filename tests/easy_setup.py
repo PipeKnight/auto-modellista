@@ -73,7 +73,7 @@ def main():
         print("PASS early stop rejected after failed compiler", flush=True)
 
     # Interrupt the real run on its first output, before it can finish.
-    def interrupt(lines, stream):
+    def interrupt(lines, stream, end):
         stream.write(next(lines))
         raise KeyboardInterrupt
 

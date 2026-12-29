@@ -22,7 +22,7 @@ jobs:
         uses: actions/checkout@v6
         with:
           repository: PipeKnight/ps2nr
-          ref: e5b28c5b4f483acd5d4d249d74f465509be62108
+          ref: 4814ac0986bfa44f2387a50639f03c59c9d61b11
           persist-credentials: false
           path: .ps2nr
       - name: Locate ps2nr SDK
@@ -45,6 +45,7 @@ jobs:
         run: |
           command -v podman || sudo apt-get install -y podman
           python3 -B tests/linux_entry.py --container
+          python3 -B tests/setup_downloads.py
       - name: Portable toolchain and synthetic runner tests
         if: runner.os == 'Windows'
         run: ./Start.ps1 -Check
@@ -52,9 +53,9 @@ jobs:
         shell: bash
         run: |
           case "$RUNNER_OS" in
-            Windows) python=local/portable/python/python.exe; tool=local/windows/tools-e5b28c5b4f48/eerecomp.exe ;;
-            macOS) python=python3; tool=local/darwin/tools-e5b28c5b4f48/eerecomp ;;
-            Linux) python=python3; tool=local/linux/tools-e5b28c5b4f48/eerecomp ;;
+            Windows) python=local/portable/python/python.exe; tool=local/windows/tools-4814ac0986bf/eerecomp.exe ;;
+            macOS) python=python3; tool=local/darwin/tools-4814ac0986bf/eerecomp ;;
+            Linux) python=python3; tool=local/linux/tools-4814ac0986bf/eerecomp ;;
           esac
           "$python" -B tests/disc_py_input.py
           "$python" -B tests/disc_selection.py --tool "$tool"

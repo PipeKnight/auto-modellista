@@ -13,7 +13,7 @@ on:
         description: Three-part desktop version
         type: string
         required: true
-        default: '1.0.0'
+        default: '1.0.1'
 
 permissions:
   contents: read
@@ -44,7 +44,7 @@ jobs:
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
         with:
           repository: PipeKnight/ps2nr
-          ref: e5b28c5b4f483acd5d4d249d74f465509be62108
+          ref: 4814ac0986bfa44f2387a50639f03c59c9d61b11
           persist-credentials: false
           path: .ps2nr
       - name: Locate ps2nr SDK

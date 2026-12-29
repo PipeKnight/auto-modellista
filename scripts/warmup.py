@@ -45,31 +45,49 @@ def reached_race(text, end):
     return sum(30 < speed < 400 for speed in speeds) >= 60
 
 
-def forward_progress(lines, stream):
+def reporting():
+    """True in a setup step whose launcher shows "progress PART TEXT" lines."""
+    return os.getenv("AM_PROGRESS") == "1"
+
+
+def progress(part, text):
+    if reporting():
+        part_text = "1.0" if part == 1 else f"{part:.3f}"  # tests/package_entry.py waits for the last one
+        print(f"progress {part_text} {text}", flush=True)
+
+
+def forward_progress(lines, stream, end):
     # Keep raw output private and forward short milestones to the launcher.
     compiled = 0
+    reached = 0
+    shown = 0.55
     finishing = False
     for line in lines:
         stream.write(line)
+        # Late in the route no new program may be found for minutes. The log names the picture it has reached.
+        frame = re.match(rb"\[(?:track\] frame |ee-live \+[\d.]+s f)(\d+)", line)
+        if frame and not finishing and int(frame[1]) >= reached + 100:
+            reached = int(frame[1])
+            shown = max(shown, 0.55 + 0.40 * min(reached / end, 1))
+            progress(shown, f"Preparing the first race, picture {reached} of {end}")
         batch = re.search(rb"\[vu-live [^]]+\] (\d+) new vector programs compiled", line)
         if batch:
             compiled += int(batch[1])
             print(f"[setup] Compiled {compiled} vector programs...", flush=True)
-            if not finishing and os.getenv("AM_LAUNCHER_DATA"):
-                fraction = 0.55 + 0.35 * min(compiled / 130, 1)
-                print(f"progress {fraction:.3f} Compiled {compiled} vector programs", flush=True)
+            if not finishing:
+                shown = max(shown, 0.55 + 0.35 * min(compiled / 130, 1))
+                progress(shown, f"Compiled {compiled} vector programs")
         elif line.startswith(b"[ee] stopped after ") and b"frame limit reached" in line:
             print("[setup] Finishing background compilation...", flush=True)
             finishing = True
-            if os.getenv("AM_LAUNCHER_DATA"):
-                print("progress 0.95 Finishing background compilation", flush=True)
+            progress(0.96, "Finishing background compilation")
 
 
-def run_warmup(cmd, stage, env, log):
+def run_warmup(cmd, stage, env, log, end):
     with log.open("wb") as stream, subprocess.Popen(
             cmd, cwd=stage, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT) as proc:
         try:
-            forward_progress(proc.stdout, stream)
+            forward_progress(proc.stdout, stream, end)
             return proc.wait()
         except BaseException:
             proc.kill()
@@ -195,7 +213,7 @@ def prepare(work, runner, boot, iso, variant, cxx, compiler_env):
         cmd = [runner, boot, "--disc", iso, "--game-dir", data, "--memcard", data / "scratch.ps2",
                "--quick-dir", data, "--no-record", "--rtc", str(REPLAY_EPOCH), "--frames", str(frames), *flags]
         log = work / "easy-setup.log"
-        code = run_warmup(cmd, stage, env, log)
+        code = run_warmup(cmd, stage, env, log, frames)
         text = log.read_text(errors="replace")
         # VU drain failures set the process status. EE drain timeouts are logged.
         if (code or "[crash]" in text or "timed out draining pending translations" in text or

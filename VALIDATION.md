@@ -2004,6 +2004,50 @@ texts only.
 | A file that is no disc image | refused with a reason |
 | Every choice of every setting in `recomplauncher.json`, 150 frames each, processor drawing, both discs | all starts finished |
 
+## Version 1.0.1
+
+**A setup that is closed while it unpacks.** 1.0.0 and older unpacked the downloaded libraries into their final folder, and later
+starts only asked whether one file of each was there. A setup closed at that moment left half a library, and every later start
+failed while linking, on Windows and on Linux. The scripts now unpack beside the final folder and move the finished one into place.
+They delete the archive last, so an archive that is still there marks a half folder of an older version, which `am.py` replaces.
+The program from the disc is written the same way. The Mac app brings its library along.
+
+| Check | Result |
+| --- | --- |
+| Published 1.0.0 on Linux with the American disc, all processes ended while `libwgpu_native.a` was at 1.2 of 52 MB | the next two starts fail while linking |
+| This version over the same folder, and once more | setup finished, then reused without a new build |
+| `tests/setup_downloads.py`: the scripts ended at up to twelve places each | every next start has complete libraries; with the scripts of 1.0.0 the test fails |
+| `tests/Test-WindowsSetup.ps1` on Windows Server 2025 at GitHub, published 1.0.0, disc without a game | exit code 1 at the next two starts after half a wgpu-native; SDL2 and the Direct3D 12 compiler can stay half copied |
+| This version installed over each of these three | all libraries complete, setup finished |
+| This version closed at eight moments of loading, unpacking and copying | every next start finishes with complete libraries |
+
+The way to end a whole process tree on Windows comes from my Tokyo Xtreme Racer Drift 2 port, as does the repair of the scripts.
+
+**Progress and compile jobs.** With `AM_LAUNCHER_DATA` the setup reports the megabytes of the downloads, the steps of Ninja and the
+pictures of the first race. On Windows these were 114 lines from 0 to 1 without a step back. The build starts one compiler per
+processor thread instead of six, and no more than the free memory allows at 512 MB each. The largest compiler process of a setup took 284 MB.
+
+**Starts that stay at a few pictures a second** (`runtime/src/gs/gpu/slow_uploads.hpp`, from my Battle Gear 3 port).
+Seen in my Battle Gear 3 and Tourist Trophy ports on Linux with an NVIDIA card that other programs use as well: the card's memory that the processor writes to
+directly can become very slow for one whole run. The program now times its uploads and changes over to ordinary memory when they lose
+too much time. It acts on Linux with Vulkan only. Compared from power-on into the American race, a picture every 100 frames:
+
+| Compared | Result |
+|---|---|
+| The published 1.0.0 and the fix, 1x | 50 of 50 pictures the same |
+| The published 1.0.0 and the fix, 2x | 22 of 22 the same; 1.0.0 did not get further in the time allowed |
+| Slow uploads imitated (`PS2_TEST_SLOW_UPLOADS=200`), 1x and 2x | changes over; 50 of 50 the same as without |
+| Slow textures imitated (`PS2_TEST_SLOW_TEXTURES=1`), 1x and 2x | 50 of 50 the same; at 1x they stay just below the limit, at 2x it changes over |
+
+1.0.0 crawled at 6 to 10 pictures a second in two runs that evening. Half an hour later two copies of it and two with the fix ran side by
+side at the same normal speed. That fits the fault, but I did not catch its cause in those two runs. `ps2uploadtest` checks the rule for
+the change without the game. All 50 tests pass.
+
+**Full screen on X11 without a window manager** (`host/full_screen.hpp`, from my Enthusia port). On a bare X server
+SDL reports the size of the display while the window keeps its own: on a 1600x1200 screen the published 1.0.0 stayed at 960x720 and most
+of the picture was cut off. With the change the window is 1600x1200 and the picture is whole. Under openbox both fill the screen.
+Restoring the saved settings uses the same path. `ps2fullscreentest` checks it without the game. Simulated screens only.
+
 ## Open checks
 
 Test HUD on other courses and live mirror reflections, physical controller behavior

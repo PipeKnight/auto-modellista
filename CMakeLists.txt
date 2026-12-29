@@ -383,6 +383,10 @@ if(NOT EMSCRIPTEN)
     add_executable(am-auto-scale EXCLUDE_FROM_ALL tests/auto_scale.cpp)
     target_include_directories(am-auto-scale PRIVATE host)
     add_test(NAME auto-scale COMMAND am-auto-scale)
+    # when uploads have become too slow for the usual way, no game data and no card: ninja ps2uploadtest
+    add_executable(ps2uploadtest EXCLUDE_FROM_ALL tests/slow_uploads.cpp)
+    target_include_directories(ps2uploadtest PRIVATE runtime/src)
+    add_test(NAME slow-uploads COMMAND ps2uploadtest)
     target_include_directories(am-upload-ring PRIVATE runtime/src)
     add_test(NAME upload-ring COMMAND am-upload-ring)
     add_test(NAME queue-memory COMMAND am-queue-memory 3)
@@ -756,6 +760,9 @@ if(PS2_GENERATED)
             # and stderr back: a pipe or file of the parent as it is, else the console of the parent, else NUL.
             set_target_properties(ps2run PROPERTIES WIN32_EXECUTABLE ON)
         endif()
+        # the window's real size in full screen on X11, with and without a window manager, no game needed: ps2fullscreentest
+        add_executable(ps2fullscreentest EXCLUDE_FROM_ALL tests/full_screen.cpp)
+        target_link_libraries(ps2fullscreentest PRIVATE SDL2::SDL2)
         # the game controller path tested with SDL's virtual controllers, no game needed: ninja -C build/native-<game> ps2padtest
         add_executable(ps2padtest EXCLUDE_FROM_ALL host/pad_test.cpp host/window.cpp host/keymap.cpp host/quickmenu.cpp host/enhanced_settings.cpp host/stretch.cpp)
         target_include_directories(ps2padtest PRIVATE runtime/src)

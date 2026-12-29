@@ -43,8 +43,10 @@ the following observations. Keep the hardware logs, states and disc data local.
 | 14 | Force-capable wheel | [Host F7 procedure](README.md#controls-and-settings): no startup force, observable response in a race, stop on F7 and on focus loss. Record gain and direction. |
 | 21 | RecompLauncher Developer Hub | Verify the current release after review. The Hub now shows four features. The previous 5/6 result applies to v0.1.3 on 2026-12-24 only. |
 
-**Release status:** version 1.0.0 is prepared. See the [release text](docs/RELEASE-1.0.0.md)
-and the [checks](VALIDATION.md#version-100).
+**Release status:** [version 1.0.1](https://github.com/PipeKnight/auto-modellista/releases/tag/v1.0.1),
+2026-12-29. See the [release text](docs/RELEASE-1.0.1.md) and the [checks](VALIDATION.md#version-101).
+[Version 1.0.0](https://github.com/PipeKnight/auto-modellista/releases/tag/v1.0.0) shipped on 2026-12-27
+([text](docs/RELEASE-1.0.0.md), [checks](VALIDATION.md#version-100)).
 
 **Published before:** [Alpha v0.1.4](https://github.com/PipeKnight/auto-modellista/releases/tag/v0.1.4)
 shipped on GitHub on 2026-12-24 at `9f26ee3`. [Packaging and verification](https://github.com/PipeKnight/auto-modellista/actions/runs/51550620862)

@@ -26,6 +26,23 @@ function Initialize-VerifiedTools {
     $environmentOK = $ReadOnly -or [ToolIntegrity]::TextMatches($environmentPath, $environmentHash)
     $pending = @($tools | Where-Object { ![ToolIntegrity]::Matches((Join-Path $RootPath $_.Name), $_.Name) })
     if (!$pending.Count -and $environmentOK) { return }
+    # Report the downloads as a whole. Say and ForApp belong to the installer loaded above.
+    $ForApp = $true
+    $installing = @{ Before = [int64]0; Total = [int64]0; Name = '' }
+    foreach ($tool in $pending) { $installing.Total += $tool.Size }
+    function Write-Installing([int64]$done, [string]$what) {
+        $text = "Downloading the build tools, $([Math]::Floor($done / 1MB)) of $([Math]::Floor($installing.Total / 1MB)) MB$what"
+        if ($env:AM_LAUNCHER_DATA) {
+            $part = (0.1 * $done / [Math]::Max($installing.Total, 1)).ToString('0.000', [Globalization.CultureInfo]::InvariantCulture)
+            $text = "progress $part $text"
+        }
+        Write-Host $text
+    }
+    function Say([string]$text) {
+        if ($text -match '^@app download (\d+) \d+$') { Write-Installing ($installing.Before + [int64]$Matches[1]) '' }
+        elseif ($text -eq '  unpacking') { Write-Installing ($installing.Before + $installing.Size) ". Unpacking $($installing.Name)" }
+        elseif ($text -notmatch ' MB \(\d+%\)$') { Write-Host $text }
+    }
     # Direct launch may rebuild the generated environment from the pinned script,
     # but must never download or run damaged tools. Custom toolchains stay read-only.
     if ($ReadOnly -or ($Direct -and $pending.Count)) {
@@ -43,6 +60,8 @@ function Initialize-VerifiedTools {
     try {
         foreach ($tool in $pending) {
             Write-Host "Restoring $($tool.Name) from its verified archive"
+            $installing.Name = $tool.Name
+            $installing.Size = [int64]$tool.Size
             try { Install-Tool $tool }
             catch {
                 if ($_.Exception.Message -notlike 'tar.exe could not unpack *') { throw }
@@ -58,6 +77,7 @@ function Initialize-VerifiedTools {
                 [IO.Directory]::Move($old, $backup)
                 Write-Host "Preserved previous folder at $backup"
             }
+            $installing.Before += $tool.Size
             try { [IO.Directory]::Move($new, $old) }
             catch {
                 if ($backup) { [IO.Directory]::Move($backup, $old) }

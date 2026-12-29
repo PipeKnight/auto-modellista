@@ -5,6 +5,26 @@
 #  2. A file that the player saved by hand into <repo>/downloads/ (under the exact name from the URL) is used instead of
 #     downloading, when its SHA-256 is the expected one.
 
+# Everything is loaded and unpacked in a folder of its own, .<name>-new-<number> beside the real one, and gets its real name only
+# when it is complete. am.py asks for one file in the real folder: a setup that was closed while unpacking left half a library
+# there, and every later start took it for finished.
+fetch_begin() { # <name>: sets $final and $target
+  fd_deps="$here/${AM_DEPS:-third_party}"
+  final="$fd_deps/$1"
+  rm -rf "$fd_deps/.$1-new-"* 2> /dev/null || true   # left by a closed setup
+  target="$fd_deps/.$1-new-$$"
+  mkdir -p "$target"
+}
+fetch_finish() {
+  rm -rf "$final"
+  # A virus scanner can hold new files for a moment.
+  fd_try=1
+  until mv "$target" "$final"; do
+    [ "$fd_try" -lt 10 ] || return 1
+    fd_try=$((fd_try + 1)); sleep 1
+  done
+}
+
 # SHA-256 of a file: sha256sum on Linux, Git Bash and BusyBox, shasum on macOS, Python as the last resort.
 fetch_sha256() {
   if command -v sha256sum > /dev/null; then sha256sum "$1" | cut -d' ' -f1

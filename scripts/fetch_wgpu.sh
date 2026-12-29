@@ -6,7 +6,6 @@ pinned=v29.0.1.1
 version=${1:-$pinned}
 sha256=${2:-}
 here=$(cd "$(dirname "$0")/.." && pwd)
-target="$here/${AM_DEPS:-third_party}/wgpu-native"
 os=$(uname -s | sed "s/Darwin/macos/;s/Linux/linux/;s/MINGW.*/windows/;s/MSYS.*/windows/")
 arch=$(uname -m | sed "s/arm64/aarch64/")
 [ "$os" = windows ] && arch=$arch-gnu
@@ -22,15 +21,16 @@ if [ -z "$sha256" ] && [ "$version" = "$pinned" ]; then
   esac
 fi
 [ -n "$sha256" ] || { echo "wgpu-native: no SHA-256 known for $version: pass it as the second argument" >&2; exit 1; }
-mkdir -p "$target"
 url="https://github.com/gfx-rs/wgpu-native/releases/download/$version/wgpu-$os-$arch-release.zip"
 # curl from Git for Windows and tar.exe read their command line in the ANSI code page and cannot open a folder with letters
 # outside it (Chinese on a Western Windows), so both run inside the folder with a plain file name. MinGit has no unzip.
 # fetch_download retries, and uses a file saved by hand in downloads/ (scripts/fetch_lib.sh, docs/fetch-retry.md).
 . "$here/scripts/fetch_lib.sh"
+fetch_begin wgpu-native
 fetch_download wgpu-native "$target" wgpu.zip "$url" "$sha256" || exit 1
 got=$(fetch_sha256 "$target/wgpu.zip")
 if [ "$got" != "$sha256" ]; then rm -f "$target/wgpu.zip"; echo "wgpu-native: wrong SHA-256 $got (expected $sha256)" >&2; exit 1; fi
 if command -v unzip > /dev/null; then unzip -o -q "$target/wgpu.zip" -d "$target"; else (cd "$target" && tar -xf wgpu.zip); fi
 rm "$target/wgpu.zip"
-echo "wgpu-native $version in $target"
+fetch_finish
+echo "wgpu-native $version in $final"
