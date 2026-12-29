@@ -8,10 +8,9 @@ version=${1:-v1.9.2609}
 file=${2:-dxc_2026_09_29.zip}
 sha256=${3:-ad31b1fc8443175d204f77a611fdb3ef2ec42759bdc2f1167368de24a4a7e7f1}
 here=$(cd "$(dirname "$0")/.." && pwd)
-target="$here/${AM_DEPS:-third_party}/dxc"
-mkdir -p "$target"
 # fetch_download retries, and uses a file saved by hand in downloads/ (scripts/fetch_lib.sh, docs/fetch-retry.md).
 . "$here/scripts/fetch_lib.sh"
+fetch_begin dxc
 fetch_download dxc "$target" dxc.zip "https://github.com/microsoft/DirectXShaderCompiler/releases/download/$version/$file" "$sha256" || exit 1
 got=$(fetch_sha256 "$target/dxc.zip")
 if [ "$got" != "$sha256" ]; then rm -f "$target/dxc.zip"; echo "dxc: wrong SHA-256 $got (expected $sha256)" >&2; exit 1; fi
@@ -26,4 +25,5 @@ for f in dxcompiler.dll dxil.dll; do
 done
 cp "$target/unpacked/"LICEN[CS]E*.txt "$target/"
 rm -rf "$target/unpacked" "$target/dxc.zip"
-echo "DXC $version in $target"
+fetch_finish
+echo "DXC $version in $final"

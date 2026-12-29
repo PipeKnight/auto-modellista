@@ -6,7 +6,7 @@ machine and uses the selected ISO for assets. No game files are included.
 
 ## Desktop packages
 
-[Download version 1.0.0 for Windows, Linux or Apple Silicon](https://github.com/PipeKnight/auto-modellista/releases/tag/v1.0.0). See [what is new](docs/RELEASE-1.0.0.md).
+[Download version 1.0.1 for Windows, Linux or Apple Silicon](https://github.com/PipeKnight/auto-modellista/releases/tag/v1.0.1). See [what is new](docs/RELEASE-1.0.1.md).
 
 On Windows the program checks the installed build tools before use. If it finds damage, run setup again to restore them from verified archives. On Linux the optional Podman builder checks the image ID before using it for compilation.
 
@@ -91,7 +91,8 @@ python3 am.py play "/path/to/Auto Modellista.iso" --aspect 16:9 --scale 2 --full
 ```
 
 `play` also builds as needed. The CLI accepts a ZIP containing one ISO;
-use the extracted ISO directly for faster repeat launches. Limit parallel compilation with `AM_JOBS`.
+use the extracted ISO directly for faster repeat launches. The build runs one
+compiler per processor thread, fewer when memory is short; `AM_JOBS` sets another number.
 `python3 am.py check` or `.\Start.ps1 -Check` builds the complete windowed
 runner with a tiny synthetic program and runs the CPU-only tests, including
 virtual SDL controllers through the PS2 SIO2 protocol. CI uses this mode.

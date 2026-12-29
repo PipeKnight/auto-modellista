@@ -20,6 +20,11 @@ import disc
 import warmup
 
 HOST = platform.system().lower()
+# The largest compiler process of a setup took 284 MB.
+COMPILER_MEMORY = 512 << 20
+DOWNLOADS = {"wgpu": (0.11, "Downloading the graphics library"),
+             "sdl2": (0.12, "Downloading the library for windows, sound and controllers"),
+             "dxc": (0.13, "Downloading the shader compiler for Direct3D 12")}
 LOCAL = ROOT / "local" / HOST
 MAC_APP = HOST == "darwin" and ROOT.parent.name == "Resources" and ROOT.parent.parent.name == "Contents"
 if MAC_APP:
@@ -174,6 +179,78 @@ def run(*cmd, **kwargs):
     subprocess.run([str(x) for x in cmd], cwd=ROOT, check=True, **kwargs)
 
 
+def available_memory():
+    """Bytes a new program can use now, or None where the system does not say."""
+    try:
+        if HOST == "windows":
+            import ctypes
+            status = (ctypes.c_ulonglong * 8)()  # MEMORYSTATUSEX: length and load in the first, free physical memory in the third
+            status[0] = ctypes.sizeof(status)
+            return status[2] if ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(status)) else None
+        if HOST == "linux":
+            text = Path("/proc/meminfo").read_text(encoding="ascii")
+            return int(re.search(r"^MemAvailable:\s*(\d+) kB", text, re.M)[1]) << 10
+        return os.sysconf("SC_PHYS_PAGES") * os.sysconf("SC_PAGE_SIZE") // 2
+    except (OSError, TypeError, ValueError, AttributeError):
+        return None
+
+
+def compile_jobs():
+    """One compiler per processor thread, as far as the free memory allows. AM_JOBS overrides it."""
+    if os.getenv("AM_JOBS"):
+        return os.environ["AM_JOBS"]
+    threads = len(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else os.cpu_count() or 1
+    free = available_memory()
+    return str(max(1, min(threads, free // COMPILER_MEMORY if free else 6)))
+
+
+def run_steps(cmd, first, last, text):
+    """Run Ninja and pass its step numbers on as progress between FIRST and LAST."""
+    if not warmup.reporting():
+        return run(*cmd)
+    cmd = [str(x) for x in cmd]
+    shown = None
+    with subprocess.Popen(cmd, cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT) as proc:
+        for raw in proc.stdout:
+            line = raw.decode("utf-8", "replace").rstrip()
+            sys.stdout.buffer.write(raw)  # may hold a path the console cannot spell
+            sys.stdout.flush()
+            step = re.match(r"\[(\d+)/(\d+)\] ", line)
+            if step and (at := int(step[1]) * 100 // int(step[2])) != shown:
+                shown = at
+                warmup.progress(first + (last - first) * at / 100, f"{text}, step {step[1]} of {step[2]}")
+        code = proc.wait()
+    if code:
+        raise subprocess.CalledProcessError(code, cmd)
+
+
+def fetch(cmd, env, folder, at, text):
+    """Run a download script and say how much has arrived."""
+    if not warmup.reporting():
+        return run(*cmd, env=env)
+    cmd = [str(x) for x in cmd]
+    warmup.progress(at, text)
+    shown = 0
+    with subprocess.Popen(cmd, cwd=ROOT, env=env) as proc:
+        while True:
+            try:
+                code = proc.wait(timeout=1)
+                break
+            except subprocess.TimeoutExpired:
+                pass
+            sizes = []
+            for path in folder.glob(".*-new-*/*.zip"):
+                try:
+                    sizes.append(path.stat().st_size >> 20)
+                except OSError:
+                    pass  # just unpacked and deleted
+            if sizes and max(sizes) != shown:
+                shown = max(sizes)
+                warmup.progress(at, f"{text}, {shown} MB")
+    if code:
+        raise subprocess.CalledProcessError(code, cmd)
+
+
 def run_player(*cmd, env, **streams):
     # A driver access violation kills the whole process. Only retry during
     # automatic D3D12 startup, never after the player has entered the game.
@@ -200,13 +277,19 @@ def dependencies():
     if HOST == "windows":
         files.update(sdl2="sdl2/include/SDL2/SDL.h", dxc="dxc/dxcompiler.dll")
     for lib, marker in files.items():
+        # The scripts delete the archive last. Where it is still there, a setup
+        # of 1.0.0 or older was closed while unpacking; the library may be cut off.
+        archive = deps / Path(marker).parts[0] / f"{lib}.zip"
+        if archive.is_file():
+            print(f"Replacing {archive.parent.name}, which an earlier setup did not finish", flush=True)
+            shutil.rmtree(archive.parent)
         if not (deps / marker).is_file():
             env = dict(os.environ, AM_DEPS=deps.relative_to(ROOT).as_posix())
             # CreateProcess searches System32 before PATH; bare bash can start WSL.
             shell = shutil.which("bash")
             if not shell or (HOST == "windows" and Path(shell).parent.name.lower() == "system32"):
                 raise ValueError("Install Git Bash or use Start.ps1 with the portable tools")
-            run(shell, f"scripts/fetch_{lib}.sh", env=env)
+            fetch([shell, f"scripts/fetch_{lib}.sh"], env, deps, *DOWNLOADS[lib])
     return deps / "wgpu-native"
 
 
@@ -248,8 +331,8 @@ def configure(root, build, cxx, *args):
         "-DPS2_WIN_STATIC=ON", *args)
 
 
-def compile_targets(build, *targets):
-    run("cmake", "--build", build, "--parallel", os.getenv("AM_JOBS", "6"), "--target", *targets)
+def compile_targets(build, *targets, steps=(0.17, 0.50, "Compiling the game")):
+    run_steps(["cmake", "--build", build, "--parallel", compile_jobs(), "--target", *targets], *steps)
 
 
 def profile_hooks(generated):
@@ -378,7 +461,8 @@ def container_build(iso, testing, work):
         raise ValueError("The installed Podman builder image does not match the build result")
     run("podman", "run", "--rm", "--pull=never", "--userns=keep-id", "--security-opt", "label=disable",
         "-v", f"{ROOT}:{ROOT}:ro", "-v", f"{LOCAL}:{LOCAL}:rw", "-v", f"{iso}:/input.iso:ro",
-        "-w", ROOT, "-e", "AM_CONTAINER_BUILD=1", "-e", f"AM_JOBS={os.getenv('AM_JOBS', '4')}",
+        "-w", ROOT, "-e", "AM_CONTAINER_BUILD=1", "-e", f"AM_JOBS={compile_jobs()}",
+        "-e", f"AM_PROGRESS={int(warmup.reporting())}",
         image, "python3", "-B", "am.py", "build", "/input.iso", *(["--test"] if testing else []))
     compiler = scripts / "live-compiler.sh"
     if not os.access(compiler, os.X_OK):
@@ -462,10 +546,11 @@ def main():
                     args.container = mode == "container"
     launcher = os.getenv("AM_LAUNCHER_DATA")
     receipt = None
+    os.environ.setdefault("AM_PROGRESS", "1" if launcher and args.action == "prepare" else "0")
     if launcher and args.action == "prepare":
         receipt = Path(launcher).resolve() / "setup/auto-modellista.json"
         receipt.unlink(missing_ok=True)
-        print("progress 0.02 Checking the PS2 disc", flush=True)
+        warmup.progress(0.10, "Checking the PS2 disc")
     if args.action == "check":
         serial, elf = fixture()
         variant = "pal"
@@ -506,13 +591,15 @@ def main():
     if boot.exists() and boot.read_bytes() != elf:
         raise ValueError("Cached boot code differs; move the affected local folder aside")
     if not boot.exists():
-        boot.write_bytes(elf)
+        # A half-written program would stop every later start at the check above.
+        with tempfile.TemporaryDirectory(dir=work) as tmp:
+            part = Path(tmp) / serial
+            part.write_bytes(elf)
+            part.replace(boot)
     suffix = "-container" if nested or args.container else ""
     build = work / ("build" + suffix)
     testing = args.test or args.action == "check"
     compiler_env = {}
-    if receipt:
-        print("progress 0.10 Building the local runner", flush=True)
     if args.container:
         cxx, compiler_env = container_build(iso, testing, work)
     else:
@@ -532,7 +619,8 @@ def main():
         tools = local / ("tools" + suffix)
         gpu = dependencies()
         configure(root, tools, cxx)
-        compile_targets(tools, "eerecomp")
+        compile_targets(tools, "eerecomp", steps=(0.14, 0.16, "Compiling the translator"))
+        warmup.progress(0.16, "Translating the program of the disc")
         generated = build.parent / ("generated" + suffix)
         if root != ROOT:
             gpu = root / gpu.relative_to(ROOT)
@@ -542,8 +630,7 @@ def main():
         if testing:
             run("ctest", "--test-dir", build, "--output-on-failure", "-E", "blit-shader")
     if args.action == "prepare":
-        if receipt:
-            print("progress 0.50 Checking the disc and race cache", flush=True)
+        warmup.progress(0.50, "Checking the disc and race cache")
         warmup.prepare(work, build / ("ps2run" + EXE), boot, iso, variant, cxx, compiler_env)
         if receipt:
             # Only publish the verified inventory. The per-disc manifest is
@@ -553,7 +640,7 @@ def main():
                 pending = Path(tmp) / receipt.name
                 shutil.copyfile(work / "easy-setup.json", pending)
                 pending.replace(receipt)
-            print("progress 1.0 Auto Modellista is ready", flush=True)
+            warmup.progress(1, "Auto Modellista is ready")
     if args.action != "play":
         return
     quick = work / ("qa" if args.headless else "player")

@@ -1,0 +1,40 @@
+# Loads the build tools several times, so it is started by hand only.
+name: Interrupted Windows setup
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    strategy:
+      fail-fast: false
+      matrix:
+        version: [published, new]
+    name: ${{ matrix.version }}
+    runs-on: windows-2025
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - name: Build this version, fetch the published one, make a disc without a game
+        shell: pwsh
+        run: |
+          python -B scripts/windows/package.py --version 1.0.1 --out local/new
+          if ($LASTEXITCODE) { exit 1 }
+          New-Item -ItemType Directory -Force local/published | Out-Null
+          Invoke-WebRequest 'https://github.com/PipeKnight/auto-modellista/releases/download/v1.0.0/AutoModellista.exe' -OutFile local/published/AutoModellista.exe
+          if ((Get-FileHash local/published/AutoModellista.exe).Hash -ne '49ba73e744a2c4aac8ef61843112286d6dda74353257f247547d36e0a069f236') { throw 'The published EXE does not match its checksum.' }
+          python -B tests/synthetic_disc.py local/disc
+          if ($LASTEXITCODE) { exit 1 }
+      - name: Close the published setup in the middle, start it again, then update
+        if: matrix.version == 'published'
+        shell: powershell
+        run: ./tests/Test-WindowsSetup.ps1 -Exe local/published/AutoModellista.exe -Update local/new/AutoModellista.exe -Disc 'local/disc/test disc.iso' -Work (Join-Path $env:RUNNER_TEMP 'w')
+      - name: Close this version's setup in the middle and start it again
+        if: matrix.version == 'new'
+        shell: powershell
+        run: ./tests/Test-WindowsSetup.ps1 -Launcher -Exe local/new/AutoModellista.exe -Disc 'local/disc/test disc.iso' -Work (Join-Path $env:RUNNER_TEMP 'w')
