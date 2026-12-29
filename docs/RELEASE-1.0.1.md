@@ -7,7 +7,7 @@ Auto Modellista (Capcom, 2002) for PlayStation 2, compiled on your computer from
 ### New since 1.0.0
 
 - **A setup that was closed too early no longer blocks the game.** If you closed the setup, or the computer went off, while a downloaded library was being unpacked, every later start failed, on Windows and on Linux. The setup now notices a half unpacked library and fetches it again. Your disc, saves and settings stay.
-- **"[WinError 50] The request is not supported" on Windows.** Started from RecompLauncher, the setup or the game could stop with this message (or with WinError 6). A player reported it for two of my other ports, and this one had the same fault.
+- **"[WinError 50] The request is not supported" on Windows.** The setup or the game could stop with this message (or with WinError 6) when the program that starts it leaves an unusable input behind. A player reported it for two of my other ports. This one had the same weak spot.
 - **The game starts without a usable sound driver.** Without one it closed at once. Now it runs without sound.
 - **You can see that the setup is working.** In RecompLauncher the bar stood at 10 percent for a long time. It now counts the megabytes of the downloads, the steps of the compilation and the pictures of the first race.
 - **Setup on small computers:** it started six compilers at once on every computer. Now it is one for each processor thread, and fewer when memory is short.
@@ -43,25 +43,28 @@ F5 makes a quick save and F8 loads it. F10 opens the picture menu with resolutio
 
 ### What I tested
 
-**With this version**, by programs that press the buttons:
+**With the finished files of this version**, by programs that press the buttons, on Linux with one NVIDIA card unless I say otherwise:
 
-- **The interrupted setup:** I closed the setup of the published 1.0.0 while it unpacked the graphics library. On Linux with the American disc and on a Windows machine at GitHub with a disc without a game, the next two starts failed. With this version over it, the setup finished on both. I also closed this version at eight moments on Windows, and every next start finished.
-- **Slow starts:** The first pictures of the game are the same with and without the change, at 1x and at 2x, and also when I slow the transfers down on purpose. The game then notices it and changes over. Only on Linux with one NVIDIA card.
+- **The interrupted setup:** I closed the setup of the published 1.0.0 while it unpacked the graphics library, and the next start failed. With this version over it, the setup finished. The same on a Windows machine at GitHub with a disc without a game; that was a build shortly before the last two fixes.
+- **Update over 1.0.0** with the American and the European disc: memory card, keys, quick saves and settings were unchanged afterwards.
+- **A race over three laps in Suzuka** with the American disc, up to the results and the replay, at the same time as 1.0.0: every picture I took and the whole sound are the same, and so is the speed. It starts from a quick save of an earlier version.
+- **Save and load:** a quick save on the results screen, loaded after a restart. Garage Life on a new memory card: a car bought, saved, and still there after a restart.
+- **Settings:** one start with every choice of every setting that RecompLauncher offers, with both discs.
+- **No usable sound driver:** both discs start and show their first screens. I could not see at full speed how the game runs without sound, because my test screen is too slow for that.
+- **The Windows program** under Wine: it accepts both discs, refuses wrong files and begins the setup. The start with an unusable input was tried on real Windows, in parts and without RecompLauncher.
+
+**Shortly before, with the same change:**
+
+- **Slow starts:** the first pictures of the game are the same with and without the change, at 1x and at 2x, and also when I slow the transfers down on purpose. The game then notices it and changes over.
 - **Full screen without a window manager:** seen on a simulated screen.
 
-**With 1.0.0:**
-
-- **Update:** installed over 0.1.4 on Linux, with the American and the European disc. Memory cards, keys and quick saves were unchanged afterwards, and quick saves made with 0.1.4 load.
-- **Settings:** on Linux I started the game once with every choice of every setting that RecompLauncher offers, with both discs.
-- **A computer without a graphics card:** simulated on Linux. The game starts, and the note goes away after some seconds.
-- **The new hint:** seen with both discs on an NVIDIA card. It covers no text of the first screens.
-- **Racing, with earlier versions of this port:** a race over three laps in Suzuka with results and replay, and Garage Life saved and loaded with the American disc. A race start, 50 and 60 Hz and 480p with the European disc.
+**With earlier versions:** a computer without a graphics card (simulated), and a race start, 50 and 60 Hz and 480p with the European disc.
 
 The packages for all three systems are built and started on GitHub's machines without a disc.
 
 ### Known limits
 
-- Not tested with a disc: a Mac. Not tested by hand: real controllers and wheels, and the force of a wheel's motor.
+- Not tested with a disc: a real Windows PC with this version, and a Mac. Not tested by hand: real controllers and wheels, and the force of a wheel's motor.
 - **A real Steam Deck and AMD cards are untested.** If it does not work for you there, please send me the newest log.
 - A course or mode I have not prepared can stutter on first use while something new is compiled.
 - If the game stops on Windows with `Parent device is lost`, start it once with [this setting](https://github.com/PipeKnight/auto-modellista/blob/v1.0.1/README.md#run-from-source), which shows the picture in another way.
