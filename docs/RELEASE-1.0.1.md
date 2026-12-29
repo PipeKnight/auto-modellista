@@ -7,7 +7,7 @@ Auto Modellista (Capcom, 2002) for PlayStation 2, compiled on your computer from
 ### New since 1.0.0
 
 - **A setup that was closed too early no longer blocks the game.** If you closed the setup, or the computer went off, while a downloaded library was being unpacked, every later start failed, on Windows and on Linux. The setup now notices a half unpacked library and fetches it again. Your disc, saves and settings stay.
-- **"[WinError 50] The request is not supported" on Windows.** The setup or the game could stop with this message (or with WinError 6) when the program that starts it leaves an unusable input behind. A player reported it for two of my other ports. I found the same weak spot here before anybody ran into it.
+- **"[WinError 50] The request is not supported" on Windows.** The setup or the game could stop with this message (or with WinError 6) when the program that starts it leaves an unusable input behind. A player reported it for two of my other ports. This one had the same weak spot.
 - **The game starts without a usable sound driver.** Without one it closed at once. Now it runs without sound.
 - **You can see that the setup is working.** In RecompLauncher the bar stood at 10 percent for a long time. It now counts the megabytes of the downloads, the steps of the compilation and the pictures of the first race.
 - **Setup on small computers:** it started six compilers at once on every computer. Now it is one for each processor thread, and fewer when memory is short.
