@@ -85,7 +85,7 @@ def forward_progress(lines, stream, end):
 
 def run_warmup(cmd, stage, env, log, end):
     with log.open("wb") as stream, subprocess.Popen(
-            cmd, cwd=stage, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT) as proc:
+            cmd, cwd=stage, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT) as proc:
         try:
             forward_progress(proc.stdout, stream, end)
             return proc.wait()
