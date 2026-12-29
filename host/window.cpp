@@ -20,6 +20,8 @@
 #endif
 #include <SDL.h>
 #include <SDL_syswm.h>
+#include "frame_clock.hpp"
+#include "start_sdl.hpp"
 #ifdef __APPLE__
 #include <SDL_metal.h>
 #include <mach/mach.h>
@@ -1949,12 +1951,7 @@ void pace() {
     const std::uint64_t frequency = SDL_GetPerformanceFrequency();
     const std::uint64_t period = frequency / (ps2::g_options.pal ? 50 : 60);
     const std::uint64_t now = SDL_GetPerformanceCounter();
-    if (g_last && now - g_last < period) {
-        SDL_Delay(static_cast<Uint32>((period - (now - g_last)) * 1000 / frequency));
-        g_last += period;
-    } else {
-        g_last = now;
-    }
+    if (next_picture_due(g_last, now, period)) wait_until(g_last);
 }
 
 double process_cpu_seconds() {
@@ -2391,10 +2388,7 @@ bool open_window(bool fullscreen) {
     g_beep_on = no_beep.empty() || no_beep == "0";
     g_pad_log = !pad_log.empty() && pad_log != "0";
     if (!script.empty()) SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1");
-    if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_GAMECONTROLLER) != 0) {
-        std::fprintf(stderr, "SDL: %s\n", SDL_GetError());
-        return false;
-    }
+    if (!start_sdl()) return false;
     // button layouts for pads SDL does not know by itself: a gamecontrollerdb.txt next to ps2run (SDL_GAMECONTROLLERCONFIG_FILE
     // and SDL_GAMECONTROLLERCONFIG work too)
     if (char *base = SDL_GetBasePath()) {
