@@ -2034,6 +2034,12 @@ not know, the window did not open. Now both discs start without sound. The clock
 (`ps2startsdltest`, `ps2frameclocktest`). With a sound driver the race runs as fast as in 1.0.0: 88.0 and 89.6 s, then 68.9 and 69.5 s for 3,000 pictures,
 both versions side by side.
 
+**The finished files** (3355d07, 29 December 2026, a shared and busy server). Both Linux files hold the same as my own build of the commit and pass
+`tests/package_entry.py`. Set up over a restored 1.0.0 with both discs: 33 and 32 player files unchanged. Over a stuck 1.0.0 with the European disc: 1.0.0 ends with 1,
+this version with 0. `tests/full_race.py` beside 1.0.0: all 2,513 checkpoints, 119 pictures and 30,160,000 stereo frames the same, 1,572 and 1,548 s; the results
+screen loads in a new process. `tests/garage_profile.py` passes. 21 starts with the launcher's settings with each disc. `tests/easy_setup.py` passed with the
+American disc and the setup code from just before the two start fixes, in four parts because of its time limit.
+
 **Progress and compile jobs.** With `AM_LAUNCHER_DATA` the setup reports the megabytes of the downloads, the steps of Ninja and the
 pictures of the first race. On Windows these were 114 lines from 0 to 1 without a step back. The build starts one compiler per
 processor thread instead of six, and no more than the free memory allows at 512 MB each. The largest compiler process of a setup took 284 MB.
