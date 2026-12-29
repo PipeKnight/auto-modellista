@@ -1,4 +1,4 @@
-**If the setup of Auto Modellista fails every time for you, this version repairs it.** If your game already runs, you can stay with 1.0.0, unless the slow starts on Linux below sound familiar.
+**If the setup or the start of Auto Modellista fails every time for you, try this version.** If your game already runs, you can stay with 1.0.0, unless the slow starts on Linux below sound familiar.
 
 ### What it is
 
@@ -7,6 +7,8 @@ Auto Modellista (Capcom, 2002) for PlayStation 2, compiled on your computer from
 ### New since 1.0.0
 
 - **A setup that was closed too early no longer blocks the game.** If you closed the setup, or the computer went off, while a downloaded library was being unpacked, every later start failed, on Windows and on Linux. The setup now notices a half unpacked library and fetches it again. Your disc, saves and settings stay.
+- **"[WinError 50] The request is not supported" on Windows.** Started from RecompLauncher, the setup or the game could stop with this message (or with WinError 6). Players reported it for two of my other ports, and this one had the same fault.
+- **The game starts without a usable sound driver.** Without one it closed at once. Now it runs without sound.
 - **You can see that the setup is working.** In RecompLauncher the bar stood at 10 percent for a long time. It now counts the megabytes of the downloads, the steps of the compilation and the pictures of the first race.
 - **Setup on small computers:** it started six compilers at once on every computer. Now it is one for each processor thread, and fewer when memory is short.
 - **Slow starts on Linux:** with an NVIDIA card that other programs used too, a start could stay very slow until the game was started again. The game now notices this and sends its data to the card another way.

@@ -2023,6 +2023,16 @@ The program from the disc is written the same way. The Mac app brings its librar
 
 The way to end a whole process tree on Windows comes from my Tokyo Xtreme Racer Drift 2 port, as does the repair of the scripts.
 
+**An input the launcher left behind** (WinError 50 or 6). A launcher without a console can hand over a number that is no usable standard input.
+Windows then refuses every start that redirects its output, unless it names its input. On Windows 11 with such an input the functions of
+1.0.0 could not compile, play the first race or start the game; now they do (`tests/stale_input.py`, also run on GitHub).
+I have not reproduced it with this game through RecompLauncher itself.
+
+**No usable sound driver** (`host/start_sdl.hpp`, `host/frame_clock.hpp`, from my Battle Gear 3 port). With `SDL_AUDIODRIVER` set to a name SDL does
+not know, the window did not open. Now both discs start without sound. The clock that sets the pace then no longer skips a wait
+(`ps2startsdltest`, `ps2frameclocktest`). With a sound driver the race runs as fast as in 1.0.0: 88.0 and 89.6 s, then 68.9 and 69.5 s for 3,000 pictures,
+both versions side by side.
+
 **Progress and compile jobs.** With `AM_LAUNCHER_DATA` the setup reports the megabytes of the downloads, the steps of Ninja and the
 pictures of the first race. On Windows these were 114 lines from 0 to 1 without a step back. The build starts one compiler per
 processor thread instead of six, and no more than the free memory allows at 512 MB each. The largest compiler process of a setup took 284 MB.
