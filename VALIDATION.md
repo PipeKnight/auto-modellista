@@ -2070,7 +2070,7 @@ Restoring the saved settings uses the same path. `ps2fullscreentest` checks it w
 **A start program that a browser saved.** Windows marks such files, and .NET refuses to load a marked file by its path. Since 0.1.4 the setup takes its check of the
 build tools out of the EXE, so with a marked EXE it ended with "An attempt was made to load an assembly from a network location". `scripts/VerifiedTools.ps1` now reads
 the EXE as bytes. It also moves unpacked tools into place with up to ten seconds of patience for a virus scanner. Both come from my WRC: Rally Evolved port.
-An installed copy (`AutoModellista-Setup.exe`) never had the mark.
+A fresh installation with `AutoModellista-Setup.exe` leaves a copy without the mark. Installed over a marked EXE, the new one keeps the mark.
 
 **The parts of the setup and the game end with the EXE.** `scripts/windows/Launcher.cs` puts Windows PowerShell and all it starts into a job that only the EXE holds,
 as in my ports of the first WRC and R: Racing Evolution. When the game ends by itself the job is let go, so an editor opened with `keys.ini` stays open.

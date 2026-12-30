@@ -12,6 +12,17 @@ from synthetic_disc import am, image
 from wheel_race import calibration_steps, script_text
 
 
+def mark(program, wanted=True):
+    """The mark that Windows gives a file from a browser."""
+    if os.name == "nt":
+        stream = f"{program}:Zone.Identifier"
+        if wanted:
+            with open(stream, "w") as file:
+                file.write("[ZoneTransfer]\nZoneId=3\n")
+        elif os.path.exists(stream):
+            os.remove(stream)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("exe", type=Path)
@@ -66,9 +77,7 @@ def main():
     archive = base / "test disc.zip"
     with zipfile.ZipFile(archive, "x", zipfile.ZIP_DEFLATED) as out:
         out.writestr("nested/game [test].iso", image(am.PAL))
-    if os.name == "nt":  # as if a browser had saved the program: the first setup has to work with it
-        with open(f"{target}:Zone.Identifier", "w") as mark:
-            mark.write("[ZoneTransfer]\nZoneId=3\n")
+    mark(target)  # the first setup has to work with a program that a browser saved
     run(target, "--disc", archive, "--prepare")
     read("prepare", "SLES_511.91: layout=generic", "[setup] EE drained, VU drained")
     iso = Path(remembered.read_text(encoding="utf-8"))
@@ -89,6 +98,9 @@ def main():
                       + "46 key 0 F5 2\n54 key 0 F8 2\n65 key 0 F1 2\n84 key 0 F1 2\n"
                       + "95 button 0 y 5\n")
     env["PS2_PAD_SCRIPT"] = str(script)
+    # This test loads the program into PowerShell by its path, as no player does, and .NET refuses that for a marked file. Loaded from its bytes
+    # it would not know its folder. An installed copy has no mark anyway.
+    mark(target, False)
     run("powershell.exe", "-NoProfile", "-STA", "-ExecutionPolicy", "Bypass", "-File",
         am.ROOT / "tests/windows_form.ps1", "-Exe", target, "-Shortcut", link)
     text = read("play", "started fullscreen", "mouse stick left", "4000 cross, left stick 0 128",
@@ -107,6 +119,7 @@ def main():
     print("PASS shortcut, WinForms, driving keys, mouse, F1/F5/F8/F11", flush=True)
     if args.update:
         deploy(args.update)
+    mark(target)
     # Damage only this test's private copy of the support files.
     (data / "am.py").write_text("raise RuntimeError('unrepaired')")
     (data / "local/portable/env.ps1").unlink()
