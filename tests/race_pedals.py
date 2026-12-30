@@ -2,6 +2,7 @@
 import argparse
 import os
 from pathlib import Path
+from synthetic_disc import am
 import re
 import struct
 import subprocess
@@ -32,12 +33,12 @@ def main():
         folder = root / name
         if not args.existing:
             folder.mkdir()
-            env = dict(os.environ, PS2_EE_LIVE=str(work / "ee"), PS2_VU_LIVE=str(work / "vu"),
+            env = dict(os.environ, PS2_EE_LIVE=str(work / ("live" + am.BUILD_SUFFIX) / "ee"), PS2_VU_LIVE=str(work / ("live" + am.BUILD_SUFFIX) / "vu"),
                        PS2_PAD_PROFILE="classic" if classic else "racing-triggers", PS2_PAD_LOG="1",
                        PS2_TRACK=f"{car+0x128:x},58", PS2_ENHANCED_SETTINGS=str(folder / "graphics.ini"),
                        PS2_NO_LOG_COPY="1", AM_PROFILE_PATH="", PS2_SCALE="1")
-            exe = args.runner or work / "build" / ("ps2run.exe" if sys.platform == "win32" else "ps2run")
-            cmd = [exe, work / serial, "--disc", args.disc.resolve(), "--load-state", state, "--aspect", "16:9",
+            exe = args.runner or work / ("build" + am.BUILD_SUFFIX) / ("ps2run.exe" if sys.platform == "win32" else "ps2run")
+            cmd = [exe, work / serial, "--disc", args.disc.resolve(), "--load-state", state, "--widescreen",
                    "--game-dir", folder, "--quick-dir", folder, "--memcard", folder / "test.ps2"]
             if virtual:
                 # The virtual controller polls once per frame. Use a single

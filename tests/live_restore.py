@@ -25,13 +25,13 @@ def main():
     print(folder, flush=True)
     script = folder / "pad.txt"
     script.write_text(f"0 plug 0\n{frame+4} button 0 a 24\n{frame+22} key 0 F5 1\n{frame+56} key 0 F8 1\n")
-    env = dict(os.environ, PS2_EE_LIVE=str(work / "ee"), PS2_VU_LIVE=str(work / "vu"),
+    env = dict(os.environ, PS2_EE_LIVE=str(work / ("live" + am.BUILD_SUFFIX) / "ee"), PS2_VU_LIVE=str(work / ("live" + am.BUILD_SUFFIX) / "vu"),
                PS2_PAD_PROFILE="classic", PS2_PAD_SCRIPT=str(script), PS2_PAD_LOG="1",
                PS2_TRACK=f"{address:x},4", PS2_ONE_THREAD="1", PS2_SDL_RENDERER="1",
                PS2_KEYS=str(folder / "keys.ini"), PS2_ENHANCED_SETTINGS=str(folder / "graphics.ini"),
                PS2_NO_LOG_COPY="1", AM_PROFILE_PATH="", PS2_SCALE="1", PS2_GS="software",
                SDL_VIDEODRIVER="dummy", SDL_AUDIODRIVER="dummy")
-    exe = args.runner or work / "build" / ("ps2run" + am.EXE)
+    exe = args.runner or work / ("build" + am.BUILD_SUFFIX) / ("ps2run" + am.EXE)
     cmd = [exe, work / serial, "--disc", args.disc.resolve(), "--load-state", work / "qa/rolling.state",
            "--window", "--no-record", "--frames", str(frame + 70), "--quick-dir", folder,
            "--game-dir", folder, "--memcard", folder / "test.ps2"]

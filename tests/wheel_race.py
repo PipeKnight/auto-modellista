@@ -37,7 +37,7 @@ def main():
     car = {am.US: 0x534110, am.PAL: 0x505620}[serial]
     root = args.existing or Path(tempfile.mkdtemp(prefix="wheel-", dir=work / "qa"))
     print(root, flush=True)
-    runner = args.runner or work / "build" / ("ps2run" + am.EXE)
+    runner = args.runner or work / ("build" + am.BUILD_SUFFIX) / ("ps2run" + am.EXE)
     # The stock throttle ramp decays by 12 per tick. Observe the release
     # before reconnecting and starting the brake ramp.
     drive = [(32, "axis 0 lefty -16936 22"), (54, "axis 0 lefty -32768 28"),
@@ -51,7 +51,7 @@ def main():
             folder.mkdir()
             script = folder / "wheel.txt"
             script.write_text(script_text(steps, start))
-            env = dict(os.environ, PS2_EE_LIVE=str(work / "ee"), PS2_VU_LIVE=str(work / "vu"),
+            env = dict(os.environ, PS2_EE_LIVE=str(work / ("live" + am.BUILD_SUFFIX) / "ee"), PS2_VU_LIVE=str(work / ("live" + am.BUILD_SUFFIX) / "vu"),
                        PS2_PAD_PROFILE="wheel", PS2_PAD_LOG="1", PS2_PAD_SCRIPT=str(script),
                        PS2_KEYS=str(root / "keys.ini"), PS2_TRACK=f"{car:x},200", PS2_ONE_THREAD="1",
                        PS2_SDL_RENDERER="1", SDL_AUDIODRIVER="dummy", SDL_VIDEODRIVER="dummy",

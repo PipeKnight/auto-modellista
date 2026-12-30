@@ -16,10 +16,22 @@ jobs:
     name: ${{ matrix.version }}
     runs-on: windows-2025
     timeout-minutes: 90
+    env:
+      AM_JOBS: "3"
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
           persist-credentials: false
+      - name: Check out ps2nr game SDK
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          repository: PipeKnight/ps2nr
+          ref: 4814ac0986bfa44f2387a50639f03c59c9d61b11
+          persist-credentials: false
+          path: .ps2nr
+      - name: Locate ps2nr SDK
+        shell: bash
+        run: echo "PIPEKNIGHT_PS2_SOURCE=${{ github.workspace }}/.ps2nr" >> "$GITHUB_ENV"
       - name: Build this version, fetch the published one, make a disc without a game
         shell: pwsh
         run: |

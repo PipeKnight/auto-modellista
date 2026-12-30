@@ -1,21 +1,30 @@
 # Tests the app's update comparison (app\app.ps1, Compare-TreeToFiles) without the window.
 # Run: powershell -NoProfile -File tests\app-update-check.ps1 -Root C:\PS2Native [-Scratch wt\app-crlf-test]
-# -Root is an unpacked GitHub ZIP of the newest public version. Needs the network (3 GitHub API calls at most).
-param([Parameter(Mandatory)][string]$Root, [string]$Scratch = (Join-Path $env:TEMP 'app-crlf-test'))
+# -Root is the ps2nr checkout at the pinned revision or an unpacked git archive of it.
+param([Parameter(Mandatory)][string]$Root, [string]$Scratch = $env:TEMP)
 $ErrorActionPreference = 'Stop'
-[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-$app = Get-Content -LiteralPath (Join-Path $PSScriptRoot '..\app\app.ps1') -Raw
+$Root = (Resolve-Path -LiteralPath $Root).Path
+$Scratch = Join-Path $Scratch ('app-crlf-' + [guid]::NewGuid().ToString('N'))
+$repo = if ($env:PIPEKNIGHT_PS2_SOURCE) { $env:PIPEKNIGHT_PS2_SOURCE } else { Join-Path $PSScriptRoot '..\..\ps2-native-recomp' }
+$pin = Get-Content -LiteralPath (Join-Path $PSScriptRoot '..\scripts\ps2nr_sdk.py') -Raw
+if ($pin -notmatch '(?m)^REV = "([0-9a-f]{40})"') { throw 'Missing ps2nr checkout revision.' }
+$sha = $Matches[1]
+$app = (& git -C $repo show "${sha}:app/app.ps1") -join "`n"
+if ($LASTEXITCODE) { throw 'Missing pinned application.' }
 # Pull the helper functions out of the app (they sit at 4-space indent and end with a line '    }').
 foreach ($name in 'Get-BlobSha', 'ConvertTo-Lf', 'Compare-TreeToFiles') {
     $m = [regex]::Match($app, "(?ms)^    function $name\b.*?^    }\r?$")
     if (-not $m.Success) { throw "function $name not found in app.ps1" }
     . ([scriptblock]::Create($m.Value))
 }
-$api = 'https://api.github.com/repos/exoteric33/ps2-native-recomp'
-$h = @{ 'User-Agent' = 'ps2-native-recomp-app' }
-$sha = (Invoke-RestMethod "$api/commits/main" -Headers $h).sha
-$tree = Invoke-RestMethod "$api/git/trees/${sha}?recursive=1" -Headers $h
-"newest commit $sha"
+$entries = & git -C $repo -c core.quotepath=false ls-tree -r $sha
+if ($LASTEXITCODE) { throw 'Cannot read the pinned tree.' }
+$tree = @{ tree = @($entries | ForEach-Object {
+    if ($_ -match '^\d+ blob ([0-9a-f]{40})\t(.+)$') {
+        @{ type = 'blob'; sha = $Matches[1]; path = $Matches[2] }
+    }
+}) }
+"pinned commit $sha"
 $fail = 0
 function Check($label, $r, $expect) {
     $got = if ($r.Same -and $r.Count -gt 20) { 'current' } else { 'newer' }
@@ -35,7 +44,6 @@ Check 'unpacked ZIP, raw hash only (old)' $old 'newer'
 Check 'unpacked ZIP, with CRLF fix' (Compare-TreeToFiles $tree $Root) 'current'
 
 # Copies with one changed byte: a .ps1 and a .cpp file.
-if (Test-Path $Scratch) { Remove-Item -Recurse -Force $Scratch }
 try {
     foreach ($case in @(@{ N = 'ps1'; Pat = 'app\app.ps1' }, @{ N = 'cpp'; Pat = 'runtime\src\disc.cpp' })) {
         $copy = Join-Path $Scratch $case.N

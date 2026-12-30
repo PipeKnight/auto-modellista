@@ -10,9 +10,11 @@ stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
 app="$stage/AutoModellista"
 mkdir -p "$app/source"
-git archive HEAD -- CMakeLists.txt am.py LICENSE ally cmake host recomp runtime \
-    scripts/disc.py scripts/warmup.py scripts/fetch_{wgpu,lib}.sh \
-    scripts/linux/{Containerfile,live-compiler.sh} 'tests/*.cpp' | tar -xf - -C "$app/source"
+git archive HEAD -- LICENSE scripts/disc.py scripts/fetch_{wgpu,lib}.sh \
+    scripts/linux/{Containerfile,live-compiler.sh} | tar -xf - -C "$app/source"
+cp am.py "$app/source/"
+cp scripts/{ps2nr_sdk,warmup}.py "$app/source/scripts/"
+python3 scripts/ps2nr_sdk.py "$app/source/ps2nr-sdk.zip"
 install -m 755 scripts/desktop.py "$app/AppRun"
 cp recomplauncher.json scripts/linux/AutoModellista.desktop "$app/"
 cp store-art/icon.png "$app/AutoModellista.png"

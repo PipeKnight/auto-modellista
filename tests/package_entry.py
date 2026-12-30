@@ -17,6 +17,7 @@ def main():
     parser.add_argument("--parent", type=Path, required=True)
     parser.add_argument("--version", required=True)
     parser.add_argument("--tools", type=Path, help="Reuse a verified Windows compiler download")
+    parser.add_argument("--dependencies", type=Path, help="Reuse a prepared Windows third_party directory")
     args = parser.parse_args()
     folder = Path(tempfile.mkdtemp(prefix="Package QA ", dir=args.parent.resolve()))
     print(folder, flush=True)
@@ -33,6 +34,8 @@ def main():
         profile = folder / "recomplauncher.json"
         if args.tools:
             shutil.copytree(args.tools, data / "local/portable")
+        if args.dependencies:
+            shutil.copytree(args.dependencies, data / "local/windows/third_party")
     elif package.suffix == ".app":
         exe = package / "Contents/MacOS/AutoModellista"
         profile = package / "Contents/Resources/recomplauncher.json"
@@ -51,7 +54,9 @@ def main():
     pad = folder / "input.txt"
     pad.write_text("0 plug 0\n4 key 0 F11 2\n12 key 0 F5 2\n24 key 0 F8 2\n")
     env = {k: v for k, v in os.environ.items() if not k.startswith(("SDL_", "PS2_", "RECOMPLAUNCHER_"))}
-    env.update(SDL_VIDEODRIVER="dummy", SDL_AUDIODRIVER="dummy", PS2_GS="software",
+    env.pop("PSModulePath", None)  # The Windows launcher invokes Windows PowerShell, including under pwsh.
+    env.update(SDL_VIDEODRIVER="dummy", SDL_AUDIODRIVER="dummy", SDL_RENDER_DRIVER="software",
+               PS2_GS="cpu", PS2_IOP_LIVE="0",
                PS2_ONE_THREAD="1", PS2_SDL_RENDERER="1", PS2_PAD_SCRIPT=str(pad),
                APPIMAGE_EXTRACT_AND_RUN="1", AM_WORK_DIR=str(data))
     assert subprocess.check_output([exe, "--version"], env=env, text=True).strip() == "Auto Modellista " + args.version
@@ -93,7 +98,7 @@ def main():
                                       ("controller-layout", 1)) for arg in settings[key][index]["args"]]
     output = run("start", *options, "--frame-limit", "50")
     for marker in ("started fullscreen", "switched to windowed", "PS2_SCALE=3",
-                   "PS2_PAD_PROFILE=racing-triggers", "--aspect 16:9", "Saved (F5)", "Loaded (F8)",
+                   "PS2_PAD_PROFILE=racing-triggers", "--widescreen", "Saved (F5)", "Loaded (F8)",
                    "stopped after 50 frames", "[window] closed"):
         assert marker in output, (marker, output[-1500:])
     log_dir = Path(expand(spec["folders"]["logs"][0]["path"]))
@@ -101,7 +106,14 @@ def main():
     assert logs and any("stopped after 50 frames" in p.read_text(errors="replace") for p in logs)
     player, = saves.glob(am.PAL + "-*")
     assert (player / "keys.ini").is_file() and (player / "graphics.ini").is_file()
-    assert str(player / "memorycard.ps2") in output
+    # ps2nr shortens the home directory in player logs. Still require the
+    # exact slot, per-disc folder and filename for this installation.
+    card_path = player / "memorycard.ps2"
+    logged = [str(card_path)]
+    if card_path.is_relative_to(Path.home()):
+        logged.append(str(Path("~") / card_path.relative_to(Path.home())))
+    assert any("[mc] card in slot 1: " + name in output for name in logged), [
+        line for line in output.splitlines() if "[mc]" in line]
     assert all(p.suffix in (".ps2", ".ini", ".bin") or p.name == "memorycard.ps2.lock" for p in player.iterdir())
     assert list(data.rglob("*.state")) and not list(saves.rglob("*.state"))
     # The synthetic program never writes a card. Seed one from the test's

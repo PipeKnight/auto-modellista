@@ -82,17 +82,17 @@ def main():
         env = {k: v for k, v in os.environ.items() if not k.startswith(("AM_", "SDL_", "PS2_"))}
         compiler = shutil.which(os.environ.get("CXX", "clang++"))
         require(compiler, "Set CXX to Clang")
-        env.update(PS2_EE_LIVE=str(work / "ee"), PS2_VU_LIVE=str(work / "vu"),
+        env.update(PS2_EE_LIVE=str(work / ("live" + am.BUILD_SUFFIX) / "ee"), PS2_VU_LIVE=str(work / ("live" + am.BUILD_SUFFIX) / "vu"),
                    PS2_EE_CXX=compiler, PS2_VU_CXX=compiler, PS2_VU_LIVE_JOBS="1", PS2_EE_LIVE_JOBS="1",
                    PS2_GS=os.environ.get("PS2_GS", "software"), PS2_GPU_BACKEND="vulkan",
                    PS2_PAD_PROFILE="wheel", PS2_WHEEL_FFB="trace", PS2_TRACK=f"@{players:x}+17c,4",
-                   AM_DRAIN_LIVE="1", PS2_NO_LOG_COPY="1", AM_PAL_480P="0" if us else "1")
+                   PS2_EE_LIVE_DRAIN="1", PS2_VU_LIVE_DRAIN="1", PS2_NO_LOG_COPY="1", AM_PAL_480P="0" if us else "1")
         presses = list(am.warmup.ROUTES[variant][1])
         presses.extend(f"{i}:cross:6" for i in range(2120 if us else 2260, 4361, 160))
         turn1, turn2 = ("lright", "lleft") if args.mirror else ("lleft", "lright")
         presses.extend([f"{4401 if us else 4351}:cross:{start+80-(4401 if us else 4351)}",
                         f"{start+10}:{turn1}:6", f"{start+32}:{turn2}:6", f"{start+95}:square:65"])
-        runner = args.runner or work / "build" / ("ps2run" + am.EXE)
+        runner = args.runner or work / ("build" + am.BUILD_SUFFIX) / ("ps2run" + am.EXE)
         cmd = [runner.resolve(), work / serial, "--disc", iso, "--memcard", folder / "test.ps2",
                "--game-dir", folder, "--quick-dir", folder, "--trace-iop", "--no-record",
                "--rtc", str(am.warmup.REPLAY_EPOCH), "--frames", str(frames), "--frames-dir", folder, "--frame-every", "0",
@@ -102,7 +102,7 @@ def main():
             subprocess.run(cmd, check=True, cwd=folder, env=env, stdout=out, stderr=out, timeout=3600)
     text = log.read_text(errors="replace")
     require(f"stopped after {frames} frames" in text and "frame limit reached" in text and
-            "[setup] EE drained, VU drained" in text and "[crash]" not in text and "F7 armed" not in text, str(log))
+            "timed out draining pending translations" not in text and "[crash]" not in text and "F7 armed" not in text, str(log))
     packets = re.findall(r"\[wheel-usb\] (\d+) FX .*?level=(-?\d+)( blocked)?", text)
     print("connected:", text.count("Driving Force connected"), "IN changes:", text.count(" IN x="),
           "FX:", len(packets), "blocked:", sum(bool(b) for _, _, b in packets),

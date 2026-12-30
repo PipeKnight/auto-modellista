@@ -14,7 +14,7 @@ def check(log, scripted):
     need(text.count("[run] started with:") == 1 and text.count("[window] closed") == 1
          and "[crash]" not in text, "expected one complete session")
     start = next(line for line in text.splitlines() if line.startswith("[run] started with:"))
-    need("SLUS_206.42" in start and "--fullscreen" in start and "--aspect 16:9" in start,
+    need("SLUS_206.42" in start and "--fullscreen" in start and "--widescreen" in start,
          "expected the US fullscreen preset")
     env = next((line.split() for line in text.splitlines() if line.startswith("[env] ")), [])
     for token in ("PS2_SCALE=3", "PS2_PAD_PROFILE=racing-triggers", "PS2_LOOK=4"):

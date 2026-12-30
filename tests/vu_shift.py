@@ -21,7 +21,9 @@ import subprocess
 import sys
 import tempfile
 
-ROOT = pathlib.Path(__file__).resolve().parents[1]
+from synthetic_disc import am
+
+ROOT = am.ps2nr_sdk.prepare(am.LOCAL / "sdk")
 CXX = sys.argv[1] if len(sys.argv) > 1 else 'clang++'
 
 CASES_H = r'''

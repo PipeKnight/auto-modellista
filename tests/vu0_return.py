@@ -3,10 +3,14 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import tempfile
 
 
-ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import am
+
+ROOT = am.ps2nr_sdk.prepare(am.LOCAL / "sdk")
 GEN = r'''
 #include "recomp/vurecomp_gen.cpp"
 int main(int, char **argv) {

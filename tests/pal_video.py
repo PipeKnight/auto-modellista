@@ -2,6 +2,7 @@
 import argparse
 import os
 from pathlib import Path
+from synthetic_disc import am
 import re
 import subprocess
 import sys
@@ -10,13 +11,13 @@ import tempfile
 
 def run(work, disc, state, folder, keys, progressive, frame):
     folder.mkdir()
-    exe = work / "build" / ("ps2run.exe" if sys.platform == "win32" else "ps2run")
-    env = dict(os.environ, PS2_EE_LIVE=str(work / "ee"), PS2_VU_LIVE=str(work / "vu"),
+    exe = work / ("build" + am.BUILD_SUFFIX) / ("ps2run.exe" if sys.platform == "win32" else "ps2run")
+    env = dict(os.environ, PS2_EE_LIVE=str(work / ("live" + am.BUILD_SUFFIX) / "ee"), PS2_VU_LIVE=str(work / ("live" + am.BUILD_SUFFIX) / "vu"),
                AM_PAL_480P=str(int(progressive)), PS2_TRACK="11e1f9c,4", PS2_SCALE="1", PS2_TRACE_DISPLAY="1",
                PS2_ENHANCED_SETTINGS=str(folder / "graphics.ini"))
     cmd = [exe, work / "SLES_511.91", "--disc", disc, "--load-state", state,
            "--game-dir", folder, "--quick-dir", folder, "--memcard", folder / "test.ps2",
-           "--aspect", "16:9", "--frames-dir", folder, "--frame-every", "0",
+           "--widescreen", "--frames-dir", folder, "--frame-every", "0",
            "--frames", str(frame), "--frame-at", str(frame)]
     for key in keys:
         cmd += ["--press", key]

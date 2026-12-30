@@ -29,18 +29,17 @@ import subprocess
 import sys
 import tempfile
 
-root = Path(__file__).resolve().parents[1]
+from synthetic_disc import am
+
+root = am.ps2nr_sdk.prepare(am.LOCAL / "sdk")
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--vurecomp', type=Path, default=None)
 args = parser.parse_args()
 tool = args.vurecomp
 if tool is None:
-    for name in ('build/tools/vurecomp.exe', 'build/tools/vurecomp'):
-        if (root / name).exists():
-            tool = root / name
-            break
+    tool = am.LOCAL / ("tools" + am.BUILD_SUFFIX) / ("vurecomp" + am.EXE)
 if tool is None or not tool.exists():
-    sys.exit('vurecomp not found: build it (ninja -C build/tools vurecomp) or pass --vurecomp')
+    sys.exit('Build vurecomp in the pinned tools directory or pass --vurecomp')
 
 MASK = 16383
 FNV = 0x100000001B3

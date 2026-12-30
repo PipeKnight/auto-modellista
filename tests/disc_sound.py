@@ -13,6 +13,7 @@ import av
 import numpy as np
 from PIL import Image
 
+from field_audio import check_clock
 from hud_race import require
 from synthetic_disc import am
 
@@ -61,12 +62,12 @@ def locate(sound, ref, second):
     norm = np.sqrt(np.maximum(1., power[len(clip):] - power[:-len(clip)]) * (clip*clip).sum())
     corr = raw[len(clip)-1:len(sound)] / norm
     i = int(corr.argmax())
-    return (i-start)/800, round(float(corr[i]), 4)
+    return (i-start)*5/4004, round(float(corr[i]), 4)
 
 
 def grid(disc, folder, idle):
     sound = capture(folder)
-    require(len(sound) == 920*800, "Expected 4400 → 5320")
+    check_clock(len(sound), 920)
     for index, frame in zip((70, 69, 68, 53), (48, 108, 168, 228)):
         offset, strength = locate(sound, audio(disc, index), .1)
         print("countdown", index, offset, strength)
@@ -75,7 +76,7 @@ def grid(disc, folder, idle):
     for t in (5, 6, 7, 8, 9, 10):
         offset, strength = locate(sound, music, t)
         print("music", t, offset, strength)
-        require(offset == 230 and strength > .2, "Music lost or shifted")
+        require(abs(offset-230)*4004 <= 32*5 and strength > .2, "Music lost or shifted")
     text = (folder / "run.log").read_text(errors="replace")
     for sample in ("63068", "331B0", "E0000", "E5C70", "F4988", "0F0B0"):
         voices = [(int(p), int(peak)) for p, peak in
@@ -95,7 +96,7 @@ def film(disc, folder):
     text = (folder / "run.log").read_text(errors="replace")
     require("stopped after 4810 frames" in text, "Expected cold US run through frame 4810")
     # The sound file begins when the chip is enabled, after power-on.
-    first = 4810 - len(sound)/800
+    first = 4810 - len(sound)*5/4004
     music = audio(disc, 240)
     starts = []
     for t in (1, 6, 12, 25, 40, 47):

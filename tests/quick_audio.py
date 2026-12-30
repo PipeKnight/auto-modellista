@@ -7,6 +7,7 @@ import subprocess
 import tempfile
 import wave
 
+from field_audio import check_span, rewind
 from hud_race import REPLAYS, image, require, visible
 from synthetic_disc import am
 
@@ -17,7 +18,7 @@ def pcm(path):
         return f.readframes(f.getnframes())
 
 
-def device_pair(root, start, run):
+def device_pair(root, start, run, pal):
     """Run an F5-only control, then rewind 30 guest frames in a live window."""
     save, load = start + 60, start + 90
     results = []
@@ -29,6 +30,7 @@ def device_pair(root, start, run):
         # SDL events can reach the emulation thread one vblank late.
         keys = f"{save}:save" + (f",{load}:load" if restore else "")
         text, cycles, chip = run(folder, PS2_PAD_SCRIPT=str(pad), PS2_TEST_KEYS=keys,
+                                 PS2_AUDIO_PUSHLOG=str(folder / "pushes.txt"),
                                  PS2_NO_BEEP="1", PS2_TEST_HIDDEN_WINDOW="1",
                                  PS2_AUDIO_DUMP=str(folder / "device.wav"), PS2_AUDIO_HEARD=str(folder / "heard.wav"))
         require("Saved (F5)" in text and ("Loaded (F8)" in text) == restore and "[window] closed" in text, str(folder))
@@ -45,18 +47,17 @@ def device_pair(root, start, run):
                 abs(len(tail) / (48000 * 4) - shutdown) <= .00051, f"Unexpected device gap: {folder}")
         results.append((cycles, chip))
     (before, reference), (after, restored) = results
-    stride, rem = divmod(len(reference), 180)
-    require(not rem and stride in (800 * 4, 960 * 4) and any(reference), "Unexpected SPU2 cadence")
-    require(before == after and restored == reference[:90 * stride] + reference[60 * stride:],
-            "F8 changed the source mix or final cycle count")
+    require(before == after, "F8 changed the final cycle count")
+    with (root / "f5/pushes.txt").open() as first, (root / "f8/pushes.txt").open() as second:
+        rewind(reference, restored, first, second, start, pal=pal)
     print(f"PASS F5/F8: exact source including the repeated 30 frames, no device gap, {after} cycles")
 
 
 def recovery(root, quick, load, run, original):
     """Damage disposable copies only. A late error must undo partial deserialization."""
     data = quick.read_bytes()
-    require(data[-8:] == b"end\0\0\0\0\0" and int.from_bytes(data[8:12], "little") == 11,
-            "Expected a v11 state for the SIF reply queue check")
+    require(data[-8:] == b"end\0\0\0\0\0" and int.from_bytes(data[8:12], "little") == 14,
+            "Expected a v14 state for the SIF reply queue check")
     # Keep the end marker and make the last queue claim more replies than
     # fit. A small count keeps this test safe even on the previous reader.
     cases = (("empty", b"", "newest quick save cannot be used"),
@@ -97,7 +98,7 @@ def main():
     def launch(folder, initial, stop_frame, flags, **extra):
         env = {k: v for k, v in os.environ.items() if not k.startswith(("SDL_", "PS2_", "AM_")) or
                k in ("PS2_VU_CXX", "PS2_EE_CXX", "PS2_GPU_BACKEND", "SDL_AUDIODRIVER")}
-        env.update(PS2_EE_LIVE=str(work / "ee"), PS2_VU_LIVE=str(work / "vu"), PS2_SCALE="1",
+        env.update(PS2_EE_LIVE=str(work / ("live" + am.BUILD_SUFFIX) / "ee"), PS2_VU_LIVE=str(work / ("live" + am.BUILD_SUFFIX) / "vu"), PS2_SCALE="1",
                    PS2_GS="gpu", PS2_NO_LOG_COPY="1", PS2_DUMP_AUDIO=str(folder / "chip.wav"),
                    PS2_ENHANCED_SETTINGS=str(folder / "graphics.ini"), **extra)
         cmd = [args.runner.resolve(), work / serial, "--disc", iso, "--load-state", initial,
@@ -113,9 +114,9 @@ def main():
 
     if args.device:
         def window(folder, **extra):
-            return launch(folder, state, start + 180, ["--windowed", "--aspect", "16:9"],
+            return launch(folder, state, start + 180, ["--window", "--widescreen"],
                           PS2_PAD_PROFILE="racing-triggers", **extra)
-        return device_pair(root, start, window)
+        return device_pair(root, start, window, serial == am.PAL)
 
     def capture(folder, initial, *flags, **extra):
         text, cycles, samples = launch(folder, initial, end, ["--frames-dir", folder, "--frame-every", "0",
@@ -137,8 +138,17 @@ def main():
     quick, = (root / "replay/states").glob("quick_*.state")
     cycles, frame, tail = run("reload", quick, "--no-record")
     require((cycles, frame) == original[:2], "Cycles or final image changed")
-    require(len(tail) // 4 in (64000, 76800), "Expected 80 vblanks at 60 or 50 Hz")
-    expected = original[2][-len(tail):]
+    # Measure the save boundary independently, so a dropped first batch
+    # cannot pass by matching a shorter suffix of the continuous recording.
+    prefix_dir = root / "prefix"
+    prefix_dir.mkdir()
+    _, _, prefix = launch(prefix_dir, state, save, ["--press", f"{start+1}:cross:32", "--no-record"])
+    pal = serial == am.PAL
+    check_span(prefix, first=start, last=save, pal=pal)
+    check_span(tail, first=save, last=end, pal=pal)
+    require(original[2].startswith(prefix), "Audio before F5 changed")
+    expected = original[2][len(prefix):]
+    require(len(tail) == len(expected), "Wrong sample count after F5")
     if tail != expected:
         bad = [i // 4 for i in range(0, len(tail), 4) if tail[i:i+4] != expected[i:i+4]]
         raise ValueError(f"{len(bad)} changed stereo samples, first indices {bad[:8]}")

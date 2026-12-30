@@ -27,7 +27,7 @@ def main():
     checksum = hashlib.sha256(am.identify(disc)[1]).hexdigest()
     work = local / f"{am.PAL}-{checksum[:16]}"
     mode = "container" if args.container else "native"
-    build = work / ("build-container" if args.container else "build")
+    build = work / (("build-container" if args.container else "build") + am.BUILD_SUFFIX)
     for expected in ("EE drained, VU drained", "Verified warm cache"):
         log = subprocess.check_output(["python3", "-B", root / "am.py", "prepare", "--" + mode, disc],
                                       text=True, cwd=folder)
@@ -69,13 +69,14 @@ def main():
     if args.container:
         recipe = root / "scripts/linux/Containerfile"
         tag = "localhost/auto-modellista-builder:" + hashlib.sha256(recipe.read_bytes()).hexdigest()[:16]
+        cache = work / ("live-container" + am.BUILD_SUFFIX)
         for subdir in ("ee", "vu"):
-            source = work / subdir / "live test.cpp"
+            source = cache / subdir / "live test.cpp"
             source.write_text('extern "C" int probe() { return 73; }\n')
             library = folder / (subdir + ".so")
             built = source.with_suffix(".so")
             subprocess.run([root / "scripts/linux/live-compiler.sh", "-shared", "-fPIC", source, "-o", built],
-                           check=True, env=dict(env, AM_LIVE_CACHE=str(work), AM_BUILDER_IMAGE=tag))
+                           check=True, env=dict(env, AM_LIVE_CACHE=str(cache), AM_BUILDER_IMAGE=tag))
             built.rename(library)
             if ctypes.CDLL(str(library)).probe() != 73:
                 raise RuntimeError("Compiler output could not run on the host")

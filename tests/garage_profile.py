@@ -2,6 +2,7 @@
 import argparse
 import os
 from pathlib import Path
+from synthetic_disc import am
 import struct
 import subprocess
 import sys
@@ -62,11 +63,11 @@ def main():
                 native.write_bytes(card)
             if progress is not None:
                 profile.write_bytes(progress)
-            env = dict(os.environ, PS2_EE_LIVE=str(work / "ee"), PS2_VU_LIVE=str(work / "vu"),
+            env = dict(os.environ, PS2_EE_LIVE=str(work / ("live" + am.BUILD_SUFFIX) / "ee"), PS2_VU_LIVE=str(work / ("live" + am.BUILD_SUFFIX) / "vu"),
                        AM_PROFILE_PATH=str(profile), PS2_ENHANCED_SETTINGS=str(ini),
                        PS2_SCALE="1", PS2_NO_LOG_COPY="1", PS2_PAD_PROFILE="classic")
-            exe = work / "build" / ("ps2run.exe" if sys.platform == "win32" else "ps2run")
-            cmd = [exe, work / "SLUS_206.42", "--disc", args.disc.resolve(), "--aspect", "4:3",
+            exe = work / ("build" + am.BUILD_SUFFIX) / ("ps2run.exe" if sys.platform == "win32" else "ps2run")
+            cmd = [exe, work / "SLUS_206.42", "--disc", args.disc.resolve(),
                    "--game-dir", folder, "--quick-dir", folder, "--memcard", native,
                    "--frames-dir", folder, "--frame-every", "0", "--frames", str(end)]
             for frame, button in steps:

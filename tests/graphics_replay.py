@@ -32,14 +32,14 @@ def main():
         else:
             folder = Path(tempfile.mkdtemp(prefix="graphics-", dir=work / "qa"))
             print(serial, runner.name, folder, flush=True)
-            env = dict(os.environ, PS2_EE_LIVE=str(work / "ee"), PS2_VU_LIVE=str(work / "vu"),
+            env = dict(os.environ, PS2_EE_LIVE=str(work / ("live" + am.BUILD_SUFFIX) / "ee"), PS2_VU_LIVE=str(work / ("live" + am.BUILD_SUFFIX) / "vu"),
                        PS2_GS="gpu", PS2_GPU_BACKEND=os.getenv("PS2_GPU_BACKEND", "vulkan"),
                        PS2_TRACK=f"{address:x},58", PS2_ENHANCED_SETTINGS=str(folder / "graphics.ini"),
                        PS2_VU_LIVE_JOBS="1", PS2_VU_LIVE_DELAY_MS="600000", PS2_NO_LOG_COPY="1",
                        PS2_SCALE=str(args.scale), PS2_GPU_WGPU_TIME="10", PS2_BATCH_LOG="1",
                        PS2_PAD_PROFILE="classic", PS2_EXACT_SELFTEST="1", AM_PROFILE_PATH="")
             cmd = [runner.resolve(), work / serial, "--disc", iso, "--load-state", work / "qa/rolling.state",
-                   "--aspect", "16:9", "--no-record", "--frames", str(start + 90), "--game-dir", folder,
+                   "--widescreen", "--no-record", "--frames", str(start + 90), "--game-dir", folder,
                    "--quick-dir", folder, "--memcard", folder / "test.ps2", "--frames-dir", folder,
                    "--frame-every", "0", "--press", f"{start+1}:cross:55", "--press", f"{start+16}:lleft:4",
                    "--press", f"{start+31}:lright:4", "--press", f"{start+60}:square:28",
