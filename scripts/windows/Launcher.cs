@@ -6,6 +6,7 @@ using System.IO;
 using System.IO.Compression;
 using System.Linq;
 using System.Reflection;
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading.Tasks;
 using System.Windows.Forms;
@@ -27,6 +28,34 @@ internal sealed class Launcher : Form
         Path.Combine(Path.GetDirectoryName(Exe), "AutoModellistaData");
     static string Last { get { return Path.Combine(Data, "local", "windows", "disc.txt"); } }
     static string Log { get { return Path.Combine(Data, "launcher.log"); } }
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
+    static extern IntPtr CreateJobObject(IntPtr security, string name);
+    [DllImport("kernel32.dll")]
+    static extern bool SetInformationJobObject(IntPtr job, int kind, byte[] limits, uint size);
+    [DllImport("kernel32.dll")]
+    static extern bool AssignProcessToJobObject(IntPtr job, IntPtr process);
+    [DllImport("kernel32.dll")]
+    static extern bool CloseHandle(IntPtr handle);
+
+    // Whoever ends this program, for example in the Task Manager, ends only this one process. Windows then ends the setup or the game with it,
+    // because nobody else holds the job. After my ports of the first WRC and R: Racing Evolution.
+    static bool EndTogether(IntPtr job, bool wanted)
+    {
+        var limits = new byte[144];  // JOBOBJECT_EXTENDED_LIMIT_INFORMATION of a 64-bit program
+        if (wanted) limits[17] = 0x20;  // LimitFlags at 16: JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE, 0x2000
+        return SetInformationJobObject(job, 9, limits, (uint)limits.Length);
+    }
+
+    static FileStream Session()
+    {
+        try {
+            return new FileStream(Path.Combine(Data, "session.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+        } catch (IOException e) {
+            if ((e.HResult & 0xffff) != 32) throw;  // ERROR_SHARING_VIOLATION
+            throw new IOException("Auto Modellista is already preparing or running. Close it before you start it again.", e);
+        }
+    }
 
     static void WriteFile(string file, byte[] bytes)
     {
@@ -92,8 +121,7 @@ internal sealed class Launcher : Form
         if (String.IsNullOrWhiteSpace(image) || !File.Exists(image))
             throw new FileNotFoundException("Choose an Auto Modellista ISO or a ZIP containing one ISO.");
         Directory.CreateDirectory(Data);
-        using (var session = new FileStream(Path.Combine(Data, "session.lock"), FileMode.OpenOrCreate,
-                                           FileAccess.ReadWrite, FileShare.None)) {
+        using (var session = Session()) {
             status("Checking launcher files...");
             Restore();
             string shell = Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe");
@@ -123,10 +151,15 @@ internal sealed class Launcher : Form
                 child.OutputDataReceived += update;
                 child.ErrorDataReceived += update;
                 status("Checking tools and disc...");
+                IntPtr job = CreateJobObject(IntPtr.Zero, null);
                 child.Start();
+                if (job == IntPtr.Zero || !EndTogether(job, true) || !AssignProcessToJobObject(job, child.Handle))
+                    lock (output) { output.WriteLine("The parts of the setup are not tied together"); }
                 child.BeginOutputReadLine();
                 child.BeginErrorReadLine();
                 child.WaitForExit();
+                // An editor that the player opened from the game with keys.ini belongs to the job too. It stays open.
+                if (job != IntPtr.Zero && EndTogether(job, false)) CloseHandle(job);
                 return child.ExitCode;
             }
         }

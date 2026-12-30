@@ -2065,6 +2065,20 @@ SDL reports the size of the display while the window keeps its own: on a 1600x12
 of the picture was cut off. With the change the window is 1600x1200 and the picture is whole. Under openbox both fill the screen.
 Restoring the saved settings uses the same path. `ps2fullscreentest` checks it without the game. Simulated screens only.
 
+## Version 1.0.2
+
+**A start program that a browser saved.** Windows marks such files, and .NET refuses to load a marked file by its path. Since 0.1.4 the setup takes its check of the
+build tools out of the EXE, so with a marked EXE it ended with "An attempt was made to load an assembly from a network location". `scripts/VerifiedTools.ps1` now reads
+the EXE as bytes. It also moves unpacked tools into place with up to ten seconds of patience for a virus scanner. Both come from my WRC: Rally Evolved port.
+An installed copy (`AutoModellista-Setup.exe`) never had the mark.
+
+**The parts of the setup and the game end with the EXE.** `scripts/windows/Launcher.cs` puts Windows PowerShell and all it starts into a job that only the EXE holds,
+as in my ports of the first WRC and R: Racing Evolution. When the game ends by itself the job is let go, so an editor opened with `keys.ini` stays open.
+
+`tests/windows_start.py` compiles the real start program with made-up tools and tries all this on Windows 11 and in the package run: the mark, the EXE ended by force during
+setup and game, the editor, a second start, a held folder. `tests/windows_entry.py` marks the finished EXE before its first setup, which loads the real build tools and prepares a disc
+without a game. On Linux and macOS a game whose start program was ended by force goes on, as before. The code of the game has not changed since 1.0.1.
+
 ## Open checks
 
 Test HUD on other courses and live mirror reflections, physical controller behavior

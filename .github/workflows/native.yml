@@ -67,6 +67,8 @@ jobs:
       - name: Windows clean installation, Play, repair and update
         if: runner.os == 'Windows'
         run: |
+          python -B tests/windows_start.py
+          if ($LASTEXITCODE) { exit 1 }
           python -B scripts/windows/package.py --version 0.1.0 --out local/old
           if ($LASTEXITCODE) { exit 1 }
           python -B scripts/windows/package.py --version 0.1.1 --out local/new

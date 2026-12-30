@@ -66,6 +66,9 @@ def main():
     archive = base / "test disc.zip"
     with zipfile.ZipFile(archive, "x", zipfile.ZIP_DEFLATED) as out:
         out.writestr("nested/game [test].iso", image(am.PAL))
+    if os.name == "nt":  # as if a browser had saved the program: the first setup has to work with it
+        with open(f"{target}:Zone.Identifier", "w") as mark:
+            mark.write("[ZoneTransfer]\nZoneId=3\n")
     run(target, "--disc", archive, "--prepare")
     read("prepare", "SLES_511.91: layout=generic", "[setup] EE drained, VU drained")
     iso = Path(remembered.read_text(encoding="utf-8"))

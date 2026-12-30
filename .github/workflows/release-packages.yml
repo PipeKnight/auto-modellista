@@ -13,7 +13,7 @@ on:
         description: Three-part desktop version
         type: string
         required: true
-        default: '1.0.1'
+        default: '1.0.2'
 
 permissions:
   contents: read
@@ -51,6 +51,7 @@ jobs:
             if ($exe.VersionInfo.ProductVersion -ne $env:VERSION) { throw 'Wrong product version' }
           }
           python -B tests/stale_input.py
+          python -B tests/windows_start.py
           python -B tests/windows_entry.py local/old/AutoModellista.exe --update local/release/AutoModellista.exe --parent "$env:RUNNER_TEMP"
           $dirs = @(Get-ChildItem -LiteralPath $env:RUNNER_TEMP -Directory | Where-Object Name -Like 'AM *')
           if ($dirs.Count -ne 1) { throw 'Expected one clean install' }
