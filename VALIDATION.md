@@ -2079,6 +2079,12 @@ as in my ports of the first WRC and R: Racing Evolution. When the game ends by i
 setup and game, the editor, a second start, a held folder. `tests/windows_entry.py` marks the finished EXE before its first setup, which loads the real build tools and prepares a disc
 without a game. On Linux and macOS a game whose start program was ended by force goes on, as before. The code of the game has not changed since 1.0.1.
 
+**Results of the finished files** (built from `a0005a5`, checked on 30 December 2026). All checksums are right. AppImage and tarball hold the same files; against 1.0.1 only `VERSION`
+differs there, and in the EXE's support files only `VerifiedTools.ps1`. A whole setup in an empty folder with the American disc took 734 s and showed 139 progress lines. The updates over
+1.0.1 with both discs were first cut off by a time limit of the test and then finished (1155 and 1012 s beside each other); all 33 and 32 player files kept their checksums. After each
+setup the game ran 900 frames without a window or a graphics card. In Wine the EXE unpacked its tools and the installer replaced the older program.
+Left out, because the game code and the launcher profile are those of 1.0.1: the race compared picture by picture, and a start with every launcher setting.
+
 ## Open checks
 
 Test HUD on other courses and live mirror reflections, physical controller behavior

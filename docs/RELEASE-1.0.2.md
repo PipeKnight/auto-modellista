@@ -42,6 +42,12 @@ F5 makes a quick save and F8 loads it. F10 opens the picture menu with resolutio
 
 **With the start program of this version, on Windows 11,** and with made-up tools instead of the downloads: an EXE with the mark of a browser, the EXE ended by force during the setup and during the game, an editor that stays open after the game, a second start, and a held folder of tools.
 
+**With the finished files of this version, on Linux:**
+
+- **A first setup** in an empty folder with the American disc, and a start of the game after it.
+- **An update from 1.0.1** with both discs. My first try was cut off in the middle, the second one finished. The memory cards, quick saves and settings were unchanged, and the game started.
+- **The Windows EXE** in Wine: it unpacks its tools, and the installer puts the new version over the old one.
+
 **With 1.0.1, whose game is the same,** by programs that press the buttons, on Linux with one NVIDIA card:
 
 - **A race over three laps in Suzuka** with the American disc, up to the results and the replay: every picture I took and the whole sound are the same as in 1.0.0.
