@@ -44,7 +44,7 @@ jobs:
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
         with:
           repository: PipeKnight/ps2nr
-          ref: 367a3e4eac9ebfcb786f2622e134d563fc0723c9
+          ref: b6b28b9b0d40b0e32d17754f43a44af03e1ad710
           persist-credentials: false
           path: .ps2nr
       - name: Locate ps2nr SDK

@@ -22,7 +22,7 @@ jobs:
         uses: actions/checkout@v6
         with:
           repository: PipeKnight/ps2nr
-          ref: 367a3e4eac9ebfcb786f2622e134d563fc0723c9
+          ref: b6b28b9b0d40b0e32d17754f43a44af03e1ad710
           persist-credentials: false
           path: .ps2nr
       - name: Locate ps2nr SDK
@@ -54,9 +54,9 @@ jobs:
         shell: bash
         run: |
           case "$RUNNER_OS" in
-            Windows) python=local/portable/python/python.exe; tool=local/windows/tools-367a3e4eac9e/eerecomp.exe ;;
-            macOS) python=python3; tool=local/darwin/tools-367a3e4eac9e/eerecomp ;;
-            Linux) python=python3; tool=local/linux/tools-367a3e4eac9e/eerecomp ;;
+            Windows) python=local/portable/python/python.exe; tool=local/windows/tools-b6b28b9b0d40/eerecomp.exe ;;
+            macOS) python=python3; tool=local/darwin/tools-b6b28b9b0d40/eerecomp ;;
+            Linux) python=python3; tool=local/linux/tools-b6b28b9b0d40/eerecomp ;;
           esac
           "$python" -B tests/disc_py_input.py
           "$python" -B tests/stale_input.py
