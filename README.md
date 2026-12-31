@@ -222,21 +222,29 @@ triggers. Use the keyboard for the menus and keep the default in-game
 Cross and Square assignments.
 
 1. Connect the wheel and any separate pedals. Move each pedal once and
-   release it. Press F11 if needed to see the window title.
-2. Press F6 to begin. Center the wheel, release both pedals and press
-   F6 again. Follow the title prompts: hold full left, then full right,
-   pressing F6 at each stop.
-3. Center the wheel. Hold only the accelerator and press F6, then only
-   the brake and press F6. Release both. The wizard detects inverted
-   travel and separate or combined axes. A single combined axis can't
-   report simultaneous pedal pressures.
-4. Press a button for each paddle, Circle, Cross and Start, or F6 to
-   skip an assignment. Esc cancels and keeps your previous calibration.
-   The result is saved in `wheel.ini` next to the key file.
+   release it.
+2. Press F6. The page "Steering wheel" opens and the game waits. It has
+   a line for steering left and right, the accelerator, the brake and
+   each button of the PS2 controller. Press Enter on "Ask for all, one
+   after the other".
+3. Keep the wheel straight and your feet off the pedals until the page
+   asks. Then turn fully left, fully right, press the accelerator and the
+   brake. Hold each for about a second and let go; the page goes on by
+   itself. It detects inverted travel and separate or combined axes. A
+   single combined axis can't report simultaneous pedal pressures.
+4. Press a button, paddle or pedal for each of the other lines. Space
+   skips a line, Esc ends the questions and keeps what you have set.
+5. F6 closes the page. Each answer is saved at once in `wheel.ini` next to
+   the key file.
+
+To change one line later, choose it and press Enter. Delete empties it.
+A calibration from version 1.0.2 or older still counts, and those versions
+can read the new file.
 
 Release both pedals after reconnecting. To adjust the dead zone or the
-steering range, close the game and edit the two percentages on the first
-line (`wheel-v1 3 100`): dead zone 0–20, steering range 25–100.
+steering range, close the game and edit the two percentages on the line
+`wheel-v2 3 100`: dead zone 0–20, steering range 25–100. An older file has
+only the line `wheel-v1 3 100`; change it there.
 
 Force feedback is **off by default**. `--wheel --wheel-ffb trace` logs
 guest USB commands without opening a motor. The experimental numeric

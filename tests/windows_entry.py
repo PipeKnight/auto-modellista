@@ -9,7 +9,7 @@ import tempfile
 import zipfile
 
 from synthetic_disc import am, image
-from wheel_race import calibration_steps, script_text
+from wheel_race import CALIBRATED, calibration_steps, check_calibration, released_file, script_text
 
 
 def mark(program, wanted=True):
@@ -169,15 +169,24 @@ def main():
         if before != [f.read_bytes() for f in files]:
             raise RuntimeError("Temporary preset modified player files")
     print("PASS Low Spec, Auto, manual override and invalid scales", flush=True)
-    script.write_text(script_text(calibration_steps() + [(32, "axis 0 lefty -16936 4"),
-                                                        (40, "axis 0 righty 32767 4")]))
     env["PS2_PAD_SCRIPT"] = str(script)
-    run(target, "--direct", "--controller-layout", "wheel", "--frame-limit", "50")
-    read("wheel", "4000 cross", "lt 0 rt 128", "8000 square", "lt 255 rt 0",
-         "stopped after 50 frames", "[window] closed")
-    if not (player / "wheel.ini").read_text().startswith("wheel-v1 "):
-        raise RuntimeError("Missing saved wheel calibration")
-    print("PASS installed wheel layout, F6 calibration and proportional pedals", flush=True)
+    wheel = player / "wheel.ini"
+
+    def pedals(name, first, before=()):
+        script.write_text(script_text([*before, (first, "axis 0 lefty -16936 5"), (first + 12, "axis 0 righty 32767 5")]))
+        run(target, "--direct", "--controller-layout", "wheel", "--frame-limit", "50")
+        read(name, "4000 cross", "lt 0 rt 128", "8000 square", "lt 255 rt 0", "stopped after 50 frames", "[window] closed")
+
+    pedals("wheel", CALIBRATED + 10, calibration_steps())
+    check_calibration(wheel.read_text())
+    # A player's file from 1.0.2 has only the first part. It counts as it is, without a new calibration.
+    complete, old = wheel.read_text(), released_file(wheel.read_text())
+    wheel.write_text(old)
+    pedals("wheel-old", 15)
+    if wheel.read_text() != old:
+        raise RuntimeError("The old wheel calibration was changed")
+    wheel.write_text(complete)
+    print("PASS installed wheel layout, F6 calibration, proportional pedals and the calibration of 1.0.2", flush=True)
 
 
 if __name__ == "__main__":

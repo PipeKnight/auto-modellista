@@ -11,12 +11,32 @@ from hud_race import REPLAYS, require
 from synthetic_disc import am
 
 
+CALIBRATED = 690  # the step that closes the page "Steering wheel"
+
+
 def calibration_steps():
-    # Negative left Y accelerates; positive right Y brakes. Leave
-    # the five optional digital bindings unassigned.
-    steps = [(i, "key 0 F6 1") for i in (3, 5, 8, 11, 14, 17, 20, 22, 24, 26, 28)]
-    return steps + [(7, "axis 0 leftx -32768 3"), (10, "axis 0 leftx 32767 3"),
-                    (13, "axis 0 lefty -32768 3"), (16, "axis 0 righty 32767 3")]
+    """What a player does on the page "Steering wheel": F6, Enter on "Ask for all", hands off for a second, then hold full left, full right,
+    accelerator and brake for about a second each and let go. Esc ends the questions before the optional buttons, F6 closes the page.
+
+    The game waits meanwhile, but the clock of the script goes on, 60 steps a second. Each part has half as much time again as the page needs.
+    Negative left Y accelerates, positive right Y brakes."""
+    return [(3, "key 0 F6 1"), (15, "key 0 Return 1"),
+            (120, "axis 0 leftx -32768 90"), (250, "axis 0 leftx 32767 90"),
+            (380, "axis 0 lefty -32768 90"), (510, "axis 0 righty 32767 90"),
+            (670, "key 0 Escape 1"), (CALIBRATED, "key 0 F6 1")]
+
+
+def check_calibration(text):
+    """wheel.ini after calibration_steps(): both parts, with the axes and directions that were moved."""
+    lines = text.splitlines()
+    require(lines[0] == "wheel-v1 3 100" and "wheel-v2 3 100" in lines, f"wheel.ini: {lines[:1]}")
+    found = [(int(axis), int(end)) for _, axis, _, end in (line.split() for line in lines[1:5])]
+    require(found == [(0, -32768), (0, 32767), (1, -32768), (3, 32767)], f"wheel.ini, left, right, accelerator, brake: {found}")
+
+
+def released_file(text):
+    """The same calibration as 1.0.2 and older wrote it: the first part alone."""
+    return text[:text.index("wheel-v2 ")]
 
 
 def script_text(steps, start=0):
@@ -67,7 +87,7 @@ def main():
                        "[window] closed", "pad is in analog (id 73)"):
             require(marker in text, f"{log}: missing {marker}")
         require("[crash]" not in text and "not a step" not in text and "failed to compile" not in text, str(log))
-        require((root / "wheel.ini").read_text().startswith("wheel-v1 "), "F6 calibration was not saved")
+        check_calibration((root / "wheel.ini").read_text())
         changes = {}
         for f, address, word in re.findall(r"\[track\] frame (\d+) (\w+) (\w+)", text):
             changes.setdefault(int(f) - start, {})[int(address, 16) - car] = int(word, 16)
