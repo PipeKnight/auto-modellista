@@ -5,7 +5,7 @@
 Keep a local checkout of `PipeKnight/ps2nr` beside this repository or set
 `PIPEKNIGHT_PS2_SOURCE` to its path. Git and Python 3.10+ are required to export the SDK.
 Run `python scripts/ps2nr_sdk.py local/backend.zip` to create and check the archive for this game.
-The helper pins `b6b28b9b0d40b0e32d17754f43a44af03e1ad710` and verifies SHA-256. The SDK includes the game profile;
+The helper pins `77cf87cd3b0c3d6e723cc595327267847904ef8c` and verifies SHA-256. The SDK includes the game profile;
 skip the historical patch series. Original PS2 runtime by exoteric33 and contributors,
 adapted for this game by PipeKnight. Earlier release and gameplay notes refer to their
 respective builds.
