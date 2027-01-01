@@ -54,6 +54,7 @@ I test with programs that press the buttons, on Linux.
 - **The update** in the folder of an older installation: the whole setup finished, and all memory cards, quick saves and settings were unchanged.
 - **The start** in a window: an old quick save loaded with F8, and the quick menu opened and closed with F1.
 - **Two drives** from the start of the game into a race: none of the prepared programs was missing.
+- **The setup on Windows,** on a machine at GitHub with a disc without a game: it finished from an empty folder, and after I had closed it at eight different moments. The program came from the same source, in a build of its own.
 - **On an NVIDIA card** the American disc played the same race at 1x and 2x, with the right picture.
 - **The disc image read beside the game:** the same pictures, the same sound and the same timing as without it.
 
@@ -63,7 +64,6 @@ I test with programs that press the buttons, on Linux.
 - **Sound** at the same five places: nothing missing, and nothing cut off any more.
 - **Speed** in a race on two and on eight slow processor cores: level.
 - **Prepared programs,** American disc: a race from the start of the game, and a drive of nine minutes from a saved race. None was missing.
-- **The setup on Windows,** on a machine at GitHub with a disc without a game: it finished from an empty folder, and after I had closed it at eight different moments.
 - **Going back:** 1.0.2 reads the memory card and the career that the new version saved.
 
 ### Known limits
