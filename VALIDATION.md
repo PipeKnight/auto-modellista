@@ -2088,6 +2088,28 @@ differs there, and in the EXE's support files only `VerifiedTools.ps1`. A whole 
 setup the game ran 900 frames without a window or a graphics card. In Wine the EXE unpacked its tools and the installer replaced the older program.
 Left out, because the game code and the launcher profile are those of 1.0.1: the race compared picture by picture, and a start with every launcher setting.
 
+## Version 1.1.0
+
+Not published yet. **The engine is now [ps2nr](https://github.com/PipeKnight/ps2nr)**, pinned in [ps2nr_sdk.py](scripts/ps2nr_sdk.py); the game's own changes are in ps2nr's profile for it.
+
+**Compared with 1.0.2** on Linux with an NVIDIA card, from the same saved moments:
+
+| | Result |
+|---|---|
+| Emulation thread, vector thread, no graphics | 8.47 to 8.42 ms and 7.00 to 6.70 ms a picture |
+| Picture at 1x, 2x and 4x, five places | 0.09 to 0.20 % of the pixels off by more than 16 of 255, at edges |
+| Sound, five places of ten seconds | nothing missing; clipped values 85 to 12,808 before, none now; quieter echo, a little less above 16 kHz |
+| A whole recorded race | drives apart after a few pictures, for two known reasons: 59.94 fields a second as on the console instead of 60, and at some moments the stick's value of one field later. With both evened out the game's memory stays equal |
+| Memory card, career | 1.0.2 reads what the new version saved. It refuses the new quick saves |
+
+**All vector programs in the setup.** The first race starts 130 programs. ps2nr finds 211 more in the game's boot program (`PS2_VU_PREPARE=boot`), and [warmup.py](scripts/warmup.py) now has them compiled
+beside that race. With `PS2_VU_STRICT=1`, American disc, software renderer: 0 of 130 missing from power-on over 12,000 pictures, 0 of 115 at the place where two were missing before, 0 of 115 over 32,800 pictures
+from a saved race. Those inputs come from 1.0.2, so the car soon leaves the recorded line: a long drive, not a proven race. The European disc has not been driven this way yet.
+
+**The whole setup cannot run under Wine 9:** the bash of MinGit hangs there when it starts a second process. `windows-setup.yml` runs it on Windows with a disc without a game.
+
+**Open for the finished files:** the setup with each disc, the updates over 1.0.2, a start in Wine of what can run there, and the Windows setup run.
+
 ## Open checks
 
 Test HUD on other courses and live mirror reflections, physical controller behavior

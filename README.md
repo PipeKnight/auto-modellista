@@ -25,7 +25,7 @@ machine and uses the selected ISO for assets. No game files are included.
 
 ## Desktop packages
 
-[Download version 1.0.2 for Windows, Linux or Apple Silicon](https://github.com/PipeKnight/auto-modellista/releases/tag/v1.0.2). See [what is new](docs/RELEASE-1.0.2.md).
+[Download version 1.1.0 for Windows, Linux or Apple Silicon](https://github.com/PipeKnight/auto-modellista/releases/tag/v1.1.0). See [what is new](docs/RELEASE-1.1.0.md).
 
 On Windows the program checks the installed build tools before use. If it finds damage, run setup again to restore them from verified archives. On Linux the optional Podman builder checks the image ID before using it for compilation.
 
