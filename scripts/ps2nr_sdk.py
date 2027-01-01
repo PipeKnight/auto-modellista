@@ -8,8 +8,8 @@ import tempfile
 import zipfile
 
 GAME = "auto-modellista"
-REV = "29894072c8aa24a44954556e9a32f683c16ac3fb"
-SHA256 = "908454ac265cc9c8722733010d118f2a3e954d3f44d2c7087aadb35066771645"
+REV = "5b0138c1a03044132930fb79473a8bef9b8ba78b"
+SHA256 = "467ddbff54846fe6c0f585783ddf1b4008c7399ff33faf3a4f54d214bfaa9ca3"
 ROOT = Path(__file__).resolve().parents[1]
 NAME = f"ps2-native-recomp-{REV}"
 
