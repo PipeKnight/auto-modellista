@@ -39,7 +39,7 @@ CHECKS = ["ps2padtest", "ps2wheelpagetest", "ps2savetest", "ps2viftest", "ps2spu
           "ps2displaylinestest", "ps2discinputtest", "ps2decodecachetest",
           "ps2spustoppedtest", "ps2spu2summarytest", "ps2vuregtest", "ps2vuroundtest",
           "ps2aspecttest", "ps2enhancedsettingstest", "ps2enhancedmenutest", "ps2uploadtest",
-          "ps2frameclocktest", "ps2startsdltest"]
+          "ps2frameclocktest", "ps2startsdltest", "ps2discbesidetest"]
 BUILD_SUFFIX = "-" + ps2nr_sdk.REV[:12]
 
 
@@ -645,6 +645,8 @@ def main():
                     for case in ("classification", "shadow", "hud", "scissor", "transitions", "switching"):
                         subprocess.run([build / (target + EXE), case], cwd=build, check=True, env=test_env)
                     continue
+                if target == "ps2discbesidetest":  # once more as on a busy computer
+                    subprocess.run([build / (target + EXE), "late"], cwd=build, check=True, env=test_env)
                 for profile in (("classic", "racing-triggers", "wheel") if target == "ps2padtest" else ("classic",)):
                     subprocess.run([build / (target + EXE)], cwd=build, check=True,
                                    env=dict(test_env, PS2_PAD_PROFILE=profile))

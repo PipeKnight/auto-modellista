@@ -75,8 +75,10 @@ def forward_progress(lines, stream, end):
             compiled += int(batch[1])
             print(f"[setup] Compiled {compiled} vector programs...", flush=True)
             if not finishing:
-                shown = max(shown, 0.55 + 0.35 * min(compiled / 130, 1))
+                shown = max(shown, 0.55 + 0.35 * min(compiled / 340, 1))
                 progress(shown, f"Compiled {compiled} vector programs")
+            else:  # minutes, when most of the programs come from the boot program
+                progress(0.96, f"Finishing background compilation, {compiled} vector programs so far")
         elif line.startswith(b"[ee] stopped after ") and b"frame limit reached" in line:
             print("[setup] Finishing background compilation...", flush=True)
             finishing = True
@@ -186,7 +188,7 @@ def prepare(work, runner, boot, iso, variant, cxx, compiler_env):
     frames, presses = preparation_route(variant)
     record = work / "easy-setup.json"
     print("[setup] Checking disc and build...", flush=True)
-    identity = dict(version=4, layout=variant, frames=frames, rtc=REPLAY_EPOCH, presses=list(presses), iso=sha256(iso), boot=sha256(boot),
+    identity = dict(version=5, layout=variant, frames=frames, rtc=REPLAY_EPOCH, presses=list(presses), iso=sha256(iso), boot=sha256(boot),
                     runner=sha256(runner), compiler=compiler_identity(cxx), builder=compiler_env.get("AM_BUILDER_IMAGE"))
     if current(record, identity):
         print("[setup] Verified warm cache", flush=True)
@@ -206,7 +208,10 @@ def prepare(work, runner, boot, iso, variant, cxx, compiler_env):
                    PS2_VU_CXX=str(cxx), PS2_EE_CXX=str(cxx), PS2_EE_LIVE=str(stage / "ee"),
                    PS2_VU_LIVE=str(stage / "vu"), PS2_ENHANCED_SETTINGS=str(data / "graphics.ini"),
                    PS2_VU_LIVE_JOBS="1", PS2_EE_LIVE_JOBS="2", PS2_VU_LIVE_PRIORITY="normal",
-                   PS2_NO_LOG_COPY="1")
+                   PS2_NO_LOG_COPY="1",
+                   # All vector programs in the boot program, so that no other course or mode has to compile one. The race brings along what a
+                   # search cannot see: Rumble Racing has three programs of that kind.
+                   PS2_VU_PREPARE="boot")
         if variant != "generic":
             env["PS2_TRACK"] = "@53f170+17c,4" if variant == "us" else "@5105c0+17c,4"
         flags = [arg for key in presses for arg in ("--press", key)]
