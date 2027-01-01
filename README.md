@@ -5,7 +5,7 @@
 Keep a local checkout of `PipeKnight/ps2nr` beside this repository or set
 `PIPEKNIGHT_PS2_SOURCE` to its path. Git and Python 3.10+ are required to export the SDK.
 Run `python scripts/ps2nr_sdk.py local/backend.zip` to create and check the archive for this game.
-The helper pins `dfd8b2b5b3aa675f2ffd55746be0578ad09de036` and verifies SHA-256. The SDK includes the game profile;
+The helper pins `c4f7a31f48a59c45d7aec704d4e024a3e6761a17` and verifies SHA-256. The SDK includes the game profile;
 skip the historical patch series. Original PS2 runtime by exoteric33 and contributors,
 adapted for this game by PipeKnight. Earlier release and gameplay notes refer to their
 respective builds.
@@ -227,10 +227,10 @@ Cross and Square assignments.
    a line for steering left and right, the accelerator, the brake and
    each button of the PS2 controller. Press Enter on "Ask for all, one
    after the other".
-3. Keep the wheel straight and your feet off the pedals until the page
-   asks. Then turn fully left, fully right, press the accelerator and the
+3. Keep your feet off the pedals until the page asks. Then turn fully left, fully right, press the accelerator and the
    brake. Hold each for about a second and let go; the page goes on by
-   itself. It detects inverted travel and separate or combined axes. A
+   itself. Straight ahead is the middle of the wheel's axis, so it doesn't
+   matter how you hold the wheel meanwhile. It detects inverted travel and separate or combined axes. A
    single combined axis can't report simultaneous pedal pressures.
 4. Press a button, paddle or pedal for each of the other lines. Space
    skips a line, Esc ends the questions and keeps what you have set.

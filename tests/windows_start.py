@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import tempfile
 import time
 import unittest
@@ -47,8 +48,12 @@ class WindowsStart(unittest.TestCase):
         (root / "Version.cs").write_text('internal static class Release { public const string Version = "0.0.0"; }')
         (root / "disc.iso").write_bytes(b"")
         compiler = Path(os.environ["SystemRoot"]) / "Microsoft.NET/Framework64/v4.0.30319/csc.exe"
+        subprocess.run([sys.executable, ROOT / "scripts/ps2nr_sdk.py", root / "sdk.zip"], check=True)
+        with zipfile.ZipFile(root / "sdk.zip") as sdk:
+            name, = (n for n in sdk.namelist() if n.endswith("/scripts/DiscImage.cs"))
+            (root / "DiscImage.cs").write_bytes(sdk.read(name))
         subprocess.run([compiler, "/nologo", "/target:winexe", "/platform:x64", "/reference:System.IO.Compression.dll", "/reference:System.Windows.Forms.dll",
-                        "/reference:System.Drawing.dll", "/resource:support.zip,support.zip,private", "/out:game.exe", "Version.cs",
+                        "/reference:System.Drawing.dll", "/resource:support.zip,support.zip,private", "/out:game.exe", "Version.cs", "DiscImage.cs",
                         ROOT / "scripts/windows/Launcher.cs", ROOT / "scripts/windows/ToolIntegrity.cs"], cwd=root, check=True)
         with open(f"{root / 'game.exe'}:Zone.Identifier", "w") as mark:
             mark.write("[ZoneTransfer]\nZoneId=3\n")

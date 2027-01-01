@@ -1,3 +1,14 @@
+# Next version
+
+On the branch `next`, not released. The engine is ps2nr `c4f7a31`; 1.1.0 has `dfd8b2b`.
+
+- The wheel page counts steering from the middle of the axis, so the wheel need not be held straight while it asks for the pedals. An older `wheel.ini` is read as before.
+- Windows: an `.iso` of another disc is named as soon as you press Play, before any tool is downloaded. The check is ps2nr's `DiscImage.cs`. `.bin`, `.cue` and `.zip` are checked by the setup, as before.
+- `auto` for the resolution takes no notice of pictures while programs are compiled.
+
+The program keeps its own start window. ps2nr has one for all games, but it shows no progress of the setup and has no repair, no shortcut and no ZIP files.
+The folder is chosen in the installer, as before.
+
 # Desktop validation · 2026-12-22
 
 ## Local disc

@@ -51,6 +51,15 @@ $form.Add_Shown({
             $control.Checked = $true
         }
         $play = $panel.Controls | Where-Object Text -eq 'Play'
+        # Another file with the name of an image is refused at once, and the window stays ready.
+        $field = $type.GetField('disc', $flags).GetValue($form)
+        $known = $field.Text
+        $field.Text = $Shortcut + '.iso'
+        [IO.File]::WriteAllBytes($field.Text, (New-Object byte[] 40000))
+        $play.PerformClick()
+        [IO.File]::Delete($field.Text)
+        if (!$panel.Enabled -or $message.Text -notmatch 'not a PlayStation 2 disc image') { throw "A wrong image was not refused at once: $($message.Text)" }
+        $field.Text = $known
         $play.PerformClick()
         if ($panel.Enabled) { throw 'Play did not start a session' }
         $timer.Start()

@@ -287,9 +287,18 @@ internal sealed class Launcher : Form
         };
     }
 
+    // A plain image of another disc is named at once, before any tool is downloaded. am.py knows the other kinds (.bin, .cue, .zip) and checks the whole disc.
+    static string WrongDisc(string image)
+    {
+        if (!File.Exists(image) || !image.EndsWith(".iso", StringComparison.OrdinalIgnoreCase)) return null;
+        return DiscImage.Wrong(image, "Auto Modellista, US (SLUS-20642) or Europe (SLES-51191)", "SLUS_206.42", "SLES_511.91");
+    }
+
     async void Launch(bool prepare)
     {
         if (running) return;
+        string wrong = WrongDisc(disc.Text.Trim());
+        if (wrong != null) { message.Text = wrong; return; }
         running = true;
         actions.Enabled = false;
         busy.Style = ProgressBarStyle.Marquee;

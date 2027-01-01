@@ -32,6 +32,9 @@ def main():
         folder = Path(stage)
         import sys
         subprocess.run([sys.executable, ROOT / "scripts/ps2nr_sdk.py", folder / "ps2nr-sdk.zip"], check=True)
+        with zipfile.ZipFile(folder / "ps2nr-sdk.zip") as sdk:  # the first look at a disc image is ps2nr's, as it is
+            name, = (n for n in sdk.namelist() if n.endswith("/scripts/DiscImage.cs"))
+            (folder / "DiscImage.cs").write_bytes(sdk.read(name))
         with zipfile.ZipFile(folder / "support.zip", "w", zipfile.ZIP_DEFLATED) as archive:
             archive.write(folder / "ps2nr-sdk.zip", "ps2nr-sdk.zip")
             archive.write(ROOT / "scripts/ps2nr_sdk.py", "scripts/ps2nr_sdk.py")
@@ -48,7 +51,7 @@ def main():
         subprocess.run([compiler, "/nologo", "/target:winexe", "/platform:x64", "/optimize+",
                         "/reference:System.IO.Compression.dll", "/reference:System.Windows.Forms.dll",
                         "/reference:System.Drawing.dll", "/resource:support.zip,support.zip,private",
-                        f"/win32icon:{ICON}", f"/out:{PRODUCT}", "Version.cs", ROOT / "scripts/windows/Launcher.cs",
+                        f"/win32icon:{ICON}", f"/out:{PRODUCT}", "Version.cs", "DiscImage.cs", ROOT / "scripts/windows/Launcher.cs",
                         ROOT / "scripts/windows/ToolIntegrity.cs"],
                        check=True, cwd=folder)
         built = folder / PRODUCT
