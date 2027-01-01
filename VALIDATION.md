@@ -2090,7 +2090,7 @@ Left out, because the game code and the launcher profile are those of 1.0.1: the
 
 ## Version 1.1.0
 
-Not published yet. **The engine is now [ps2nr](https://github.com/PipeKnight/ps2nr)**, pinned in [ps2nr_sdk.py](scripts/ps2nr_sdk.py); the game's own changes are in ps2nr's profile for it.
+Released as [v1.1.0](https://github.com/PipeKnight/auto-modellista/releases/tag/v1.1.0), built from `2ef9a50`. **The engine is now [ps2nr](https://github.com/PipeKnight/ps2nr)**, pinned in [ps2nr_sdk.py](scripts/ps2nr_sdk.py); the game's own changes are in ps2nr's profile for it.
 
 **Compared with 1.0.2** on Linux with an NVIDIA card, from the same saved moments:
 
@@ -2104,11 +2104,28 @@ Not published yet. **The engine is now [ps2nr](https://github.com/PipeKnight/ps2
 
 **All vector programs in the setup.** The first race starts 130 programs. ps2nr finds 211 more in the game's boot program (`PS2_VU_PREPARE=boot`), and [warmup.py](scripts/warmup.py) now has them compiled
 beside that race. With `PS2_VU_STRICT=1`, American disc, software renderer: 0 of 130 missing from power-on over 12,000 pictures, 0 of 115 at the place where two were missing before, 0 of 115 over 32,800 pictures
-from a saved race. Those inputs come from 1.0.2, so the car soon leaves the recorded line: a long drive, not a proven race. The European disc has not been driven this way yet.
+from a saved race. Those inputs come from 1.0.2, so the car soon leaves the recorded line: a long drive, not a proven race.
 
-**The whole setup cannot run under Wine 9:** the bash of MinGit hangs there when it starts a second process. `windows-setup.yml` runs it on Windows with a disc without a game.
+**The whole setup cannot run under Wine 9:** the bash of MinGit hangs there when it starts a second process. On Windows Server 2025 at GitHub, [windows-setup.yml](.github/workflows/windows-setup.yml) ran it with an EXE
+built from `2ef9a50` and a made-up disc without a game ([run 53146926684](https://github.com/PipeKnight/auto-modellista/actions/runs/53146926684)): from an empty folder in 79 s with 127 progress lines, none going back. Closed at eight
+moments of loading, unpacking and copying, every next start finished with complete libraries. Installed over the half libraries that 1.0.0 left behind, it repaired all three. That disc has no vector programs, so the new long
+part of the setup has not run on Windows.
 
-**Open for the finished files:** the setup with each disc, the updates over 1.0.2, a start in Wine of what can run there, and the Windows setup run.
+**Results of the finished files** (built from `2ef9a50`, checked on 1 January 2027 on Linux without a graphics card). All checksums are right.
+
+| | American disc | European disc |
+|---|---|---|
+| Linux package over a player's folder of an older version, whole setup with two compilers | passed, 1,923 s | passed, 1,659 s |
+| Files of the player before and after | 31, unchanged, with 15 memory cards and a quick save | 31, unchanged, with 14 memory cards and a quick save |
+| Start in a window, F8 loads the old quick save, F1 opens and closes | passed | passed |
+| Vector programs prepared | 341 | 341 |
+| From power-on through the setup's race, `PS2_VU_STRICT=1` | 0 of 130 missing | 0 of 124 missing |
+| The same and on to 12,000 pictures | 0 of 130 missing | 0 of 124 missing |
+| The same race with `PS2_DISC_BESIDE=0` and `1` | pictures, sound and cycle count the same | the same |
+
+A first run of the drives counted for nothing: without a memory card the game had stayed at its question about it, and no program had been started. The check now asks for the car's speed and the number of programs started.
+
+Not done: the finished EXE under Wine, and any start on Windows or a Mac with a real disc.
 
 ## Open checks
 

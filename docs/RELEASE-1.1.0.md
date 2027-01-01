@@ -47,16 +47,22 @@ F5 makes a quick save and F8 loads it. F10 opens the picture menu with resolutio
 
 ### What I tested
 
-I test with programs that press the buttons, on Linux with an NVIDIA card.
+I test with programs that press the buttons, on Linux.
 
-**With the finished files: still open.** The results will stand here before the release.
+**With the finished files and both discs, on a server without a graphics card:**
 
-**With the new engine shortly before, compared with 1.0.2:**
+- **The update** in the folder of an older installation: the whole setup finished, and all memory cards, quick saves and settings were unchanged.
+- **The start** in a window: an old quick save loaded with F8, and the quick menu opened and closed with F1.
+- **Two drives** from the start of the game into a race: none of the prepared programs was missing.
+- **The disc image read beside the game:** the same pictures, the same sound and the same timing as without it.
+
+**With the new engine shortly before, compared with 1.0.2, on Linux with an NVIDIA card:**
 
 - **Pictures** at five places of a race, at 1x, 2x and 4x: no difference that you see. 0.09 to 0.20 % of the points differ clearly, at edges.
 - **Sound** at the same five places: nothing missing, and nothing cut off any more.
 - **Speed** in a race on two and on eight slow processor cores: level.
 - **Prepared programs,** American disc: a race from the start of the game, and a drive of nine minutes from a saved race. None was missing.
+- **The setup on Windows,** on a machine at GitHub with a disc without a game: it finished from an empty folder, and after I had closed it at eight different moments.
 - **Going back:** 1.0.2 reads the memory card and the career that the new version saved.
 
 ### Known limits
