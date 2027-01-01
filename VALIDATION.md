@@ -2111,7 +2111,7 @@ built from `2ef9a50` and a made-up disc without a game ([run 53146926684](https:
 moments of loading, unpacking and copying, every next start finished with complete libraries. Installed over the half libraries that 1.0.0 left behind, it repaired all three. That disc has no vector programs, so the new long
 part of the setup has not run on Windows.
 
-**Results of the finished files** (built from `2ef9a50`, checked on 1 January 2027 on Linux without a graphics card). All checksums are right.
+**Results of the finished files** (built from `2ef9a50`, checked on 1 January 2027 on Linux without a graphics card, unless noted). All checksums are right.
 
 | | American disc | European disc |
 |---|---|---|
@@ -2122,6 +2122,7 @@ part of the setup has not run on Windows.
 | From power-on through the setup's race, `PS2_VU_STRICT=1` | 0 of 130 missing | 0 of 124 missing |
 | The same and on to 12,000 pictures | 0 of 130 missing | 0 of 124 missing |
 | The same race with `PS2_DISC_BESIDE=0` and `1` | pictures, sound and cycle count the same | the same |
+| The game that this setup built, on an NVIDIA card (Vulkan), the same race at 1x and 2x | 0 of 130 missing, the same cycle count as without a card, pictures looked at | not tried |
 
 A first run of the drives counted for nothing: without a memory card the game had stayed at its question about it, and no program had been started. The check now asks for the car's speed and the number of programs started.
 

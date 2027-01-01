@@ -49,11 +49,12 @@ F5 makes a quick save and F8 loads it. F10 opens the picture menu with resolutio
 
 I test with programs that press the buttons, on Linux.
 
-**With the finished files and both discs, on a server without a graphics card:**
+**With the finished files and both discs,** mostly on a server without a graphics card:
 
 - **The update** in the folder of an older installation: the whole setup finished, and all memory cards, quick saves and settings were unchanged.
 - **The start** in a window: an old quick save loaded with F8, and the quick menu opened and closed with F1.
 - **Two drives** from the start of the game into a race: none of the prepared programs was missing.
+- **On an NVIDIA card** the American disc played the same race at 1x and 2x, with the right picture.
 - **The disc image read beside the game:** the same pictures, the same sound and the same timing as without it.
 
 **With the new engine shortly before, compared with 1.0.2, on Linux with an NVIDIA card:**
