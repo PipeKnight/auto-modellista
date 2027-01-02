@@ -26,7 +26,7 @@ def main():
     out.mkdir(parents=True, exist_ok=True)
     compiler = Path(os.environ["SystemRoot"]) / "Microsoft.NET/Framework64/v4.0.30319/csc.exe"
     files = subprocess.check_output(["git", "ls-files", "-z", "--", "LICENSE",
-        "Start.ps1", "am.py", "scripts/disc.py", "scripts/warmup.py",
+        "Start.ps1", "am.py", "scripts/disc.py", "scripts/modules.py", "scripts/warmup.py",
         "scripts/fetch_*.sh", "scripts/portable.ps1"], cwd=ROOT).decode().split("\0")
     with tempfile.TemporaryDirectory(dir=out) as stage:
         folder = Path(stage)

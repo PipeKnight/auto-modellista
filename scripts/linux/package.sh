@@ -10,7 +10,7 @@ stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
 app="$stage/AutoModellista"
 mkdir -p "$app/source"
-git archive HEAD -- LICENSE scripts/disc.py scripts/fetch_{wgpu,lib}.sh \
+git archive HEAD -- LICENSE scripts/{disc,modules}.py scripts/fetch_{wgpu,lib}.sh \
     scripts/linux/{Containerfile,live-compiler.sh} | tar -xf - -C "$app/source"
 cp am.py "$app/source/"
 cp scripts/{ps2nr_sdk,warmup}.py "$app/source/scripts/"

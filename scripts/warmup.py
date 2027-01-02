@@ -135,7 +135,7 @@ def compiler_identity(cxx):
 def complete(files, variant):
     if variant != "generic" and not any(name.startswith("vu/") for name in files):
         return False
-    return variant != "us" or any(name.startswith("ee/") and name.endswith(".mark") for name in files)
+    return True  # no "ee": the setup translates the program modules of the American disc together with the boot program (modules.py)
 
 
 def current(record, identity):

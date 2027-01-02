@@ -17,6 +17,7 @@ import zlib
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT / "scripts"))  # also works with embedded Windows Python
 import disc
+import modules
 import warmup
 import ps2nr_sdk
 
@@ -159,6 +160,14 @@ def identify(iso):
         return serial, elf
     except (SystemExit, struct.error) as error:
         raise ValueError(f"Damaged ISO: {error}") from error
+    finally:
+        image.file.close()
+
+
+def program_modules(iso):
+    image = disc.Image(str(iso))
+    try:
+        return modules.find(image, {entry[0].upper(): entry for entry in image.files()})
     finally:
         image.file.close()
 
@@ -382,11 +391,13 @@ def pedal_hooks(generated, variant):
         raise ValueError(f"Missing {variant} pedal hook: {sorted(hooks.keys() - found)}")
 
 
-def generate(tool, boot, generated, variant):
+def generate(tool, boot, generated, variant, parts=()):
     hooks = {"pal": b"am-pal-video-v1", "us": b"am-profile-hooks-v1", "generic": b"generic"}[variant]
     pedals = variant != "generic" and boot.name in (US, PAL)
     if pedals:
         hooks += b"-pedals-v1"
+    for base, data in parts:
+        hooks += b"-module-%08x-" % base + hashlib.sha256(data).digest()
     stamp = hashlib.sha256(tool.read_bytes() + hooks + boot.read_bytes()).hexdigest()
     marker = generated / "complete"
 
@@ -401,7 +412,10 @@ def generate(tool, boot, generated, variant):
             return
     with tempfile.TemporaryDirectory(dir=boot.parent) as temp:
         stage = Path(temp) / "gen"
-        run(tool, boot, "--out", stage)
+        folder = Path(temp) / "modules"
+        if parts:
+            modules.write(parts, folder)
+        run(tool, boot, *(("--overlays", folder) if parts else ()), "--out", stage)
         if variant == "us":
             profile_hooks(stage)
         elif variant == "pal":
@@ -629,7 +643,7 @@ def main():
         generated = build.parent / ("generated" + suffix)
         if root != ROOT:
             gpu = root / gpu.relative_to(ROOT)
-        generate(tools / ("eerecomp" + EXE), boot, generated, variant)
+        generate(tools / ("eerecomp" + EXE), boot, generated, variant, program_modules(iso))
         configure(sdk, build, cxx, f"-DPS2_GENERATED={generated}", f"-DPS2_WGPU_DIR={gpu}",
                   f"-DCMAKE_PREFIX_PATH={gpu.parent / 'sdl2'}", "-DPS2_REQUIRE_SDL2=ON", f"-DAM_VARIANT={variant}")
         compile_targets(build, "ps2run", *(CHECKS if testing else []))

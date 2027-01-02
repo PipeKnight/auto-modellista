@@ -99,7 +99,7 @@ def main():
         raise RuntimeError("Rebuilt a valid cache")
     print("PASS verified cache reuse and identity", flush=True)
 
-    def launch(folder, cache, marker_only=False):
+    def launch(folder, cache):
         folder.mkdir()
         env = {k: v for k, v in os.environ.items() if not k.startswith(("AM_", "PS2_", "SDL_"))}
         env.update(PS2_EE_LIVE_DRAIN="1", PS2_VU_LIVE_DRAIN="1", PS2_EE_LIVE_QUICK="off",
@@ -107,7 +107,7 @@ def main():
                    PS2_EE_LIVE=str(cache / "ee"), PS2_VU_LIVE=str(cache / "vu"),
                    PS2_VU_LIVE_JOBS="1", PS2_EE_LIVE_JOBS="1", PS2_VU_LIVE_DELAY_MS="600000",
                    PS2_VU_LIVE_PRIORITY="normal")
-        frames = 310 if marker_only else state["identity"]["frames"]
+        frames = state["identity"]["frames"]
         cmd = [runner, boot, "--disc", iso, "--no-record", "--rtc", str(state["identity"]["rtc"]),
                "--frames", str(frames),
                "--memcard", folder / "test.ps2", "--game-dir", folder, "--quick-dir", folder]
@@ -117,9 +117,7 @@ def main():
         with output.open("xb") as stream:
             subprocess.run(cmd, env=env, cwd=folder, stdout=stream, stderr=stream, timeout=1800, check=True)
         text = output.read_text(errors="replace")
-        stop = f"[ee] stopped after {frames} frames,"
-        if not marker_only:
-            stop, = (s for s in log.read_text(errors="replace").splitlines() if s.startswith("[ee] stopped"))
+        stop, = (s for s in log.read_text(errors="replace").splitlines() if s.startswith("[ee] stopped"))
         if stop not in text or "timed out draining pending translations" in text or "[crash]" in text:
             raise RuntimeError("Cold/warm stop mismatch")
         return text
@@ -128,23 +126,14 @@ def main():
     if "no translated code at" in text or "new vector programs compiled" in text:
         raise RuntimeError("Warm launch compiled again")
     print("PASS warm runner reached the same frame and cycle without translation", flush=True)
-    if variant == "us":
-        marker, = (work / "ee").glob("*-whole-00640000_2B6DF8A5.mark")
-        library = marker.parent / marker.read_text().split()[1]
-        library.unlink()
-        if warmup.current(record, state["identity"]):
-            raise RuntimeError("Accepted missing library")
-        stale = work / "stale"
-        (stale / "ee").mkdir(parents=True)
-        shutil.copy2(marker, stale / "ee")
-        text = launch(stale / "run", stale, marker_only=True)
-        if "10980 instructions" not in text or "made with the normal flags" not in text:
-            raise RuntimeError("Missing library's marker suppressed full translation")
-        print("PASS stale marker did not suppress the full EE translation", flush=True)
-        prepare()
-        if not (marker.parent / marker.read_text().split()[1]).is_file():
-            raise RuntimeError("Missing library was not restored")
-        print("PASS missing library repaired", flush=True)
+    library = next(work / name for name in state["files"] if not name.endswith(".mark"))
+    library.unlink()
+    if warmup.current(record, state["identity"]):
+        raise RuntimeError("Accepted missing library")
+    prepare()
+    if not library.is_file():
+        raise RuntimeError("Missing library was not restored")
+    print("PASS missing library repaired", flush=True)
     state = json.loads(record.read_text())
     files = [work / name for name in state["files"] if not name.endswith(".mark")]
     if files:
