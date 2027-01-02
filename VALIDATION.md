@@ -1,10 +1,13 @@
 # Next version
 
-On the branch `next`, not released. The engine is ps2nr `c4f7a31`; 1.1.0 has `dfd8b2b`.
+On the branch `next`, not released. The engine is ps2nr `f3c71fe`; 1.1.0 has `dfd8b2b`.
 
 - The wheel page counts steering from the middle of the axis, so the wheel need not be held straight while it asks for the pedals. An older `wheel.ini` is read as before.
 - Windows: an `.iso` of another disc is named as soon as you press Play, before any tool is downloaded. The check is ps2nr's `DiscImage.cs`. `.bin`, `.cue` and `.zip` are checked by the setup, as before.
 - `auto` for the resolution takes no notice of pictures while programs are compiled.
+- **VSync has a third choice, strict**, for a screen that still tears with VSync on. It costs some more delay, and on a screen slower than the game the game slows down too. F1 offers it only where it differs from on. Not seen with a graphics card yet.
+- **The screen may sleep** while the game is minimized, and five minutes after the last input while its menu is open. Before, a forgotten game kept the screen on all night.
+- F1 names a smaller resolution once when the graphics card is too slow or the picture has more lines than the window. A new sharpening for enlarged pictures (FSR 1) is off at first.
 
 The program keeps its own start window. ps2nr has one for all games, but it shows no progress of the setup and has no repair, no shortcut and no ZIP files.
 The folder is chosen in the installer, as before.
