@@ -15,6 +15,7 @@ import disc
 MAGIC = b"MWo3"  # the head of a CodeWarrior overlay: number, address, then the bytes of code, data and empty memory, two addresses, and at 32 its name
 HEAD = 64
 LARGEST = 4 << 20
+STEP = 16 << 10
 LEAST = 256  # bytes of code; a module with texts alone has 192
 UNUSED = ("browser.bin", "debug.bin")
 
@@ -38,8 +39,33 @@ def find(image, files):
     return sorted(found)
 
 
-def write(found, folder):
-    """One file for each module, with the name that the translator expects: ADDRESS_CHECKSUM.bin."""
-    folder.mkdir()
+def starts(base, data):
+    """Where functions may begin, counted from the module's own beginning. The translator follows calls, but a module hands many functions to the game
+    as pointers: after each return or jump and its delay slot, where a stack frame is made, and every place in the code that the data names."""
+    end = HEAD + struct.unpack_from("<I", data, 12)[0]
+    words = struct.unpack(f"<{len(data) // 4}I", data)
+    places = {word - base for word in words[end // 4:] if word % 4 == 0 and base + HEAD <= word < base + end}
+    at, after = HEAD // 4, True
+    while at < end // 4:
+        word = words[at]
+        if word and after or word >> 16 == 0x27BD and word & 0x8000:  # addiu sp, sp, -N
+            places.add(at * 4)
+        after = after and not word
+        if word & 0xFC1FFFFF == 0x08 or word >> 26 == 2:  # jr, j
+            at, after = at + 1, True
+        at += 1
+    return sorted(places)
+
+
+def files(found):
+    """{name: bytes} for the translator: ADDRESS_CHECKSUM.bin for each module, and entries.txt with the functions of all. The modules of one address get
+    the same size, in steps of 16 KiB: the engine looks at its memory in such steps, and a shorter module would not count as all of what lies there."""
+    result, entries = {}, []
     for base, data in found:
-        (folder / f"{base:08X}_{zlib.crc32(data):08X}.bin").write_bytes(data)
+        size = max(len(other) for address, other in found if address == base)
+        data = data.ljust(-(-size // STEP) * STEP, b"\0")
+        name = f"{base:08X}_{zlib.crc32(data):08X}"
+        result[name + ".bin"] = data
+        entries += [f"{name}:{place:X}" for place in starts(base, data)]
+    result["entries.txt"] = "\n".join(entries + [""]).encode()
+    return result

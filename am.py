@@ -396,8 +396,9 @@ def generate(tool, boot, generated, variant, parts=()):
     pedals = variant != "generic" and boot.name in (US, PAL)
     if pedals:
         hooks += b"-pedals-v1"
-    for base, data in parts:
-        hooks += b"-module-%08x-" % base + hashlib.sha256(data).digest()
+    parts = modules.files(parts) if parts else {}
+    for name, data in parts.items():
+        hooks += name.encode() + hashlib.sha256(data).digest()
     stamp = hashlib.sha256(tool.read_bytes() + hooks + boot.read_bytes()).hexdigest()
     marker = generated / "complete"
 
@@ -413,9 +414,10 @@ def generate(tool, boot, generated, variant, parts=()):
     with tempfile.TemporaryDirectory(dir=boot.parent) as temp:
         stage = Path(temp) / "gen"
         folder = Path(temp) / "modules"
-        if parts:
-            modules.write(parts, folder)
-        run(tool, boot, *(("--overlays", folder) if parts else ()), "--out", stage)
+        folder.mkdir()
+        for name, data in parts.items():
+            (folder / name).write_bytes(data)
+        run(tool, boot, *(("--overlays", folder, "--entries", folder / "entries.txt") if parts else ()), "--out", stage)
         if variant == "us":
             profile_hooks(stage)
         elif variant == "pal":

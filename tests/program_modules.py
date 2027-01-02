@@ -1,8 +1,7 @@
-"""The program modules of a made-up archive: found, refused when damaged, and written for the translator. No disc is needed."""
+"""The program modules of a made-up archive: found, refused when damaged, and made ready for the translator. No disc is needed."""
 from pathlib import Path
 import struct
 import sys
-import tempfile
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
@@ -35,8 +34,16 @@ for broken in (module(0x640002), module(0x10), module(0x640000, stated=4096), mo
         assert "program module" in str(error)
     else:
         raise AssertionError("a damaged module was taken")
-with tempfile.TemporaryDirectory() as folder:
-    modules.write(found(first, second), Path(folder) / "new")
-    names = sorted(p.name for p in (Path(folder) / "new").iterdir())
-    assert [n[:9] for n in names] == ["00640000_", "00680000_"] and all(len(n) == 21 and n.endswith(".bin") for n in names)
-print("program modules: found, refused and written as they should be")
+
+RETURN, FRAME, JUMP = b"\x08\0\xe0\x03", b"\xf0\xff\xbd\x27", b"\x10\0\x19\x08"  # jr ra, addiu sp, j 0x640040
+code = RETURN + bytes(12) + b"abcd" + FRAME + JUMP + bytes(4) + b"efgh" + b"ijkl" * 60
+small = module(0x640000, code, data=struct.pack("<4I", 0x640060, 0x640062, 0x640010, 0x640000 + modules.HEAD + len(code)))
+assert modules.starts(0x640000, small) == [0x40, 0x50, 0x54, 0x60]  # after the return past the empty words, the stack frame, after the jump and named by the data
+large = module(0x640000, RETURN * 5000)
+made = modules.files([(0x640000, small), (0x640000, large), (0x680000, first)])
+names = sorted(made)
+assert [n[:9] for n in names] == ["00640000_", "00640000_", "00680000_", "entries.t"] and [len(made[n]) for n in names[:3]] == [0x8000, 0x8000, 0x4000]
+assert all(made[n][:4] == modules.MAGIC and int(n[9:17], 16) == modules.zlib.crc32(made[n]) for n in names[:3])
+one = next(n for n in names if made[n].startswith(small))
+assert one[:-4] + ":54\n" in made["entries.txt"].decode() and made[one][len(small):].strip(b"\0") == b""
+print("program modules: found, refused and given to the translator as they should be")
